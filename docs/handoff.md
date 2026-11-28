@@ -75,6 +75,26 @@ Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`�
 2. Mac Agent 按 `docs/macos-agent-task.md` 使用已有 CLT 运行最小 C++ 检查、可选 Swift 检查及共享帧测试。只按实际缺项安装依赖；新入口已通过 Mac 云端验证，独立 CLT 实机的新版入口仍需补充执行记录。
 3. 下一项协议任务是补齐 IPDict 与加密附件/目录流的固定向量和行为测试，再逐项迁移无界面共享引擎。v1 合成样本通过不等于现代 Windows 默认通信路径已覆盖。真实双端互通、Mac GUI 和签名尚未实现；打印后续补齐。
 
+## Mac 独立 CLT 新版入口验收（2026-11-28，America/Los_Angeles）
+
+按 `docs/macos-agent-task.md` 执行。拉取前工作区干净，`git -c http.proxy=http://127.0.0.1:7890 pull --ff-only origin main` 成功快进至 `main` / `6fb9440b997dd07617c7aec6ec25374e917546e7`。已重新读取最新 AGENTS、开发说明和双方交接；保留此前 Windows 与 Mac 的全部记录。
+
+本轮实机为 macOS 27.0（26A8425）、原生 arm64；Git 2.54.0（Apple Git-157）、Apple Clang 21.0.0（clang-2100.4.1.1）、Swift 6.4.2。开发目录仍是 `/Library/Developer/CommandLineTools`；SDK 路径 `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk`，`xcrun --sdk macosx --show-sdk-version` 返回 27.2。未安装依赖，未更改全局开发目录或 Git 代理配置；无需为当前命令行阶段安装完整 Xcode。
+
+原始日志位于本机被忽略的 `build/macos-handoff-6fb9440/`，以下命令均在仓库根目录执行，使用 `bash -c 'set -o pipefail; <命令> 2>&1 | tee <日志>'` 保留真实失败状态。
+
+| 检查 | 实际命令 | 退出码 | 日志与结果 |
+| --- | --- | --- | --- |
+| 环境 | `sw_vers`、`uname -m`、`git rev-parse HEAD`、`xcode-select --print-path`、`xcrun --sdk macosx --show-sdk-path`、`xcrun clang++ --version`、`xcrun swiftc --version` | 0 | `environment.log`；工具及 SDK 可用 |
+| 最小 C++ | `bash tools/check-macos.sh` | 0 | `cpp.log`；编译/链接/执行及 UTF-8 C ABI 成功 |
+| Swift 桥接 | `bash tools/check-macos.sh --swift` | 0 | `swift.log`；C++ 检查及 Swift 中文/表情字节、库内存释放检查成功 |
+| 共享帧 | `bash tools/check-portable.sh` | 0 | `portable.log`；7 个合成 v1 样本及非法输入/截断/uint32 边界成功 |
+| 内存检查 | `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh` | 0 | `portable-sanitizers.log`；同组测试通过，无 sanitizer 报错 |
+
+结论：`6fb9440` 的新版最小 Mac C++ 与可选 Swift 检查已在独立 CLT 实机通过，先前旧入口对 `xcodebuild` 的失败保留为历史记录，不再作为当前阶段阻塞。产品版本保持 `0.3.4`。本轮只新增交接结论和澄清开发说明，交付提交主题为 `Record successful standalone CLT checks on Mac`。
+
+未运行：本机 Windows 回归、Mac GUI、真实 Windows/Mac 网络发现与文件互传、IPDict/加密附件兼容性、打印、签名公证。工具链与合成样本通过不代表这些能力完成。下一项协议任务仍为提取 IPDict 序列化/签名/加密封装及附件目录流参考向量；Windows 端提供真实引擎字节与兼容性验证，Mac 端据此补齐共享实现及 CLT/sanitizer 检查。不得通过关闭 Windows 能力协商绕过 IPDict。
+
 ## 每次交接要更新的内容
 
 记录工作分支/提交、完成的具体行为、真实执行的检查及结果、失败或尚未验证的范围和唯一明确的下一步。日志/临时产物放在 `build/`，结论写入本文件。切换机器前提交并推送；另一端先处理自身未提交修改再拉取。
