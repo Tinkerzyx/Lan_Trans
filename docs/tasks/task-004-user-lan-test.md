@@ -1,6 +1,6 @@
 # 任务 4：交付用户可参与的真机发现测试
 
-状态：**派发端代码与自动化审阅通过，可进入用户辅助的首次真机试运行。** 原生 Finder→Terminal 完整交互仍未验证，不记为全覆盖通过。接收实现 `6b65ed6` / 回执 `976fd64`，依据和补充边界修复见末尾。真实 Windows/Mac 双机观察待用户参与，不能预先宣告互通。
+状态：**实现已交付审阅；首次用户辅助双机定向发现通过，结果交回派发端接收。** 真实试运行证据见文末；Windows 观察来自用户文字确认，Terminal 界面未由自动化直接观察，不扩大为全功能产品或自动 GUI 验收。此前实现与自动化审阅记录保留。
 
 ## 已准备的输入
 
@@ -59,3 +59,13 @@
 已同步 `b73e6dd` 并通过新的 Mac 启动器自动检查。按用户提供的 Windows 目标执行同一个启动器（端口 2425，计划 90 秒），本机准备通过，网络阶段提前因 `sendto: No route to host` 退出 1，target_response=0、windows_contact=not_confirmed；报告为本机 `build/lan-test-20261128-124524-78361/`。没有把它记录为完整 90 秒测试或原生双击结果。
 
 只读路由和网卡检查显示同网段/en0 路由及邻居记录；单次定向 ping 同样报 No route to host。尚不能确定具体权限/网络原因，未更改防火墙或网络设置。实际目标 IP/硬件地址留本机，不公开提交。已向用户明确：命令入口已由 Agent 执行过，操作卡的 Finder 双击、Terminal 提示和 Windows 界面观察需用户实际参与；目前仍待这些观察，不将未确认等同于“Windows 没看见 Mac”。
+
+## 首次用户辅助双机定向发现通过（2026-11-28）
+
+用户随后实际运行启动器并输入 Windows IP，明确反馈 Windows 联系人已出现本机账号，显示 IP 与当前 Mac en0 一致。此次与前面的命令执行入口失败是两个独立报告，不能混淆，也不能仅凭执行上下文不同确定前次错误原因；没有更改网络/防火墙设置。
+
+成功报告为本机 `build/lan-test-20261128-124825-78520/`（源码 `31e5aa2`）。report.txt 显示 target_response=1、reason=target_responded、90000 ms，preflight/probe/launcher 均退出 0。probe.log 的 RESULT 为 deadline，真实来源匹配指定目标及 2425 端口；最终 sent=25、received=30、invalid=0、unsupported=0、unrelated=0，抽象广播跳过 9 次。原始 IP/设备 ID 不公开提交。
+
+Windows 侧证据为用户文字反馈，尚无 Agent 保存的截图；单独保存在该目录的 user-observation.json。脚本原有 windows_contact=not_confirmed 不被改写，因为脚本并没有读取 Windows 界面。结合 Mac 的有效目标回应与用户的 Windows 可见观察，按操作卡记录本轮双向定向发现通过。Terminal 原生流程由用户实际输入/运行参与，自动化依然没有直接观察该 UI。
+
+本轮未完成广播发现、生产身份、加密聊天、文件/图片或正式客户端验收。上述结果交回 Windows 派发端接收与安排，无需重复环境安装。

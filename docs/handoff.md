@@ -10,6 +10,8 @@
 
 ## 当前工作
 
+首次用户辅助真机定向发现已通过（2026-11-28）：用户实际运行 Mac 启动器并输入 Windows 目标，确认 Windows 联系人出现本机账号且所示地址与 Mac en0 一致。`build/lan-test-20261128-124825-78520/` 的最终报告为 duration_ms=90000、reason=target_responded、preflight_exit/probe_exit/exit=0、target_response=1；probe 自然到期，来源匹配指定目标，发送 25 包、接收 30 包，invalid/unsupported/unrelated 均 0。源码 `31e5aa2`，原始报告的 windows_contact=not_confirmed 保持不变，用户文字观察单独存入本机 user-observation.json，未伪装成自动读取 Windows 界面；尚无 Agent 归档的 Windows 截图。私有 IP/设备 ID/原始日志均留本机，不提交源码。此次仅确认双向定向发现，不代表广播、聊天/文件、生产身份或正式 Mac 产品完成；Terminal UI 仍未由自动化直接观察。
+
 用户辅助真机试运行记录（2026-11-28）：已快进同步到 `b73e6dd`，新版 `bash tools/check-lan-launcher.sh` 在 Mac 退出 0（含新增端口上限断言）。收到用户指定目标后，使用命令执行工具运行同一 `.command`，默认端口 2425、计划 90000 ms；preflight_exit=0，probe/launcher 均退出 1，实际 sendto 报 `No route to host`，未取得有效回应，未完成 90 秒观察。报告在本机 `build/lan-test-20261128-124524-78361/`，工作日志在 `build/macos-real-machine-b73e6dd/`。路由/网卡/邻居只读检查显示目标与本机同网段、存在 en0 路由与邻居记录，单次 ping 也报同一错误并退出 2；不能据此确定具体权限或网络原因。未改网络/防火墙，原始 IP/MAC/设备信息不提交源码。用户的 Finder→Terminal 原生操作与 Windows 联系人观察仍待确认，没有将“尚未操作/未确认”写成双端失败结论。
 
 最新审阅（2026-11-29）：任务 4 的实现 `6b65ed6`、回执 `976fd64` 已由 Windows 派发端审阅。对应双平台 CI 已核实全通过，脚本/目标来源判定/取消/报告的自动化可接受；完整 Finder→Terminal 原生交互仍未确认，可进入用户辅助首次试运行，不能宣告双机互通或 GUI 全覆盖。另补齐启动器非法端口上限，并验证 0/65536/99999 在编译/网络前退出 2，新增自动化断言；新补丁完整 Mac 检查以随后 CI 为准。详见任务 4 文档末尾，操作入口见 `docs/real-machine-test.md`。
