@@ -10,7 +10,7 @@
 
 ## 当前工作
 
-**当前派发：任务 4，用户真机测试启动器交付。** 见 `docs/tasks/task-004-user-lan-test.md`，本条替代下文“任务 4 尚未派发”的历史状态。Windows 双击入口已准备并以 `-InfoOnly` 实测展示网卡信息；Mac `.command` 初版通过 shell 语法检查，需 Mac Agent 验证双击/输入/报告，并将探针观察窗口从十秒扩展为约 90 秒。未声称用户已做真实双机测试。操作卡为 `docs/real-machine-test.md`；原始日志保持本机 build，不自动上传设备资料。
+**当前派发：任务 4，Mac 实现与自动化验证已交付，待派发端确认。** 实现 `6b65ed6` 默认 90 秒、最多 180 秒，指定目标回应/取消/报告及正常/C11/UDP/ASan/UBSan 均通过，双平台 CI 全部成功。完整 Finder→Terminal 交互因工具禁止访问 Terminal 未确认，用户真实双机测试未发生。详见 `docs/tasks/task-004-user-lan-test.md`，本条替代下文历史状态；操作卡为 `docs/real-machine-test.md`，原始日志保持本机 build，不自动上传设备资料。
 
 任务 3 最新状态（2026-11-28）：Mac 实现与本轮验收已完成，交回 Windows 派发端。输入 `main` / `10eacfb`，最终运行代码 `86e7e04`；共享发现状态、v1/IPDict 语义与独立 Mac UDP 探针的本机正常、C11、假时钟、实际回环和 sanitizer 检查均通过，双平台 CI 全部成功。无依赖缺项或未解决失败，未改变 Windows 产品代码或版本，不声明跨实体 Windows/Mac 已互通。
 
@@ -168,6 +168,32 @@ Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`�
 最终运行代码 `86e7e04` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46179934242) **completed / success，两个任务全部成功**。Windows 包含完整产品构建/现有回归、上游 IPDict 参考字节核对和 `tools/check-portable.ps1` 的共享状态/语义/C11 严格编译运行；Mac 包含工具链/Swift、共享协议/状态/C11 和新增真实 UDP 回环。原始状态与步骤结果保存为 `build/macos-task3-10eacfb/ci-result.json`。此前运行被后续代码提交取代，不作为最终全通过证据。
 
 交付结论：本项要求已完成，无未解决失败或依赖缺项。运行代码已推送，当前交接仅更新文档，不新增运行代码或省略失败测试。交回 Windows 派发端做接收与后续安排；用户无需代做开发操作。Windows 本机/跨实体机器验收仍由派发端另行记录，不能与本次云端 Windows 编译回归混为一谈。
+
+## 任务 4 Mac 实现与交接（2026-11-28，America/Los_Angeles）
+
+输入 `main` / `b7d9876`，实现提交 `6b65ed6`。本机仍为 macOS 27.0（26A8425）arm64、独立 CLT/Clang 21、已有 Python 3.9.6；未装新依赖，用户运行时不需要 Python。未修改 app/core/win7、共享模块或 VERSION.txt，也未修改 Windows 协商。
+
+交付用户终端启动器与报告，默认 90 秒、上限 180 秒，目标默认端口 2425；自动测试只用自建回环/系统分配端口。手工模式显示 `LanTrans Mac TEST`，仅指定 IP/端口的有效非 EXIT 回应计入证据；无关来源不能使其成功。取消结果独立于收到回应的事实，probe 与 launcher 均取消退出 130，Windows 联系人状态始终标为 not_confirmed，不能以退出 0 代替双向验收。
+
+### 正常、C11 与 UDP 检查
+
+`bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh` 均退出 **0**。后者包括原 UDP 自测及新的 `LauncherTests.py` 标准库编排：匹配目标回应、无回应、有效无关来源、收到回应后取消、默认 90000/上限 180000 配置与超限、IPv4/端口/注入字符串、空输入/EOF取消、CXX=false 编译失败、报告退出码和分阶段状态，以及实际复制到含中文/空格路径后构建和执行。自测 950 ms/4 秒边界保留。手工 90/180 秒未作完整自然等待，以短时间自然到期与长配置取消检验，未声称执行了 90 秒真实双机观察。
+
+### ASan/UBSan 检查
+
+上述两入口以 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 分别执行，均退出 **0**，没有 sanitizer 报错；最终正常/sanitizer 顺序执行，避免同目录编译产物冲突。日志分别为 `build/macos-task4-b7d9876/portable.log`、`launcher-final.log`、`portable-sanitizers.log`、`launcher-sanitizers.log`；环境为 environment.log。
+
+额外保留七个真实启动器报告目录（build/lan-test-*），索引 `build/macos-task4-b7d9876/report-evidence.json`。报告含 report.txt、到达阶段的 preflight.log/probe.log；字段为 target/duration_ms/reason/exit/phase/preflight_exit/probe_exit/target_response/windows_contact/commit。路径结果为：target 0/response=1，silent 3/0，unrelated 3/0，cancel 130/1，input_error 2，input_cancel 130，compile_failure 1。原始数据留忽略目录，未上传设备信息到源码。
+
+### Finder/Terminal 实际覆盖
+
+通过原生 UI 在 Finder 定位并识别 `Start-Mac-Lan-Test.command` 为终端 Shell 脚本，尝试双击；工具返回禁止访问 com.apple.Terminal 的明确错误，无法继续观察或输入 Terminal。未绕过限制，不能宣告完整 Finder 双击流程通过。权限/LF/UTF-8、真实脚本/网络、中文提示、含空格路径、取消和报告均由独立自动化验证。这是本轮明确未覆盖项，不要求用户先代做开发步骤。
+
+### 云端结果和交付范围
+
+`6b65ed6` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46185861987) **completed/success，两个任务全部成功**：新增 Mac 用户启动器报告和目标证据检查、原有工具链/共享/C11/UDP，以及 Windows 产品构建/既有回归/上游参考/共享 C11 均通过；原始步骤结果保存为 `build/macos-task4-b7d9876/ci-result.json`。Windows 本机未执行；真实 Windows/Mac 双机观察、系统权限拒绝现场、完整原生 Terminal 交互未验证。测试失败/取消均有明确非成功报告，不改防火墙或关闭其他进程。
+
+派发端接收后确认入口及上述限制，再邀请用户双击 `tools/Start-Mac-Lan-Test.command`，填 Windows 网卡 IPv4，自动准备后运行约 90 秒，保存报告目录和 Windows 联系人截图/观察时间。用户不编译、不装完整 Xcode/加密库。操作卡 `docs/real-machine-test.md` 与详细说明 `docs/mac-lan-launcher.md` 已同步。后续真机验证由派发端组织，不将本轮回环自动测试冒充用户双机成功。
 
 ## 每次交接要更新的内容
 

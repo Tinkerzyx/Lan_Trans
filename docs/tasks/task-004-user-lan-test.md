@@ -1,6 +1,6 @@
 # 任务 4：交付用户可参与的真机发现测试
 
-状态：**进行中，Mac Agent 已接单。** 接单基线 `main` / `b7d9876`。用户需要可双击的测试入口，不应自行编译或记开发命令。本轮交付启动器与结果报告，真实跨机测试之后由用户参与。
+状态：**Mac 实现与自动化验证已交付，交回 Windows 派发端确认；原生 Terminal 交互存在明确未覆盖项。** 实现 `main` / `6b65ed6` 的本机及双平台 CI 均通过。接单基线 `b7d9876`。本轮不声明完整 Finder→Terminal 流程或用户真实跨机测试已完成，限制见末尾反馈。
 
 ## 已准备的输入
 
@@ -22,3 +22,26 @@
 提交实现和说明，原始日志留在忽略的 build；更新交接，报告实际双击情况、提交号、命令/退出码、成功/失败路径、报告结构、云端结果和未覆盖项。用户真实双机测试尚未发生，不能写成完成，也不强迫等用户来完成启动器交付。
 
 最后明确告诉派发端：用户双击哪个文件、填什么、运行多久、保存哪些证据。派发端确认后，再邀请用户按操作卡执行。当前无需用户操作加密库、Xcode或开发环境。
+
+## Mac 交付反馈（2026-11-28）
+
+实现为 `main` / `6b65ed6`，接单基线 `b7d9876`。默认手工窗口 90000 ms、最多 180000 ms，名称 `LanTrans Mac TEST`；只将指定目标 IP/端口的有效非 EXIT 回应计为证据，无关来源不改变本轮联系人。取消前即使收到回应也退出 130，记录取消而非成功。自测原有 950 ms/4 秒上限不变，Windows 产品、共享协议接口/协商和版本未改。
+
+启动器可执行、LF、UTF-8，自动编译/自检，输入只需 Windows IPv4。报告为 `report.txt`、`preflight.log`、`probe.log`；记录阶段、目标/时长、原因、总退出码与分阶段退出码、回应证据、未确认的 Windows 联系人状态和提交号。坏包保留有界的解码类别/原始字节，失败/权限拒绝不冒充成功。自有后台作业分组回收，不关闭其他进程。
+
+### 本机检查
+
+- `bash tools/check-portable.sh`：退出 0，正常共享/C11 回归通过。
+- `bash tools/check-lan-launcher.sh`：退出 0，包含 UDP 自测和启动器有界自动检查，实际回环对端驱动目标回应、静默/无关来源、回应后取消；含中文/空格路径真实复制构建、输入取消/校验、编译失败、报告退出码和 90/180 秒配置边界均通过。
+- 对上述两个入口添加 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'`：均退出 0；顺序执行，未共用并发构建产物，未见 sanitizer 报错。
+- 原始日志在 `build/macos-task4-b7d9876/`，七条路径的原始启动器报告保留在实际 `build/lan-test-*`，索引为 `report-evidence.json`：目标 0/response=1；静默 3/0；无关来源 3/0；回应后取消 130/1；输入错误 2；输入取消 130；编译失败 1。它们均为真实脚本/回环事件，未伪造成功日志。未等待完整 90/180 秒自然到期，使用短时间真实到期及长配置取消检查。
+
+### 原生双击覆盖限制
+
+已通过 Finder UI 定位和识别可执行终端脚本并尝试双击，但工具明确拒绝访问 `com.apple.Terminal`（`Computer Use is not allowed to use the app 'com.apple.Terminal' for safety reasons.`）。未绕过该限制，**没有验证 Finder→Terminal 完整输入/显示/结束交互**。自动化命令行路径已验证，不能将其改写成 Finder 双击实测通过。用户真实 Windows/Mac 测试尚未发生，未执行任何未知局域网目标或改防火墙。
+
+### 云端与派发端操作交付
+
+实现 `6b65ed6` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46185861987) **全部成功**，含新增 Mac 用户启动器/目标回应/报告自动检查和已有 Windows 产品/共享协议/C11 回归。本轮未在本机执行 Windows；无新增安装或运行时依赖，开发自动编排使用现有 Python 标准库，用户启动器不需要 Python。没有遗留的自动化失败；原生 GUI 与真实双机仍明确未验证。
+
+交给派发端确认的操作：用户双击 `tools/Start-Mac-Lan-Test.command`，填写 Windows `Start-Lan-Test.cmd` 显示的 Wi-Fi/以太网 IPv4，自动准备后观察约 90 秒；保留整个 `build/lan-test-*`、Windows 中 `LanTrans Mac TEST` 的截图和观察时间。报告退出 0 不是双向整体验收通过。操作卡/详细说明为 `docs/real-machine-test.md` / `docs/mac-lan-launcher.md`。派发端确认入口及明确原生交互覆盖限制后再邀请用户操作，后续由对方安排。
