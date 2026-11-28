@@ -10,6 +10,8 @@
 
 ## 当前工作
 
+**当前派发：任务 4，用户真机测试启动器交付。** 见 `docs/tasks/task-004-user-lan-test.md`，本条替代下文“任务 4 尚未派发”的历史状态。Windows 双击入口已准备并以 `-InfoOnly` 实测展示网卡信息；Mac `.command` 初版通过 shell 语法检查，需 Mac Agent 验证双击/输入/报告，并将探针观察窗口从十秒扩展为约 90 秒。未声称用户已做真实双机测试。操作卡为 `docs/real-machine-test.md`；原始日志保持本机 build，不自动上传设备资料。
+
 任务 3 最新状态（2026-11-28）：Mac 实现与本轮验收已完成，交回 Windows 派发端。输入 `main` / `10eacfb`，最终运行代码 `86e7e04`；共享发现状态、v1/IPDict 语义与独立 Mac UDP 探针的本机正常、C11、假时钟、实际回环和 sanitizer 检查均通过，双平台 CI 全部成功。无依赖缺项或未解决失败，未改变 Windows 产品代码或版本，不声明跨实体 Windows/Mac 已互通。
 
 当前派发状态：**任务 3 已通过 Windows 接收验收并归档（2026-11-29）。** 已审查 `86e7e04` / `d841ab9`；本机 `tools/check-portable.ps1` 和 `tests/export-ipdict.ps1` 均退出 0，v1/IPDict/发现模块/C11 及上游字节核对通过。已核实双平台 CI 46179934242 全部成功，包含实际 Mac UDP 回环步骤。完整结论见 `docs/tasks/task-003-discovery.md` 的 Windows 验收节。任务 4 尚未派发，下一阶段需先用 Windows 实际发现报文进行定向配对兼容性验证，不能将同机回环等同于跨实体互通。
