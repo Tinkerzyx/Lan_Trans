@@ -1,6 +1,6 @@
 # 任务 3：设备发现状态机与 UDP 开发探针
 
-状态：**Mac 实现与本轮验收完成，已交回 Windows 派发端接收验收。** 最终运行代码 `main` / `86e7e04` 的双平台 CI 已全部通过。接单源码为 `10eacfb`（2026-11-28，America/Los_Angeles）。派发端为 Windows，执行端为 Mac。任务 1、2 均已完成验收。本项仍不声明跨实体 Windows/Mac 产品互通。
+状态：**Windows 接收验收通过，任务 3 已完成归档。** 已审查最终运行代码 `86e7e04` 与回传 `d841ab9`，Windows 本机共享回归及 C11 调用通过，已核对双平台 CI 成功。详细结论见本文件末尾。任务 1、2 均已完成验收。本项仍不声明跨实体 Windows/Mac 产品互通。
 
 ## 目标与本轮边界
 
@@ -71,3 +71,13 @@
 云端最终运行代码检查 [46179934242](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46179934242) **全部成功**：Windows 产品构建/现有回归、上游参考对照、共享发现和真正 C11 调用，以及 Mac 工具链/共享模块/有界 UDP 回环。Windows/MSVC 未在此 Mac 本机执行；云端执行与本机验证分别记录，不编译 Mac socket 代码到 Windows。两个本机进程的 UDP 成功不等于跨实体 Windows/Mac 已互通；正式身份、签名/加密、消息/附件、GUI、打印仍不在本项声明内。
 
 本轮无依赖缺项、无新增安装，无需用户执行开发操作。完成反馈交回 Windows 派发端接收验收，后续安排由对方负责。
+
+## Windows 接收验收（2026-11-29）
+
+结论：在任务 3 的共享状态机、语义适配和开发 UDP 探针范围内通过，未发现阻塞问题。Windows 本机运行 `tools/check-portable.ps1` 退出 0：MSVC 严格警告模式下 v1、IPDict、发现状态/报文适配及两个真正 C11 调用程序均通过；再次运行 `tests/export-ipdict.ps1`，固定参考字节与上游生成结果一致。
+
+审查了身份与来源端点、旧路由退出、假时钟边界、排队去重/丢弃计数、零容量 drain、能力位隔离、异常边界、探针收包截断判断、最大运行时间与仅回收自有子进程等行为。任务基线到交付之间 app/core/win7、VERSION.txt 和既有固定参考样本无改动。
+
+已通过 API 核对 [46179934242](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46179934242) 对应 `86e7e04`，Windows 和 Mac 均 success，含 Mac UDP 回环独立步骤。Mac 实机 ASan/UBSan 依据回传记录，Windows 本机没有冒充执行 Mac socket 或 sanitizer 检查。
+
+后续跨实体验收需对照现有 Windows 引擎的实际发现数据报，尤其当前明确返回 UNSUPPORTED 的 v1 `IP:` 扩展/密码学包装；不能以自编码、自解码和同机回环代替这项兼容性验证。生产 Mac 身份、局域网广播、聊天/加密、附件和 GUI 仍未交付，本项不据此宣告正式产品完成。
