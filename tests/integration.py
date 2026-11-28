@@ -76,7 +76,9 @@ def send(sock, command, body=b'', extra=b''):
     return sequence
 
 
-def receive(sock, mode, timeout=10):
+def receive(sock, mode, timeout=10, packet_no=None):
+    expected = packet_no.encode('ascii') if isinstance(packet_no, str) else packet_no
+    assert mode != 0x20 or expected is not None, 'SENDMSG checks require the SEND API packet number'
     deadline = time.monotonic() + timeout
     sock.settimeout(0.3)
     while time.monotonic() < deadline:
@@ -88,9 +90,26 @@ def receive(sock, mode, timeout=10):
         if len(fields) != 6:
             continue
         command = int(fields[4])
-        if command & 255 == mode:
+        # A retry can already be queued when its receipt marks the prior send delivered.
+        # Match the SEND API's packet number, not merely the shared SENDMSG mode.
+        if command & 255 == mode and (expected is None or fields[1] == expected):
             return fields, command
     raise AssertionError(f'No packet with mode {mode}')
+
+
+def receive_correlation_test():
+    # Deterministically reproduce the stale retry queue that mode-only matching accepts.
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as target, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as source:
+        target.bind(('127.0.0.1', 0))
+        for data in (b'1:10:TEST:LOCAL:32:old-text\0', b'1:11:TEST:LOCAL:2097184:file-offer\0'):
+            source.sendto(data, target.getsockname())
+        fields, command = receive(target, 0x20, packet_no='11')
+        assert fields[1] == b'11' and command & 0x00200000
+        # Matching must not hide a real missing-attachment bug in the requested packet.
+        source.sendto(b'1:12:TEST:LOCAL:32:broken-offer\0', target.getsockname())
+        fields, command = receive(target, 0x20, packet_no='12')
+        assert fields[1] == b'12' and not command & 0x00200000
+    print('PASS packet correlation skips stale retries and preserves attachment assertions', flush=True)
 
 
 def state_message(body, direction):
@@ -127,10 +146,11 @@ def encryption_test(peer, peer_id, capabilities):
     crypto_capabilities = 0x00000004 | 0x00100000 | 0x00800000 | 0x01000000 | 0x40000000
     send(peer, 1 | capabilities | 0x00400000, '互通测试设备', b'QA\0')
     wait_for(lambda: next(host for host in call('STATE').find('hosts') if host.get('id') == peer_id).get('encryption') == '1')
-    assert call('SEND', peer_id, '加密消息：独立解密验证', '0').get('ok') == '1'
+    sent = call('SEND', peer_id, '加密消息：独立解密验证', '0')
+    assert sent.get('ok') == '1'
     receive(peer, 0x72)
     send(peer, 0x73, f'{crypto_capabilities:x}:{public.e:x}-{public.n:0512x}')
-    fields, command = receive(peer, 0x20)
+    fields, command = receive(peer, 0x20, packet_no=sent.get('packet'))
     assert command & 0x00400000
     crypto_fields = fields[5].split(b'\0')[0].split(b':')
     assert int(crypto_fields[0], 16) & 0x00100000
@@ -167,6 +187,7 @@ def encryption_test(peer, peer_id, capabilities):
 
 
 def main():
+    receive_correlation_test()
     start()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as peer:
         peer.bind(('127.0.0.1', PEER_PORT))
@@ -181,8 +202,9 @@ def main():
         assert fields[5].split(b'\0')[0] == str(sequence).encode()
         wait_for(lambda: state_message(incoming, 'in'))
         outgoing = '发送消息：你好世界'
-        assert call('SEND', peer_id, outgoing, '0').get('ok') == '1'
-        fields, command = receive(peer, 0x20)
+        sent = call('SEND', peer_id, outgoing, '0')
+        assert sent.get('ok') == '1'
+        fields, command = receive(peer, 0x20, packet_no=sent.get('packet'))
         assert fields[5].split(b'\0')[0].decode() == outgoing
         send(peer, 0x21, fields[1])
         wait_for(lambda: state_message(outgoing, 'out').get('delivery') == 'delivered')
@@ -198,8 +220,9 @@ def main():
             original = directory / '待发送.txt'
             content = ('局域网文件传输\n' * 1000).encode()
             original.write_bytes(content)
-            assert call('SEND', peer_id, 'file-offer', '0', original).get('ok') == '1'
-            fields, command = receive(peer, 0x20)
+            sent = call('SEND', peer_id, 'file-offer', '0', original)
+            assert sent.get('ok') == '1'
+            fields, command = receive(peer, 0x20, packet_no=sent.get('packet'))
             assert command & 0x00200000
             offer = fields[5].split(b'\0')[1].decode()
             file_id = int(offer.split(':')[0])
@@ -223,8 +246,9 @@ def main():
                 for _ in range(1024):
                     destination.write(block)
                     expected_hash.update(block)
-            assert call('SEND', peer_id, 'unrestricted-file', '0', large_file).get('ok') == '1'
-            fields, _ = receive(peer, 0x20)
+            sent = call('SEND', peer_id, 'unrestricted-file', '0', large_file)
+            assert sent.get('ok') == '1'
+            fields, _ = receive(peer, 0x20, packet_no=sent.get('packet'))
             offer = fields[5].split(b'\0')[1].decode().split(':')
             assert int(offer[2], 16) == 64 * 1024 * 1024
             assert not (int(offer[4], 16) & 0x01000000)
@@ -244,8 +268,9 @@ def main():
             picture = directory / '图片.png'
             image_content = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1kAAAAASUVORK5CYII=')
             picture.write_bytes(image_content)
-            assert call('IMAGE', peer_id, picture).get('ok') == '1'
-            fields, _ = receive(peer, 0x20)
+            sent = call('IMAGE', peer_id, picture)
+            assert sent.get('ok') == '1'
+            fields, _ = receive(peer, 0x20, packet_no=sent.get('packet'))
             image_offer = fields[5].split(b'\0')[1].decode().split(':')
             assert int(image_offer[4], 16) & 0x01000000
             image_packet = fields[1]
@@ -294,8 +319,9 @@ def main():
             (folder / '子目录' / '资料.txt').write_bytes(content)
             (folder / '空文件.txt').write_bytes(b'')
             (folder / '空目录').mkdir()
-            assert call('SEND', peer_id, 'folder-out', '0', folder).get('ok') == '1'
-            fields, _ = receive(peer, 0x20)
+            sent = call('SEND', peer_id, 'folder-out', '0', folder)
+            assert sent.get('ok') == '1'
+            fields, _ = receive(peer, 0x20, packet_no=sent.get('packet'))
             file_id = int(fields[5].split(b'\0')[1].split(b':')[0])
             send(peer, 0x21, fields[1])
             request, _ = packet(0x62 | 0x00800000, f'{int(fields[1]):x}:{file_id:x}:')
@@ -336,14 +362,15 @@ def main():
         wait_for(lambda: next(host for host in call('STATE').find('hosts') if host.get('id') == peer_id).get('encryption') == '0')
         send(peer, 2, '')
         wait_for(lambda: next(host for host in call('STATE').find('hosts') if host.get('id') == peer_id).get('online') == '0')
-        assert call('SEND', peer_id, 'offline-persistent', '0').get('ok') == '1'
+        sent = call('SEND', peer_id, 'offline-persistent', '0')
+        assert sent.get('ok') == '1'
         wait_for(lambda: state_message('offline-persistent', 'out').get('delivery') == 'queued')
         stop()
         start()
         wait_for(lambda: state_message('offline-persistent', 'out').get('delivery') == 'queued')
         send(peer, 1 | capabilities, '互通测试设备', b'QA\0')
         wait_for(lambda: next(host for host in call('STATE').find('hosts') if host.get('id') == peer_id).get('online') == '1')
-        fields, _ = receive(peer, 0x20, 20)
+        fields, _ = receive(peer, 0x20, 20, packet_no=sent.get('packet'))
         assert b'offline-persistent' in fields[5]
         send(peer, 0x21, fields[1])
         wait_for(lambda: state_message('offline-persistent', 'out').get('delivery') == 'delivered')
