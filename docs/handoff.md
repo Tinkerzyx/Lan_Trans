@@ -69,8 +69,10 @@ build/macos-toolchain/bridge-probe
 
 ## 下一步
 
+Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`。用 MSVC C++17 编译共享解析器和 `WirePacketTests.cpp`，全部 7 个合成样本及边界检查通过；新增最小 C++ 探针也编译运行通过。完整执行 `tools/check-windows.ps1 -Python .\build\test-python\Scripts\python.exe`，构建和现有核心回归全部通过，日志为 `build/platform-after-mac.log`。整合提交 `d27dcfb` 的 [Mac CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46172137977) 已通过 C++ 探针、Swift 互调与共享协议测试；该次 Windows 云端任务记录时仍在运行。新版入口在独立 CLT 下的正式执行结果由 Mac Agent 按下述任务补回。
+
 1. Windows 端已读到 Mac 提交 `3e1037d`，包括实机 CLT/Swift 成功记录和 `docs/wire-protocol.md`。此前完整 Xcode 的安装待办由本节替代：当前不需要安装完整 Xcode。
-2. Mac Agent 按 `docs/macos-agent-task.md` 使用已有 CLT 运行最小 C++ 检查、可选 Swift 检查及共享帧测试。只按实际缺项安装依赖；新入口尚待实机/云端验证，旧提交的 CI 成功不代表新入口已通过。
+2. Mac Agent 按 `docs/macos-agent-task.md` 使用已有 CLT 运行最小 C++ 检查、可选 Swift 检查及共享帧测试。只按实际缺项安装依赖；新入口已通过 Mac 云端验证，独立 CLT 实机的新版入口仍需补充执行记录。
 3. 下一项协议任务是补齐 IPDict 与加密附件/目录流的固定向量和行为测试，再逐项迁移无界面共享引擎。v1 合成样本通过不等于现代 Windows 默认通信路径已覆盖。真实双端互通、Mac GUI 和签名尚未实现；打印后续补齐。
 
 ## 每次交接要更新的内容
