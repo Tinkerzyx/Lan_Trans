@@ -42,6 +42,9 @@ internal static class FilePairTests {
     private static XElement Wait(Func<XElement> condition){var clock=Stopwatch.StartNew();while(clock.Elapsed.TotalSeconds<20){var found=condition();if(found!=null)return found;Thread.Sleep(30);}throw new Exception("File transfer timed out");}
     private static XElement Message(XElement state,string body,string direction){return state.Element("messages").Elements("message").FirstOrDefault(n=>(string)n.Attribute("direction")==direction&&(string)n.Element("body")==body);}
     private static int Main(string[] args){
+        // Process.StandardInput uses this encoding. A UTF-8 BOM breaks the peer's XML line protocol.
+        Console.InputEncoding = new UTF8Encoding(false);
+        Console.OutputEncoding = new UTF8Encoding(false);
         if(args[0]=="--peer"){var api=new Api(args[1]);api.Call(new XElement("c",new XAttribute("op","start"),new XAttribute("port",args[2])));Console.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes("<ready/>")));try{string line;while((line=Console.ReadLine())!=null)Console.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(api.Call(XElement.Parse(line)).ToString(SaveOptions.DisableFormatting))));}finally{api.Call(Command("stop"));}return 0;}
         try{Run(args);return 0;}catch(Exception error){Console.Error.WriteLine(error);return 1;}
     }

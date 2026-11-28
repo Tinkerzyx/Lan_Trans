@@ -26,6 +26,8 @@ Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为
 
 首次 Windows CI 暴露旧构建脚本按名称排序时误把 `wdf` 当作 Windows SDK 版本的问题。已新增共用 `build/windows-sdk.ps1`，对完整的数字版本 SDK 按版本排序，并修正现代版、安装器、Win7 和相关测试入口。本机已通过 SDK 选择回归、PowerShell 语法检查、现代版和 Win7 原生版重建，以及 `tests/win7-bridge.ps1` 的真实引擎生命周期、UTF-8 XML、身份和错误处理回归；云端修复结果待后续提交核对。
 
+SDK 修复后的 Windows CI 已通过构建和核心协议回归，随后在 C# 文件互传测试宿主的 XML 控制管道发现 UTF-8 BOM 问题。用隔离程序复现了 `Process.StandardInput` 在带 BOM 的 UTF-8 配置下写入 `EF BB BF` 的行为；`tests/FilePairTests.cs` 现已为父子进程显式设置无 BOM UTF-8。本机真实双引擎的双向 1/3/5 文件、混合中文目录、源文件缺失/锁定/恢复及 TCP 拒绝回归均重新通过；此修复不改变产品通信协议。
+
 ## 下一步
 
 1. 用户在 Mac 安装完整 Xcode，并克隆仓库到本机开发目录。
