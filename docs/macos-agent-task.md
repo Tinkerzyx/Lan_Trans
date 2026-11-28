@@ -21,6 +21,18 @@ Windows 端已验收 `3ccba58` / `ac4c73c` 回传：独立 CLT 的 C++、Swift�
 
 完成后更新交接，记录提交号、命令/退出码、资源上限、与上游差异和未覆盖项，提交并推送后交回 Windows 端。Windows 端负责 MSVC 编译验证及上游参考对照。后续任务再独立交付签名/加密封装参考向量，不把它们算作本轮已完成。
 
+## 任务 2 Mac 完成反馈（2026-11-28）
+
+**本项已完成，交回 Windows 派发端验收。** 实现提交为 `7494a95`（`Add portable unencrypted IPDict codec and reference tests`），执行输入基线为 `8298976`，分支 `main`。本轮无依赖缺项、无新增安装、无未解决失败。
+
+- 新增 `shared/engine/IPDict.h/.cpp`，提供无加密字典/列表的创建、解析、基础读取、编码与释放 C ABI，保留 v1。值保持无类型原始字节，由调用者明确解读；支持有符号 64 位整数及嵌套字典/列表。
+- Windows 提供的 8 个固定样本均通过字段/值读取、相同构造顺序的重新编码和逐字节比较，未修改 `ipdict-reference.txt`。另覆盖逐字节截断、字节变异、尾字节/连续帧、非法分隔符/数字/重复键、资源上限、失败输出和所有权。
+- `bash tools/check-portable.sh` 及 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh` 均退出 0；同一入口包含 C11 严格编译和 C 调用者回环，旧 v1 样本保持通过。
+- 限制为每容器 1 MiB 编码预算、1024 直接条目、256 字节 key、显式读取/构建最多深度 16。原始 bytes 不自动递归识别类型；显式读取携带深度。线上重复键拒绝，构建 upsert 保持插入位置；严格数字/非法键/尾分隔符规则与上游差异已写入 `docs/wire-protocol.md`。
+- 原始日志及结果在本机忽略目录 `build/macos-task2-8298976/`；完整记录见 `docs/handoff.md` 的任务 2 验收节。未改 Windows 产品源码、能力协商、身份、打印或版本。未运行 Windows/MSVC 和完整跨机通信验收；签名/加密封装不在本项范围。
+
+Windows 派发端负责本次 MSVC 编译与上游参考对照验收，后续工作由派发端安排；本轮不要求用户安装或操作。
+
 ## 任务 1 原始说明（已完成归档）
 
 当前阶段准备可移植 C++ 通信核心，先验证命令行构建；根据真实缺项补充依赖。执行前读取 `AGENTS.md`、`docs/development.md`、`docs/handoff.md`，检查分支、提交和本地改动。

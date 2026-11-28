@@ -10,9 +10,9 @@
 
 ## 当前工作
 
-最新派发任务状态：Windows 端已验收 `3ccba58` / `ac4c73c` 的最小 CLT 环境回传；本轮依赖缺项、安装项和未解决失败均为无。任务 2 已写入 `docs/macos-agent-task.md`：使用 Windows 上游序列化参考样本，实现无加密 IPDict 基础编解码；加密/签名与真实网络互通留给后续独立任务。
+最新派发任务状态：任务 2“IPDict 无加密基础编解码”已完成，实现提交为 `7494a95`，交回 Windows 派发端验收。依赖缺项、安装项和未解决失败均为无；完成反馈已回写 `docs/macos-agent-task.md`。任务 1 的最小工具链验收结果仍保留。
 
-Windows 基线与 Mac 工具链探针已入库。本次 Mac 接续开始协议梳理与共享引擎的第一项模块：新增严格 v1 帧解析器、合成固定字节样本与独立测试，尚未实现网络收发、IPDict 或可用的 Mac 客户端。
+Windows 基线与 Mac 工具链探针已入库。共享引擎已有严格 v1 帧解析器和无加密 IPDict 基础编解码，均有独立样本测试；尚未实现网络收发、签名/加密封装或可用的 Mac 客户端。
 
 Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为已实现的 Mac 客户端或通信引擎汇报。
 
@@ -96,6 +96,34 @@ Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`�
 结论：`6fb9440` 的新版最小 Mac C++ 与可选 Swift 检查已在独立 CLT 实机通过，先前旧入口对 `xcodebuild` 的失败保留为历史记录，不再作为当前阶段阻塞。产品版本保持 `0.3.4`。本轮只新增交接结论和澄清开发说明，交付提交主题为 `Record successful standalone CLT checks on Mac`。
 
 未运行：本机 Windows 回归、Mac GUI、真实 Windows/Mac 网络发现与文件互传、IPDict/加密附件兼容性、打印、签名公证。工具链与合成样本通过不代表这些能力完成。下一项协议任务仍为提取 IPDict 序列化/签名/加密封装及附件目录流参考向量；Windows 端提供真实引擎字节与兼容性验证，Mac 端据此补齐共享实现及 CLT/sanitizer 检查。不得通过关闭 Windows 能力协商绕过 IPDict。
+
+## 任务 2：IPDict 无加密基础编解码实机验收（2026-11-28）
+
+接单输入：`main` / `829897636fe552c72b0edb2da57919399140851c`，干净工作区快进拉取，已读取最新 AGENTS、开发说明、交接、派发任务、协议草案与 Windows 样本说明/生成器，并核对上游 TLib 源码。实现提交为 `7494a95`（`Add portable unencrypted IPDict codec and reference tests`）。保留双方既有记录和全部 8 个参考样本，产品仍为 `0.3.4`。
+
+系统为 macOS 27.0（26A8425）原生 arm64；Git 2.54.0、Apple Clang 21.0.0，开发目录 `/Library/Developer/CommandLineTools`，SDK `/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk`（27.2）。无依赖缺项，未安装依赖，未切换开发目录；未引入完整 Xcode、CMake 或加密库。
+
+实现：`shared/engine/IPDict.h/.cpp` 的固定宽度 C ABI 管理库所有的不透明字典/列表句柄；解析复制输入，Entry 返回借用字节，嵌套读取返回独立所有的子容器；必须用同库 Free 释放。编码查询/写入均使用明确长度，不写末尾 NUL。逐项语义检查和构造回放对照见 `tests/protocol/IPDictTests.cpp`，C11 调用回环见 `IPDictC11.c`，公共检查入口已扩展。CI 使用该入口，但本轮尚未验收云端结果。
+
+### 正常构建检查
+
+`bash tools/check-portable.sh`，退出码 **0**。旧 v1 七个样本、新 IPDict 八个上游样本均通过。IPDict 每个样本验证字段/值、同构造顺序的编码和原样本逐字节一致；覆盖中文表情、空值、非 UTF-8/NUL/冒号二进制、插入顺序/覆盖、两种嵌套字典和整数列表。还覆盖逐字节截断、确定性字节变异、溢出/非法分隔符/重复键、尾字节/连续帧、1 MiB/条目数/深度边界，以及失败输出清零和失败构建不改变原内容。
+
+### ASan/UBSan 检查
+
+`LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh`，退出码 **0**，全部测试通过且无 sanitizer 报错。原始输出分别为 `build/macos-task2-8298976/normal.log` 与 `sanitizers.log`；环境为 `environment.log`，退出码记录在 `results.txt`。测试管道以 `set -o pipefail` 和 `PIPESTATUS[0]` 保留实际状态。
+
+### C11 接口检查
+
+上述两个入口均执行 `cc -std=c11 -pedantic-errors -Wall -Wextra -Werror -c tests/protocol/IPDictC11.c`（输出对象到 build）并由 C++ 链接器链接 `IPDict.cpp` 后运行。退出码 **0**：两个公共头均可由 C11 使用，验证 C 到 C++ 的长度查询、无额外 NUL、句柄释放、独立解析所有权及 INT64_MIN 回环。对应原始编译/运行命令保留在 `tools/check-portable.sh`，PASS 输出在上述两份日志中。
+
+### 限制、差异与派发端反馈
+
+每容器限制 1 MiB、1024 个直接条目、key 256 字节；完整帧只消费第一帧并返回长度，裸容器和显式嵌套读取要求完整消费。显式嵌套读取携带深度，构建通过容器接口记录子树高度，根为 0，最多 16。无类型 raw bytes 不猜测嵌套，也不声明可在解析阶段扫描它的语义深度。失败无部分容器输出，构建保持原对象不变。
+
+有意与上游不同：线上重复键拒绝（builder 仍按首次位置 upsert）；空/NUL/冒号/超长 key 拒绝；长度只接受 1..8 位完整 hex，整数严格检查 int64 溢出，拒绝宽松数字垃圾和尾条目分隔符；安全支持 INT64_MIN。允许 hex 大小写/前导零及负零，编码输出规范的小写/最短长度。细节、源码依据和借用/释放约定已同步 `docs/wire-protocol.md` 与头文件。
+
+本轮任务已完成，无未解决失败；`git diff --check`、入口 shell 语法检查和参考样本未修改检查通过。未执行 Windows/MSVC、真实网络互通、生产 IPDict 消息/签名/加密语义、附件目录流、GUI 或打印；这些不属于本轮验收范围。Windows 派发端负责接收此次实现并做 MSVC 与上游对照验收，后续派发由对方安排。本轮不向用户转交开发操作。
 
 ## 每次交接要更新的内容
 
