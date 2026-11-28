@@ -46,3 +46,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Compile and run native language-boundary check
         run: bash tools/check-macos.sh
+      - name: Verify portable v1 framing fixtures
+        run: bash tools/check-portable.sh

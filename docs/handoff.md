@@ -10,7 +10,7 @@
 
 ## 当前工作
 
-首次将源码整理入 Git；排除构建/测试缓存、机器状态及凭据；新增统一 Windows 核心回归入口、Mac 工具链及 Swift/C++ C ABI 验证入口、双平台 CI 和环境说明。尚未开始通信引擎迁移。
+Windows 基线与 Mac 工具链探针已入库。本次 Mac 接续开始协议梳理与共享引擎的第一项模块：新增严格 v1 帧解析器、合成固定字节样本与独立测试，尚未实现网络收发、IPDict 或可用的 Mac 客户端。
 
 Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为已实现的 Mac 客户端或通信引擎汇报。
 
@@ -30,11 +30,46 @@ Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为
 
 C# 文件互传测试宿主的父子进程现已显式设置无 BOM UTF-8，避免 `Process.StandardInput` 写入 `EF BB BF` 后破坏 XML 控制行；该行为已用隔离程序复现。本机和云端真实双引擎的双向 1/3/5 文件、混合中文目录、源文件缺失/锁定/恢复及 TCP 拒绝回归均已通过。此修复不改变产品通信协议。
 
+## Mac 实机接续检查（2026-11-28，America/Los_Angeles）
+
+- 工作目录：`/Users/max/Developer/LanTrans`；分支 `main`；检查源码提交 `ac88d9f1d302459c1985d4009a42a0b34ceb0507`；产品版本 `0.3.4`，本轮不升版。
+- 已从指定 GitHub 仓库克隆，并读取 `AGENTS.md`、本文件、`docs/development.md` 与 `docs/architecture.md`。GitHub 直连超时后，使用本机已有代理成功克隆：`git -c http.proxy=http://127.0.0.1:7890 clone https://github.com/Tinkerzyx/Lan_Trans.git .`；未修改全局 Git 代理。
+- 实机：macOS 27.0（26A8425），原生 `arm64`。`xcode-select --print-path` 返回 `/Library/Developer/CommandLineTools`，`/Applications` 下未发现 Xcode 应用。Apple Clang 21.0.0，Swift 6.4.2。
+- 正式命令 `bash tools/check-macos.sh` **失败，退出码 1**：`xcodebuild -version` 要求完整 Xcode，当前仅有 Command Line Tools。日志：`build/platform-baseline-macos.log`。未降低脚本要求，未将此次检查记为完整基线通过。
+- 补充检查使用现有 CLT 单独执行：
+
+```bash
+mkdir -p build/macos-toolchain
+xcrun clang++ -std=c++17 -Wall -Wextra -Werror -c tests/toolchain/BridgeProbe.cpp -o build/macos-toolchain/BridgeProbe.o
+xcrun swiftc -warnings-as-errors -import-objc-header tests/toolchain/BridgeProbe.h tests/toolchain/main.swift build/macos-toolchain/BridgeProbe.o -Xlinker -lc++ -o build/macos-toolchain/bridge-probe
+build/macos-toolchain/bridge-probe
+```
+
+以上编译、链接、运行退出码为 0，探针报告 `PASS Swift -> C ABI -> C++ -> Swift: LanTrans 中文互传 👋 / UTF-8`；覆盖 UTF-8 字节和库内存释放。日志：`build/macos-clt-bridge.log`。这不是完整 Xcode 基线，也不是 Mac 产品。
+
+本轮没有修改 Windows 引擎、网络协议或生产身份。未执行 Windows 回归、Mac GUI、跨实体机器发现/聊天/文件/文件夹/图片传输、打印或签名公证。仓库尚无共享通信引擎和 Mac 应用工程，Windows 的 WPF/.NET Framework 界面与依赖 Win32 隐藏窗口、注册表和密码学接口的现有核心不能直接作为 Mac 客户端运行。
+
+唯一明确下一步：安装并选择兼容当前系统的完整 Xcode，重新执行 `bash tools/check-macos.sh`；通过后按现有计划先提取协议合同与可重复样本，再逐项实现共享引擎并与 Windows 真机对测，最后接入 Mac 原生界面。打印仍在首版范围之外。
+
+## 协议梳理与共享解析器（2026-11-28，Mac）
+
+- 分支 `main`，源基线为 `ac88d9f`；本节与协议文档、共享解析器、测试和 CI 步骤在同一个交接提交中交付（提交主题 `Add portable v1 framing and Mac development handoff`）。协议/工程搭建不升产品版本。
+- 新增 `docs/wire-protocol.md`：逐项核对 MsgMng、SendMsg、ShareInfo、MakeDirHeader、DeviceIdentity 与现有 Python 对端测试；记录 v1 字段、身份/回执、加密合同和附件流。发现现代端协商后会选择 IPDict，因此明确将 IPDict 及固定加密向量列为未完成项，未将 v1 视为完整协议。
+- 新增 `shared/engine/WirePacket.h/.cpp`：初始 v1 帧解析 C ABI，固定宽度整数、显式字节长度、借用输入的字节区间，无 Windows 类型/动态分配；保留包序号原文、中文/表情字节和多 NUL 扩展。严格子集与 Windows 原宽松解析的差异已在头文件和协议文档说明。尚未接入 Windows 或生产 Mac 客户端。
+- 新增 `tests/protocol/v1-packets.txt` 和 `WirePacketTests.cpp`，七个样本是按源码规则构造的合成数据，不是抓包；覆盖发现、消息、回执、图片 offer 与 TCP 请求，以及逐字节截断、非法数字/溢出/空字段/空参数/清零输出。
+- `bash tools/check-portable.sh`：退出码 0。日志 `build/portable-protocol.log`。
+- `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh`：退出码 0，无 sanitizer 报错。
+- `printf '#include "shared/engine/WirePacket.h"\n' | xcrun clang -x c -std=c11 -Wall -Wextra -Werror -fsyntax-only -I . -`：退出码 0，验证头文件可由 C 编译器使用。
+- `git diff --check`：通过。macOS CI 已新增独立共享帧测试步骤，但本轮未触发/验证云端 CI。未执行 Windows 构建，原 Windows 产品源码未改。
+- 再次检查 `xcode-select -p` / `xcodebuild -version`：仍为 CLT，后者失败；完整 Mac 基线尚未通过。完整 Xcode 的缺失不阻止上述独立协议工作。
+
+## 另一端 agent 接续
+
+在 Windows 工作副本先检查 `git status`，处理自身未提交修改，然后执行 `git pull --ff-only origin main`。读取 `AGENTS.md`、`docs/development.md`、本文件和 `docs/wire-protocol.md`。以实际拉取的提交为准；本轮 Mac 只验证共享解析器，没有重新执行 Windows 回归。请在 Windows 运行 `tools/check-windows.ps1` 并将命令、提交号与结果补回本文件。
+
 ## 下一步
 
-1. 用户在 Mac 安装完整 Xcode，并克隆仓库到本机开发目录。
-2. Mac 开发会话读取本文件和 `AGENTS.md`，运行 `bash tools/check-macos.sh`，记录系统/Xcode/架构、提交号和检查结果。
-3. 平台基线确认后，先提取协议合同与加密/文件夹流样本，再实现无界面共享引擎。每次只迁移一项能力，并与当前 Windows 引擎对测。
+下一项开发任务是补齐 IPDict 与加密附件/目录流的固定向量和行为测试，随后逐项迁移无界面共享引擎。环境待办仍是安装并选择完整 Xcode 后重跑 `bash tools/check-macos.sh`。真实双端互通、Mac 原生界面与发布签名尚未实现；打印后续补齐。
 
 ## 每次交接要更新的内容
 

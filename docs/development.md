@@ -69,3 +69,7 @@ GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 M
 | 逐步合流 | Windows 逐模块采用已验证的共享实现 | 现有 Windows 回归保持通过，两端共用协议实现逐步增加 |
 
 现有 `core/` 并非纯跨平台库。新增共享代码可置于 `shared/engine/`，系统适配置于 `platform/windows/` 与 `platform/macos/`，Mac 界面置于 `macos/`；在对应工作开始时建立真实工程，不预先搬动现有源码。
+
+## 共享协议模块初步检查
+
+`docs/wire-protocol.md` 记录 v1 与 IPDict 两条现有路径及尚未覆盖的协议项。`bash tools/check-portable.sh` 编译共享 v1 帧解析器并运行固定字节样本及边界测试；只需 C++17 编译器，可在 CLT 环境运行，不替代完整 Xcode 基线或跨机互通验收。
