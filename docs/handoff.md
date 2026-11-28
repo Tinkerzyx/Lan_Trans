@@ -20,13 +20,15 @@ Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为
 
 已通过完整构建、版本十进制进位、EXE/DLL 版本一致、官方七帧图标与内嵌资源，以及 integration、lifecycle、instances、settings_policy、discovery、file-pair、image-pair 回归。包括 RSA-2048/AES-256 双向加解密与 SHA-256 签名、中文目录/空文件/空目录、离线队列重启恢复、真实双引擎双向文件/图片传输、缺失/锁定源文件与 TCP 拒绝失败反馈。日志位于本机被忽略的 `build/platform-baseline-windows.log`。
 
-`bash -n tools/check-macos.sh` 和新增 PowerShell 入口语法检查已通过。首个源码基线 `1f73330` 已上传 GitHub，其 [首次 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46165688067) 的 macOS arm64 工具链、Swift/C++ C ABI、中文与表情 UTF-8 保持、内存释放检查全部通过。Mac 实机尚未检查；现阶段尚未执行 WPF 交互、Win7 实机、安装更新或实体打印机验收。
+代码提交 `77de43c` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46166817636) 已全部通过：Windows 完整构建和核心回归，以及 macOS arm64 工具链、Swift/C++ C ABI、中文与表情 UTF-8 保持、内存释放检查。Windows 便携构建已保存为该次运行的 artifact，保留 7 天。Mac 云端实测环境为 macOS 15.8.2、Xcode 16.4、Swift 6.1.2；这不是产品最低系统版本声明。
+
+`bash -n tools/check-macos.sh` 和新增 PowerShell 入口语法检查也已通过。Mac 实机尚未检查；现阶段尚未执行 WPF 交互、Win7 实机、安装更新或实体打印机验收。
 
 已清空上游 `cfg.cpp` 保留的默认转发 Webhook 地址。LanTrans 的转发仍保持禁用；此变更后重新构建，并通过 `tests/settings_policy.py` 及 `tests/branding.ps1`，未改变网络协议。
 
-首次 Windows CI 暴露旧构建脚本按名称排序时误把 `wdf` 当作 Windows SDK 版本的问题。已新增共用 `build/windows-sdk.ps1`，对完整的数字版本 SDK 按版本排序，并修正现代版、安装器、Win7 和相关测试入口。本机已通过 SDK 选择回归、PowerShell 语法检查、现代版和 Win7 原生版重建，以及 `tests/win7-bridge.ps1` 的真实引擎生命周期、UTF-8 XML、身份和错误处理回归；云端修复结果待后续提交核对。
+共用 `build/windows-sdk.ps1` 对完整的数字版本 SDK 按版本排序，避免旧脚本把 `wdf` 当作 SDK 版本；现代版、安装器、Win7 和相关测试入口均使用它。本机已通过 SDK 选择回归、PowerShell 语法检查、现代版和 Win7 原生版重建，以及 `tests/win7-bridge.ps1` 的真实引擎生命周期、UTF-8 XML、身份和错误处理回归；SDK 选择也已在上述 Windows CI 中通过。
 
-SDK 修复后的 Windows CI 已通过构建和核心协议回归，随后在 C# 文件互传测试宿主的 XML 控制管道发现 UTF-8 BOM 问题。用隔离程序复现了 `Process.StandardInput` 在带 BOM 的 UTF-8 配置下写入 `EF BB BF` 的行为；`tests/FilePairTests.cs` 现已为父子进程显式设置无 BOM UTF-8。本机真实双引擎的双向 1/3/5 文件、混合中文目录、源文件缺失/锁定/恢复及 TCP 拒绝回归均重新通过；此修复不改变产品通信协议。
+C# 文件互传测试宿主的父子进程现已显式设置无 BOM UTF-8，避免 `Process.StandardInput` 写入 `EF BB BF` 后破坏 XML 控制行；该行为已用隔离程序复现。本机和云端真实双引擎的双向 1/3/5 文件、混合中文目录、源文件缺失/锁定/恢复及 TCP 拒绝回归均已通过。此修复不改变产品通信协议。
 
 ## 下一步
 
