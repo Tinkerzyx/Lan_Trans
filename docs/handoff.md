@@ -20,9 +20,11 @@ Mac 工具链探针位于 `tests/toolchain/`，只是测试夹具，不能作为
 
 已通过完整构建、版本十进制进位、EXE/DLL 版本一致、官方七帧图标与内嵌资源，以及 integration、lifecycle、instances、settings_policy、discovery、file-pair、image-pair 回归。包括 RSA-2048/AES-256 双向加解密与 SHA-256 签名、中文目录/空文件/空目录、离线队列重启恢复、真实双引擎双向文件/图片传输、缺失/锁定源文件与 TCP 拒绝失败反馈。日志位于本机被忽略的 `build/platform-baseline-windows.log`。
 
-`bash -n tools/check-macos.sh` 和新增 PowerShell 入口语法检查已通过。Mac 实机尚未检查；云端 CI 结果待首次推送后核对。现阶段尚未执行 WPF 交互、Win7 实机、安装更新或实体打印机验收。
+`bash -n tools/check-macos.sh` 和新增 PowerShell 入口语法检查已通过。首个源码基线 `1f73330` 已上传 GitHub，其 [首次 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46165688067) 的 macOS arm64 工具链、Swift/C++ C ABI、中文与表情 UTF-8 保持、内存释放检查全部通过。Mac 实机尚未检查；现阶段尚未执行 WPF 交互、Win7 实机、安装更新或实体打印机验收。
 
 已清空上游 `cfg.cpp` 保留的默认转发 Webhook 地址。LanTrans 的转发仍保持禁用；此变更后重新构建，并通过 `tests/settings_policy.py` 及 `tests/branding.ps1`，未改变网络协议。
+
+首次 Windows CI 暴露旧构建脚本按名称排序时误把 `wdf` 当作 Windows SDK 版本的问题。已新增共用 `build/windows-sdk.ps1`，对完整的数字版本 SDK 按版本排序，并修正现代版、安装器、Win7 和相关测试入口。本机已通过 SDK 选择回归、PowerShell 语法检查、现代版和 Win7 原生版重建，以及 `tests/win7-bridge.ps1` 的真实引擎生命周期、UTF-8 XML、身份和错误处理回归；云端修复结果待后续提交核对。
 
 ## 下一步
 

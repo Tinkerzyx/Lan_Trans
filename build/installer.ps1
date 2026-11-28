@@ -21,7 +21,7 @@ if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notm
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $msbuild = & $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
 if (!$msbuild) { $installation = & $vswhere -latest -products '*' -property installationPath; $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe' }
-$sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+$sdk = & (Join-Path $root 'build\windows-sdk.ps1')
 $parts = $version.Split('.')
 foreach ($offline in $(if ($Offline) { @($false,$true) } else { @($false) })) {
     $name = if ($offline) { "LanTrans-Setup-Offline-$version" } else { "LanTrans-Setup-$version" }

@@ -46,7 +46,7 @@ END
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 $installation = & $vswhere -latest -products '*' -property installationPath
 $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'
-$sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+$sdk = & (Join-Path $root 'build\windows-sdk.ps1')
 & $msbuild "$PSScriptRoot\client.vcxproj" /nologo /v:minimal /p:Configuration=Release /p:Platform=x64 "/p:WindowsTargetPlatformVersion=$sdk"
 if ($LASTEXITCODE) { throw 'Win7 client build failed.' }
 $client = "$output\LanTrans-Win7.exe".Replace('\','\\')

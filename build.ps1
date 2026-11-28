@@ -8,7 +8,7 @@ if (!$msbuild) {
     if ($installation) { $msbuild = Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe' }
 }
 if (!$msbuild) { throw 'Install Visual Studio C++ desktop build tools.' }
-$sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+$sdk = & (Join-Path $root 'build\windows-sdk.ps1')
 $source = Join-Path $root 'upstream\ipmsg-master'
 & (Join-Path $root 'build\branding.ps1')
 $common = @('/m', '/nologo', '/v:minimal', '/p:Configuration=Release', '/p:Platform=x64', '/p:PlatformToolset=v143', "/p:WindowsTargetPlatformVersion=$sdk", '/p:PreBuildEventUseInBuild=false', '/p:PostBuildEventUseInBuild=false')

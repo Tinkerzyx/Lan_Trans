@@ -7,7 +7,7 @@ $next="$( [int][Math]::Floor($number/100) ).$([int][Math]::Floor(($number%100)/1
 $rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(2048); $rsa.PersistKeyInCsp=$false
 $key="$directory\public.bin"; [IO.File]::WriteAllBytes($key,$rsa.ExportCspBlob($false))
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $installation=& $vswhere -latest -products '*' -property installationPath
-$msbuild=Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'; $sdk=Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+$msbuild=Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'; $sdk = & (Join-Path $root 'build\windows-sdk.ps1')
 try {
     foreach($entry in @(@('old',$version,''),@('next',$next,'WIN7_TEST_HEALTH'),@('failed',$next,''))) {
         $name=$entry[0]; $v=$entry[1].Split('.'); $define=$entry[2]; $rc="$directory\$name.rc"; $escaped=$key.Replace('\','\\')

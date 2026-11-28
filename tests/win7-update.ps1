@@ -13,7 +13,7 @@ try {
 } finally { $rsa.Dispose() }
 $xml=[Xml.Linq.XElement]::new('lan_release',[Xml.Linq.XAttribute]::new('product','LanTransWin7'),[Xml.Linq.XAttribute]::new('version',$version),[Xml.Linq.XAttribute]::new('url',$url),[Xml.Linq.XAttribute]::new('length',[string]$length),[Xml.Linq.XAttribute]::new('sha256',$hash),[Xml.Linq.XAttribute]::new('signature',$signature)); $xml.Save("$directory\release.xml")
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $installation = & $vswhere -latest -products '*' -property installationPath
-$msbuild=Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'; $sdk=Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Lib" -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty Name
+$msbuild=Join-Path $installation 'MSBuild\Current\Bin\MSBuild.exe'; $sdk = & (Join-Path $root 'build\windows-sdk.ps1')
 & $msbuild "$root\win7\update-tests.vcxproj" /nologo /v:minimal /p:Configuration=Release /p:Platform=x64 "/p:WindowsTargetPlatformVersion=$sdk"
 if($LASTEXITCODE){throw 'Native update tests failed to build.'}
 & "$root\build\win7-test\Win7UpdateTests.exe" "$directory\public.bin" "$directory\release.xml" $app

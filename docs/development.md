@@ -20,7 +20,9 @@ python -m venv .venv
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-windows.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-检查会完整构建 Windows 应用，验证十进制版本进位、EXE/DLL 版本与官方图标、内嵌资源、真实消息加解密/签名、启停、发现、文件夹与图片双向传输。测试使用临时端口及隔离目录，不替换已安装的客户端，也不发布更新。生产设备身份与测试固定身份分开编译。
+检查会完整构建 Windows 应用，验证 SDK 自动选择、十进制版本进位、EXE/DLL 版本与官方图标、内嵌资源、真实消息加解密/签名、启停、发现、文件夹与图片双向传输。测试使用临时端口及隔离目录，不替换已安装的客户端，也不发布更新。生产设备身份与测试固定身份分开编译。
+
+各 Windows 构建入口共用 `build/windows-sdk.ps1`，只从完整的数字版本 SDK 中按版本选择，忽略 Windows Driver Kit 的 `wdf` 等目录。`tests/windows-sdk.ps1` 使用隔离目录验证选择规则。
 
 该入口不包含 WPF 交互、Win7 实机、安装更新和打印机验收。相关独立测试保留在 `tests/`；CI 的成功不能替代这些验收。
 
