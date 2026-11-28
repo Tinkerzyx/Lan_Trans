@@ -63,3 +63,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/export-crypto.ps1 -Pyt
 Python 是独立密码学/字节核对工具，不是正式共享解析器，也不代替其全部边界/资源测试。负样本描述的是新组合入口的严格拒绝合同，不宣称现有 Windows DecIPDict 单独拒绝每种情况。
 
 目前证明离线签名/封装字节与现有 Windows 方法兼容。尚未交付 Mac 密码学实现、公钥持久化/信任决策、消息状态/重传/回执、真实跨机聊天或附件；v1 CBC 路径仍见既有 integration.py，本批向量专注 IPDict，不将 CTR 套入 v1。
+
+本批交付验证：`b52c981` 实现与 `5ecfcde` 测试收包关联修复的 [双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部通过；实际 Windows 方法、独立 Python 双向生成/接收、四组帧、七组 CTR、十七组拒绝样本均由云端日志确认。未宣告尚未实现的 Mac 密码学或网络聊天已通过。

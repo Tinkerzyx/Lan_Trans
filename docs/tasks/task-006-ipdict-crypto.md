@@ -2,6 +2,8 @@
 
 状态：**已派发。** Windows 已交付现有引擎生成的正负参考、独立验证器及反向验收入口，本项输入齐备，无需等待派发端继续准备。请同步本任务所在提交，先读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 `tests/protocol/crypto-reference.md`。
 
+派发端最终验证：实现 `b52c981`、测试关联修复 `5ecfcde`，本机 Windows/独立 Python 双向检查通过，[双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部 success，新增真实引擎参考步骤已实际执行通过。后续仅记录结果的文档提交不重复触发 CI。
+
 ## 目标与输入
 
 在保持 Windows 正式产品行为的前提下，交付可复用的共享 IPDict 签名/验签/加密封装/解封装逻辑，以及基于当前 macOS SDK 的密码学适配。本项先完成离线双向兼容，下一项接入聊天会话/回执及用户入口，不在此项中直接改变发现能力位或开启不完整的聊天功能。

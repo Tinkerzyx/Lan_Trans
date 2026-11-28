@@ -18,6 +18,8 @@
 
 首轮 CI 46195049559：Mac 全部 success；Windows 在原有 integration.py 的首个 file-offer 附件位断言失败，新参考步骤尚未执行。检查发现原测试仅按 SENDMSG 模式取下一包，已确认送达的前一消息仍可能有重传在 UDP 队列中。现改为按 SEND/IMAGE API 返回的 packet 关联全部发出消息，保留原附件/正文/加密断言；不通过只匹配附件位来隐藏产品错误。新增真实回环队列复现同时确认：旧包被略过，请求包本身若无附件位仍会返回并被原断言捕获。首次 CI 没记录该报文包号/正文，故不把其具体内容写为已证实。修复后本机实际 integration.py 通过（build/integration-packet-match.log），最终回归/云端结果接续记录。
 
+**最终验证已完成：** 运行提交 `5ecfcde7e7c15b43844f6a4978aca4075c514459`（参考实现 `b52c981` 加收包匹配修复）的 [双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) completed/success，两任务及全部步骤通过。已从 Windows job 日志核实队列关联复现、实际引擎参考、四组双向签名/封装、七组 CTR、十七组拒绝样本及独立 Python 新报文反向接收都实际执行成功；既有完整产品/附件/共享 C11 回归与 Mac 全套检查通过。证据摘要为 build/crypto-reference/ci-result.json。本机最终默认入口日志为 build/crypto-reference-final.log，集成回归含队列复现为 build/integration-packet-match-final.log，均退出 0。任务 6 现在可直接执行，输入/工具/CI 已齐备，不需要用户操作；此后的状态记录提交仅文档，skip ci，不替代上述运行代码的检查。
+
 **最新接收（Windows，2026-11-29）：任务 5 全部约定范围已通过并归档。** 已快进同步真机回执 `03e1ece`，接受两轮各 90 秒自然到期、指定目标有效回应、退出 0、身份/目标一致且非旧固定 TEST 的报告摘要，以及用户 Windows“同一个”联系人观察。原始日志/比较 JSON 在 Mac 本机，派发端未直接读取，Windows 截图未归档，不声称独立复现或视觉自动验收。仅文档变化，diff 检查通过，不重复构建/CI、不升版。此前各条状态保留为历史，当前执行状态以本条为准。
 
 **后续：** Windows 先准备现有引擎聊天签名/加密封装的参考向量及说明，再独立派发 Mac 任务。当前没有新 Mac 执行任务，用户也无需重复操作。系统重启/睡眠/换网/广播、聊天/附件及正式 GUI 不在此次真机通过范围；详情见任务 5 文末。
