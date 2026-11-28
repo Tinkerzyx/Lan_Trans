@@ -131,6 +131,7 @@ int32_t LT_DDrain(LT_Discovery *s, LT_DAction *out, uint32_t cap, uint32_t *n) {
     if (!s || !n || (!out && cap)) return LT_D_INVALID;
     if (!out && !cap) { *n=s->action_count; return LT_D_OK; }
     const uint32_t count=std::min(cap,s->action_count);
+    if (!count) return LT_D_OK;
     std::copy(s->actions.begin(),s->actions.begin()+count,out);
     std::move(s->actions.begin()+count,s->actions.begin()+s->action_count,s->actions.begin());
     s->action_count-=count; *n=count; return LT_D_OK;

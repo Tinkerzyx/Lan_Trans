@@ -65,7 +65,8 @@ void bounds() {
         check(a[i].broadcast!=a[j].broadcast || a[i].endpoint.port!=a[j].endpoint.port,"targets deduplicated");
     uint32_t n=99; check(LT_DDrain(s.get(),nullptr,1,&n)==LT_D_INVALID && n==0,"drain failure clears count");
     ok(LT_DRefresh(s.get(),0)); ok(LT_DDrain(s.get(),nullptr,0,&n)); check(n==257,"nondraining query");
-    LT_DAction one={}; ok(LT_DDrain(s.get(),&one,1,&n)); check(n==1 && stats(s.get()).queued_actions==256,"partial drain");
+    LT_DAction one={}; ok(LT_DDrain(s.get(),&one,0,&n)); check(n==0 && stats(s.get()).queued_actions==257,"zero-capacity non-query drain is a no-op");
+    ok(LT_DDrain(s.get(),&one,1,&n)); check(n==1 && stats(s.get()).queued_actions==256,"partial drain");
     LT_DContact missing={}; missing.online=1; check(LT_DGet(s.get(),512,&missing)==LT_D_MISSING && !missing.online,"missing snapshot clears output");
     LT_DStats status={}; status.contacts=9; check(LT_DStatus(nullptr,&status)==LT_D_INVALID && !status.contacts,"stats failure clears");
     LT_Discovery *invalid=s.get(); check(LT_DCreate(nullptr,68,0,&invalid)==LT_D_INVALID && !invalid,"create failure clears");
