@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**当前派发（2026-11-29）：任务 5，Mac 稳定设备身份与重复启动验证。** 见 `docs/tasks/task-005-macos-identity.md`；本条为当前执行状态，下文各轮状态按历史记录保留。任务 4 回执 `31e5aa2` / `9bc99e6` 已由 Windows 接收：一次真实双机双向定向发现通过，依据为 Mac 报告摘要及用户 Windows 文字确认，未独立读取 Mac 原始日志或归档截图。此前 No route to host 的原因未确定。此次仅同步和审阅文档，未重复构建/CI，不升版。
+
+下一步 Mac 先完成机器级身份提供器、独立开发入口和自动检查；代码回传审阅后用户再参与两次启动配对。Windows 后续另行交付聊天签名/加密封装参考向量，本任务不依赖该输入。广播、聊天、附件和正式 GUI 尚未验收。
+
 首次用户辅助真机定向发现已通过（2026-11-28）：用户实际运行 Mac 启动器并输入 Windows 目标，确认 Windows 联系人出现本机账号且所示地址与 Mac en0 一致。`build/lan-test-20261128-124825-78520/` 的最终报告为 duration_ms=90000、reason=target_responded、preflight_exit/probe_exit/exit=0、target_response=1；probe 自然到期，来源匹配指定目标，发送 25 包、接收 30 包，invalid/unsupported/unrelated 均 0。源码 `31e5aa2`，原始报告的 windows_contact=not_confirmed 保持不变，用户文字观察单独存入本机 user-observation.json，未伪装成自动读取 Windows 界面；尚无 Agent 归档的 Windows 截图。私有 IP/设备 ID/原始日志均留本机，不提交源码。此次仅确认双向定向发现，不代表广播、聊天/文件、生产身份或正式 Mac 产品完成；Terminal UI 仍未由自动化直接观察。
 
 用户辅助真机试运行记录（2026-11-28）：已快进同步到 `b73e6dd`，新版 `bash tools/check-lan-launcher.sh` 在 Mac 退出 0（含新增端口上限断言）。收到用户指定目标后，使用命令执行工具运行同一 `.command`，默认端口 2425、计划 90000 ms；preflight_exit=0，probe/launcher 均退出 1，实际 sendto 报 `No route to host`，未取得有效回应，未完成 90 秒观察。报告在本机 `build/lan-test-20261128-124524-78361/`，工作日志在 `build/macos-real-machine-b73e6dd/`。路由/网卡/邻居只读检查显示目标与本机同网段、存在 en0 路由与邻居记录，单次 ping 也报同一错误并退出 2；不能据此确定具体权限或网络原因。未改网络/防火墙，原始 IP/MAC/设备信息不提交源码。用户的 Finder→Terminal 原生操作与 Windows 联系人观察仍待确认，没有将“尚未操作/未确认”写成双端失败结论。
