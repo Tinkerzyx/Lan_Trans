@@ -6,7 +6,7 @@
 
 Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
 
-当前 Mac 入口只检查 Xcode 工具链及 Swift 与 C++ 的 C ABI 互调、UTF-8 字节保持和内存释放。它不包含通信引擎，不生成可聊天的 Mac 应用。最低 macOS 版本在 Mac 应用工程建立时根据实机和 SDK 确定；CI 使用 macOS 15 arm64 构建环境，不等于产品最低系统版本。
+当前 Mac 默认入口检查最小 C++ 工具链及 UTF-8 C ABI，添加 `--swift` 才执行 Swift/C++ 互调检查。它不包含通信引擎，不生成可聊天的 Mac 应用。最低 macOS 版本在 Mac 应用工程建立时根据实机和 SDK 确定；CI 使用 macOS 15 arm64 构建环境，不等于产品最低系统版本。
 
 ## Windows
 
@@ -30,8 +30,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-windows.ps1 -Pyt
 
 ## macOS
 
-1. 安装与当前系统兼容的完整 [Xcode](https://developer.apple.com/xcode/)，打开一次并完成许可和必要组件安装。
-2. 在 Xcode 的 Settings → Locations → Command Line Tools 选择已安装的 Xcode。`xcode-select --print-path` 应指向 Xcode 应用的 Developer 目录。
+1. 先检查已有的 Apple 命令行编译工具和 macOS SDK；缺失时用 `xcode-select --install` 安装兼容的 Command Line Tools。当前 C++ 阶段不要求完整 Xcode。
+2. `xcode-select --print-path` 可以指向独立 Command Line Tools，也可以指向已有 Xcode；以实际编译运行通过为准。保留已有可用配置。
 3. 使用 GitHub Desktop 登录自己的 GitHub 账户并克隆仓库，或在终端执行以下命令。开发目录建议放在本机用户目录，不放入 iCloud 桌面/文稿或文件同步目录。
 
 ```bash
@@ -42,7 +42,7 @@ cd Lan_Trans
 bash tools/check-macos.sh
 ```
 
-该检查使用 Xcode 自带的 Git、Clang 和 Swift，不要求先安装 Homebrew。CMake 和 Python 测试依赖在引入共享引擎工程时再配置。若仓库为私有，先通过 GitHub Desktop 完成登录/克隆，不在终端输入 GitHub 账户密码。
+默认检查只需要 Git、Apple Clang/链接器及 macOS SDK，不要求 Homebrew、CMake、Python 或 Swift。`bash tools/check-macos.sh --swift` 额外要求可用的 Swift 编译器和匹配 SDK。完整 Xcode 在需要其应用工程构建/调试工具时再配置。CMake、Python 和加密依赖在实际工程需要时再补齐。Mac Agent 的当前执行任务见 [最小构建任务](macos-agent-task.md)。若仓库为私有，先通过 GitHub Desktop 完成登录/克隆，不在终端输入 GitHub 账户密码。
 
 Mac 端开发会话选择这个本地仓库根目录作为工作目录，先读取 `AGENTS.md` 和 `docs/handoff.md`。可以直接给开发会话以下任务：
 

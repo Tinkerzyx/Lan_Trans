@@ -18,4 +18,4 @@
 - New portable C interfaces must use explicit UTF-8 byte lengths and fixed-width types as appropriate; do not expose Windows `wchar_t`, handles or C++ standard-library objects across the boundary. Preserve the existing Windows ABI through adapters when migration reaches it.
 - Test-only device identities must remain confined to test builds, never a production runtime override.
 - `build/` is generated output except its checked-in `.ps1` and `.targets` source files. Put new fixtures in `tests/`, not `build/`.
-- Use `tools/check-windows.ps1` for the Windows baseline and `bash tools/check-macos.sh` for the macOS toolchain/Swift-C++ bridge check. Passing the latter does not establish network interoperability or a working Mac client.
+- Use `tools/check-windows.ps1` for the Windows baseline. `bash tools/check-macos.sh` checks the minimal macOS C++ toolchain; add `--swift` to check Swift/C++ interoperability. Full Xcode is not a prerequisite for the C++ check. These checks do not establish network interoperability or a working Mac client.

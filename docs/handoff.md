@@ -69,7 +69,9 @@ build/macos-toolchain/bridge-probe
 
 ## 下一步
 
-下一项开发任务是补齐 IPDict 与加密附件/目录流的固定向量和行为测试，随后逐项迁移无界面共享引擎。环境待办仍是安装并选择完整 Xcode 后重跑 `bash tools/check-macos.sh`。真实双端互通、Mac 原生界面与发布签名尚未实现；打印后续补齐。
+1. Windows 端已读到 Mac 提交 `3e1037d`，包括实机 CLT/Swift 成功记录和 `docs/wire-protocol.md`。此前完整 Xcode 的安装待办由本节替代：当前不需要安装完整 Xcode。
+2. Mac Agent 按 `docs/macos-agent-task.md` 使用已有 CLT 运行最小 C++ 检查、可选 Swift 检查及共享帧测试。只按实际缺项安装依赖；新入口尚待实机/云端验证，旧提交的 CI 成功不代表新入口已通过。
+3. 下一项协议任务是补齐 IPDict 与加密附件/目录流的固定向量和行为测试，再逐项迁移无界面共享引擎。v1 合成样本通过不等于现代 Windows 默认通信路径已覆盖。真实双端互通、Mac GUI 和签名尚未实现；打印后续补齐。
 
 ## 每次交接要更新的内容
 
