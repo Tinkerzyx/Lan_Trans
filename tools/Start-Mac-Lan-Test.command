@@ -44,7 +44,7 @@ for octet in "$a" "$b" "$c" "$d"; do
     if ((10#$octet > 255)); then reason=invalid_input; exit 2; fi
 done
 target="$((10#$a)).$((10#$b)).$((10#$c)).$((10#$d))"; port=$((10#$port)); duration=$((10#$duration))
-if ((10#$a == 0 || 10#$a >= 224 || port < 1 || duration < 1 || duration > 180000)); then reason=invalid_input; exit 2; fi
+if ((10#$a == 0 || 10#$a >= 224 || port < 1 || port > 65535 || duration < 1 || duration > 180000)); then reason=invalid_input; exit 2; fi
 printf '正在自动准备探针和执行本机自检……\n'
 # Background the preflight as well so cancel can stop only our own work.
 phase=preflight

@@ -152,6 +152,8 @@ def main():
             shutil.copytree(ROOT / name, root / name)
         for address in ('999.1.1.1', '224.0.0.1', '0.0.0.0', '127.0.0.1;touch nope'):
             launcher(root, [address], 2, 'invalid_input')
+        for port in ('0', '65536', '99999'):
+            launcher(root, ['127.0.0.1', port, '350'], 2, 'invalid_input')
         launcher(root, [], 130, 'cancelled', data='\n')
         env = dict(os.environ, CXX='/usr/bin/false')
         launcher(root, ['127.0.0.1', '30001', '200'], 1, 'startup_failed', env=env)
