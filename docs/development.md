@@ -52,6 +52,8 @@ Mac 端开发会话选择这个本地仓库根目录作为工作目录，先读�
 
 ## CI 与发布
 
+共享协议实现可单独检查：Windows 使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-portable.ps1`，Mac 使用 `bash tools/check-portable.sh`。Windows 入口以 MSVC `/W4 /WX` 编译 v1、IPDict 和真正的 C11 调用程序；Mac 入口支持已有 sanitizer 参数。二者均读取同一组固定参考样本。
+
 `.github/workflows/ci.yml` 在主线推送、PR 和手动触发时运行两个任务：Windows 2022 的现有应用构建/核心回归，以及 macOS 15 arm64 的工具链/跨语言检查。构建工具和测试输出位于被忽略的 `build/`；Windows 便携 EXE 可以从该次 Actions 的 artifact 下载，产物不进入 Git 源码历史。
 
 GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 Mac 在实际 Wi-Fi 中能互相发现。局域网广播、系统权限、睡眠唤醒及跨机传输要在两台实体电脑上验证。

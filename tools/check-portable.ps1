@@ -1,0 +1,36 @@
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (!$installation) { throw 'Install Visual Studio C++ desktop tools.' }
+$devcmd = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
+$output = Join-Path $root 'build\portable-windows'
+[IO.Directory]::CreateDirectory($output) | Out-Null
+$batch = @'
+@echo off
+call "__DEVCMD__" -no_logo -arch=x64
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\WirePacket.cpp tests\protocol\WirePacketTests.cpp /Fo:build\portable-windows\ /Fe:build\portable-windows\wire-tests.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\wire-tests.exe tests\protocol\v1-packets.txt
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\IPDict.cpp tests\protocol\IPDictTests.cpp /Fo:build\portable-windows\ /Fe:build\portable-windows\ipdict-tests.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\ipdict-tests.exe tests\protocol\ipdict-reference.txt
+if errorlevel 1 exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\protocol\IPDictC11.c /Fo:build\portable-windows\IPDictC11.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\IPDict.cpp build\portable-windows\IPDictC11.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\ipdict-c11.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\ipdict-c11.exe
+exit /b %errorlevel%
+'@
+$path = Join-Path $output 'check.cmd'
+# UTF-8 paths are supported by cmd after selecting its UTF-8 code page.
+$batch = $batch.Replace('call "__DEVCMD__"', 'chcp 65001 >nul' + "`r`n" + 'call "__DEVCMD__"').Replace('__DEVCMD__', $devcmd)
+[IO.File]::WriteAllText($path, $batch, [Text.UTF8Encoding]::new($false))
+Push-Location $root
+try {
+    & cmd.exe /d /c ('"' + $path + '"')
+    if ($LASTEXITCODE) { throw 'Windows portable protocol regression failed.' }
+} finally { Pop-Location }
