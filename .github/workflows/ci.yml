@@ -32,6 +32,8 @@ jobs:
         run: .\tools\check-windows.ps1
       - name: Verify upstream IPDict reference bytes
         run: .\tests\export-ipdict.ps1
+      - name: Verify actual Windows IPDict signatures and encrypted reference frames
+        run: .\tests\export-crypto.ps1
       - name: Verify portable codecs and C11 ABI with MSVC
         run: .\tools\check-portable.ps1
       - name: Save portable Windows build

@@ -6,7 +6,7 @@
 
 `upstream/ipmsg-master/src/msgmng.cpp` 的 `ResolveMsg` 首先尝试 IPDict，之后才走冒号分隔 v1 路径。`sendmsg.cpp` 的 `MakeMsgPacket` 在对端宣告 `IPMSG_CAPIPDICTOPT` 且 `cfg->IPDictEnabled()` 为真时选择 IPDict；否则选择 v1。`cfg.h` 将 IPDict 可用性关联到 SHA-256 签名能力。不能把 v1 测试成功当作全部现代 Windows 双端协议已覆盖。
 
-IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。任务 2 已实现下述无加密基础序列化，并对照八个 Windows 上游参考向量；签名覆盖字节、加密封装及生产消息语义尚未实现，不宣告现代 Windows 通信互通。
+IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。任务 2 已实现下述无加密基础序列化，并对照八个 Windows 上游参考向量；Windows 现已交付签名覆盖/加密封装的真实方法参考，见 `tests/protocol/crypto-reference.md`。对应共享密码学实现由任务 6 接续，生产消息语义尚未交付，不宣告现代跨机聊天互通。
 
 ## IPDict 无加密基础格式（任务 2）
 
@@ -72,7 +72,7 @@ IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和
 | GETFILEDATA / GETDIRFILES | 0x60 / 0x62 | TCP 文件 / 目录请求 |
 | GETPUBKEY / ANSPUBKEY | 0x72 / 0x73 | v1 公钥协商 |
 
-默认 UDP 与 TCP 端口为 2425。设备用户名为 `LT3-` 加 64 位小写十六进制；本地联系人 ID 为 `device-<hash>`。见 `core/DeviceIdentity.cpp`：Windows 以规范化 MachineGuid、可用的 SMBIOS UUID 和域分隔材料计算 SHA-256；机器原值不上网。Mac 机器身份采集方案尚未实现，不能把测试固定身份变成生产设置。该身份不等于认证。
+默认 UDP 与 TCP 端口为 2425。设备用户名为 `LT3-` 加 64 位小写十六进制；本地联系人 ID 为 `device-<hash>`。见 `core/DeviceIdentity.cpp`：Windows 以规范化 MachineGuid、可用的 SMBIOS UUID 和域分隔材料计算 SHA-256；机器原值不上网。Mac 已有 `platform/macos/MacIdentity.*` 机器 UUID 提供器，采用独立 Mac 域材料，见 `docs/macos-identity.md`；任务 5 两次真实身份定向配对通过，正式客户端仍未建立。固定测试身份不成为生产设置，该身份不等于认证。
 
 `core/EngineService.cpp` 和 `tests/discovery.py` 约定：同设备改 IP、端口、名称仍保持一个联系人；同名不同 ID 不合并；旧端点退出不覆盖新路由；排除本机 ID；约十秒探测，45 秒无数据置离线，ANSENTRY 反向挑战限频。上述是现有 Windows 行为，本轮解析器没有实现发现状态机。
 
@@ -87,7 +87,7 @@ IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和
 - 无附件时签名覆盖含末尾 NUL 的 UTF-8 明文，RSA PKCS#1 v1.5 / SHA-256。源码在扩展加密时把附件列表 NUL 等加入明文及签名范围，不能把所有密文都解码成单个字符串。
 - Windows CryptoAPI 的 RSA 字节顺序适配由源码处理；Python 测试验证线上 Base64 RSA 结果可直接用于标准 RSA 操作。新实现不得再无条件反转线上 RSA 字节。
 
-本轮未生成加密固定向量，未实现 Mac 加密模块；现有 Windows 测试不能在此 Mac 直接运行原生 DLL。
+v1 合同仍由既有集成测试验证。新提供的 `tests/protocol/crypto-reference.txt` 专门覆盖 IPDict：RSA-2048 PKCS#1 v1.5/SHA-256 签名完整无 SIGN 帧、AES-256 **CTR**、随机 IV、无填充，算法/字节顺序与负样本说明见同目录 crypto-reference.md。不能把本节 v1 CBC/包号 IV 套用到 IPDict。Mac 加密模块尚待任务 6 实现；现有 Windows 原生方法通过独立参考工具运行，不要求 Mac 运行原生 DLL。
 
 ## 附件、图片与目录流
 
@@ -112,4 +112,4 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 
 `tests/protocol/v1-packets.txt` 为从现有编码规则和独立对端测试构造的七个固定 hex 样本，**不是 Windows 抓包**：发现、多 NUL 元数据、中文表情/冒号/换行、回执、图片 offer、文件请求、目录请求、uint32 边界。C++ 测试还验证逐字节截断、坏数字、溢出、空字段、空指针和失败输出清零。检查不依赖完整 Xcode。
 
-同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。当前仅完成无加密基础编解码，签名/加密封装和附件目录流向量由派发端另行提供和安排。完整 Windows/Mac 双端发现、加密消息和真实文件互传仍未验收；本轮不宣告协议合同已全部完成。
+同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。共享实现目前完成无加密基础编解码与发现；签名/加密封装的 Windows 参考已通过 `tests/export-crypto.ps1` 交付，Mac 实现按任务 6 接续，附件目录流向量后续独立安排。任务 4/5 的真实双机定向发现与重复启动身份已验收，广播、加密消息和真实文件互传仍未验收；不宣告协议合同已全部完成。

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations"><ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration></ItemGroup>
+  <PropertyGroup Label="Globals"><ProjectGuid>{7FDDB513-9CC4-4A70-BE74-14F2B94018FA}</ProjectGuid></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset><CharacterSet>MultiByte</CharacterSet></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <Root>$(MSBuildThisFileDirectory)..\</Root><Upstream>$(Root)upstream\ipmsg-master\</Upstream>
+    <OutDir>$(Root)build\crypto-reference\</OutDir><IntDir>$(OutDir)obj\</IntDir><TargetName>ExportCrypto</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile><Optimization>MaxSpeed</Optimization><RuntimeLibrary>MultiThreaded</RuntimeLibrary><ExceptionHandling>Sync</ExceptionHandling><MultiProcessorCompilation>true</MultiProcessorCompilation><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions><PreprocessorDefinitions>LANTRANS_ENGINE_EXPORTS;DISALBE_HOOK;WIN32;NDEBUG;_WINDOWS;_WIN32_WINNT=0x0601;WINVER=0x0601;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
+    <Link><SubSystem>Console</SubSystem><AdditionalDependencies>$(Upstream)x64\lib\tlib.lib;$(Upstream)x64\lib\sqlite3.lib;comctl32.lib;crypt32.lib;imm32.lib;iphlpapi.lib;shlwapi.lib;winmm.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies><AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions></Link>
+    <ResourceCompile><AdditionalIncludeDirectories>$(Upstream)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ResourceCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(MSBuildThisFileDirectory)protocol\ExportCrypto.cpp" />
+    <ClCompile Include="$(Root)core\Runtime.cpp" /><ClCompile Include="$(Root)core\EngineService.cpp" />
+    <ClCompile Include="$(Root)build\crypto-reference\DeviceIdentity.cpp" />
+    <ClCompile Include="$(Upstream)src\*.cpp" Exclude="$(Upstream)src\ipmsg.cpp" />
+    <ResourceCompile Include="$(Root)build\LanTrans.Engine.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

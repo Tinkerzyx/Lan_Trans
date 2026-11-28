@@ -10,6 +10,12 @@
 
 ## 当前工作
 
+**当前派发（Windows，2026-11-29）：任务 6，IPDict 签名与加密离线实现，输入已交齐。** 用户要求对派发端已明确的工作直接推进，本轮已完成 Windows 参考工具、固定样本/拒绝语料及独立密码学验证，不再以“待下一阶段准备”停留。见 `docs/tasks/task-006-ipdict-crypto.md` 和 `tests/protocol/crypto-reference.md`；本条取代下方历史的“没有新任务/等待 Windows 输入”状态。
+
+本机直接编译当前 MsgMng::SignIPDict/CheckVerifyIPDict/EncIPDict/DecIPDict 与上游 AES（不复制改写函数），生成四组双向空/中文二进制样本，固定签名覆盖帧及随机封装，七组 CTR 长度/跨进位/分片向量；独立 Python 验签/解密和十七组失败语料通过。还用独立 Python 新生成的签名/随机封装验证 Windows 反向接收入口。实际命令为 `tests/export-crypto.ps1 -UpdateFixtures -Python build/test-python/Scripts/python.exe`、随后不带 UpdateFixtures 的固定回归，以及 `-ExternalVectors build/crypto-reference/python-peer.txt`。日志位于 build/crypto-reference-build.log、crypto-reference-check.log、crypto-reference-peer-check.log；细节及最终 CI 结果接续记录，不提前声称未完成的云端检查成功。
+
+新工程只在 build/crypto-reference 输出，单独固定测试设备身份，使用全公开合成测试密钥，无用户/生产密钥；只构造框架/配置并绑定回环临时 UDP，不发包、不读取写入用户设置、不启动正式应用。未改 Windows 产品源码、身份、能力协商、官方图标或 VERSION.txt，不升版。Mac 下一步直接实现并返回自己生成的同格式测试文件，Windows 已有反向验收入口；用户本轮无需操作。
+
 **最新接收（Windows，2026-11-29）：任务 5 全部约定范围已通过并归档。** 已快进同步真机回执 `03e1ece`，接受两轮各 90 秒自然到期、指定目标有效回应、退出 0、身份/目标一致且非旧固定 TEST 的报告摘要，以及用户 Windows“同一个”联系人观察。原始日志/比较 JSON 在 Mac 本机，派发端未直接读取，Windows 截图未归档，不声称独立复现或视觉自动验收。仅文档变化，diff 检查通过，不重复构建/CI、不升版。此前各条状态保留为历史，当前执行状态以本条为准。
 
 **后续：** Windows 先准备现有引擎聊天签名/加密封装的参考向量及说明，再独立派发 Mac 任务。当前没有新 Mac 执行任务，用户也无需重复操作。系统重启/睡眠/换网/广播、聊天/附件及正式 GUI 不在此次真机通过范围；详情见任务 5 文末。
