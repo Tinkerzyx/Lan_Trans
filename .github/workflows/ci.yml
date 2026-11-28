@@ -54,3 +54,5 @@ jobs:
         run: bash tools/check-portable.sh
       - name: Verify bounded discovery UDP loopback
         run: bash tools/check-discovery.sh
+      - name: Verify user LAN launcher reports and target evidence
+        run: bash tools/check-lan-launcher.sh

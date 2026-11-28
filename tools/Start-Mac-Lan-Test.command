@@ -1,39 +1,66 @@
 #!/bin/bash
 set -euo pipefail
+set -m
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-pause() { printf '\n按回车关闭此窗口。'; read -r reply || true; }
-trap pause EXIT
-printf 'LanTrans 双机发现测试：Mac 端（开发探针）\n'
-printf '请先在 Windows 双击 tools/Start-Lan-Test.cmd，保持聊天窗口运行。\n'
-printf '请输入 Windows 启动器显示的 Wi-Fi/以太网 IPv4 地址：'
-read -r target
-if [[ ! "$target" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-    printf '地址格式不正确，请重新双击启动器，再填写 IPv4。\n'; exit 2
+output="$root/build/lan-test-$(date +%Y%m%d-%H%M%S)-$$"
+if ! mkdir -p "$output"; then printf '无法创建报告目录：%s，请将此错误交给 Agent。\n' "$output" >&2; exit 1; fi
+target=''; port=2425; duration=90000; reason=startup_failed; result=1; child=''; target_response=0
+phase=input; preflight_exit=not_started; probe_exit=not_started
+finish() {
+    code=$?
+    trap - EXIT INT TERM HUP
+    if [[ -n "$child" ]]; then
+        kill -TERM -- "-$child" 2>/dev/null || true
+        set +e; wait "$child" 2>/dev/null; child_result=$?; set -e
+        if [[ "$phase" == probe ]]; then probe_exit=$child_result; else preflight_exit=$child_result; fi
+    fi
+    if [[ -f "$output/probe.log" ]] && grep -Eq '^(TEST target_response source=|RESULT .*target_response=1$)' "$output/probe.log"; then target_response=1; fi
+    printf 'target=%s:%s\nduration_ms=%s\nreason=%s\nexit=%s\nphase=%s\npreflight_exit=%s\nprobe_exit=%s\ntarget_response=%s\nwindows_contact=not_confirmed\ncommit=%s\n' \
+        "$target" "$port" "$duration" "$reason" "$code" "$phase" "$preflight_exit" "$probe_exit" "$target_response" "$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)" > "$output/report.txt"
+    case "$reason" in
+        target_responded) printf '\n收到指定 Windows 目标的有效回应。请核对 Windows 联系人是否显示 LanTrans Mac TEST，并保存截图。\n';;
+        no_response) printf '\n未收到指定目标的有效回应，请将报告交给 Agent 排查，不要先改防火墙。\n';;
+        cancelled) printf '\n测试已取消，不判定成功。\n';;
+        invalid_input) printf '\n输入无效，请填写 Windows 启动器显示的单播 IPv4。\n';;
+        *) printf '\n启动或测试失败，请将报告目录交给 Agent 排查。\n';;
+    esac
+    printf '退出 0 不代表双向整体验收通过；结束后离线可能只是探针正常退出。\n报告目录：%s\n' "$output"
+    if [[ -t 0 ]]; then printf '\n按回车关闭此窗口。'; read -r reply || true; fi
+}
+cancel() { reason=cancelled; exit 130; }
+trap finish EXIT
+trap cancel INT TERM HUP
+printf 'LanTrans 双机发现测试：Mac 端 TEST 开发探针\n请先在 Windows 双击 tools/Start-Lan-Test.cmd 并保持窗口运行。\n'
+# Optional diagnostic arguments are for automated loopback checks. User defaults remain 2425/90 seconds.
+if (( $# > 3 )); then reason=invalid_input; exit 2; fi
+if (( $# )); then target=$1; else
+    printf '请输入 Windows 的 Wi-Fi/以太网 IPv4（留空取消）：'
+    if ! read -r target || [[ -z "$target" ]]; then cancel; fi
 fi
+port=${2:-2425}; duration=${3:-90000}
+if [[ ! "$target" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || ! "$port" =~ ^[0-9]{1,5}$ || ! "$duration" =~ ^[0-9]{1,6}$ ]]; then reason=invalid_input; exit 2; fi
 IFS=. read -r a b c d <<< "$target"
 for octet in "$a" "$b" "$c" "$d"; do
-    if ((10#$octet > 255)); then printf 'IPv4 地址超出范围。\n'; exit 2; fi
+    if ((10#$octet > 255)); then reason=invalid_input; exit 2; fi
 done
-target="$((10#$a)).$((10#$b)).$((10#$c)).$((10#$d))"
-if ((10#$a == 0 || 10#$a >= 224)); then printf '请填写 Windows 的单播局域网地址。\n'; exit 2; fi
-output="$root/build/lan-test-$(date +%Y%m%d-%H%M%S)-$$"
-mkdir -p "$output"
-printf '正在准备探针并执行本机自检，不需要输入开发命令……\n'
-if ! bash "$root/tools/check-discovery.sh" >"$output/preflight.log" 2>&1; then
-    printf '本机自检失败，请把这个目录交给 Mac Agent：\n%s\n' "$output"; exit 1
-fi
-printf '开始向 %s:2425 定向测试，约 10 秒。\n' "$target"
-printf '请同时观察 Windows 联系人列表中的“同名测试设备”。\n'
-printf 'target=%s:2425\ncommit=%s\n' "$target" "$(git -C "$root" rev-parse HEAD)" >"$output/report.txt"
+target="$((10#$a)).$((10#$b)).$((10#$c)).$((10#$d))"; port=$((10#$port)); duration=$((10#$duration))
+if ((10#$a == 0 || 10#$a >= 224 || port < 1 || duration < 1 || duration > 180000)); then reason=invalid_input; exit 2; fi
+printf '正在自动准备探针和执行本机自检……\n'
+# Background the preflight as well so cancel can stop only our own work.
+phase=preflight
+bash "$root/tools/check-discovery.sh" > "$output/preflight.log" 2>&1 & child=$!
+if wait "$child"; then preflight_exit=0; child=''; else preflight_exit=$?; child=''; exit 1; fi
+printf '开始向 %s:%s 定向测试，观察约 %s 秒。按 Ctrl+C 可取消。\n请在 Windows 联系人中确认 LanTrans Mac TEST。\n' "$target" "$port" "$((duration/1000))"
+phase=probe
+"$root/build/discovery/discovery-probe" --target "$target" "$port" "$duration" > "$output/probe.log" 2>&1 & child=$!
 set +e
-"$root/build/discovery/discovery-probe" --target "$target" 2425 10000 2>&1 | tee "$output/probe.log"
-result=${PIPESTATUS[0]}
+wait "$child"; result=$?; probe_exit=$result; child=''
 set -e
-printf 'probe_exit=%s\n' "$result" >>"$output/report.txt"
+cat "$output/probe.log"
 case "$result" in
-    0) printf '\n探针正常结束。请核对日志中的 peer/source 对应目标 Windows，并确认 Windows 也显示 Mac 联系人。\n';;
-    3) printf '\n没有收到有效对端回应。请把日志交回 Agent 排查；先不要修改系统防火墙。\n';;
-    *) printf '\n探针报错，退出码 %s，请把日志交回 Agent。\n' "$result";;
+    0) if grep -q '^RESULT reason=deadline .*target_response=1$' "$output/probe.log"; then reason=target_responded; target_response=1; else reason=test_failed; result=1; fi;;
+    3) reason=no_response;;
+    130) reason=cancelled;;
+    *) reason=test_failed;;
 esac
-printf '这不是聊天/文件功能或双向整体验收的通过证明。\n报告目录：%s\n' "$output"
 exit "$result"

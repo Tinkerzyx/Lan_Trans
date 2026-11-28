@@ -50,7 +50,7 @@ std::string endpointText(const LT_DEndpoint &e) {
     if(!inet_ntop(AF_INET,e.address,address,sizeof(address))) throw std::runtime_error("inet_ntop failed");
     return std::string(address)+":"+std::to_string(e.port);
 }
-struct Counters { uint32_t sent=0,received=0,invalid=0,unsupported=0,skipped_broadcast=0; };
+struct Counters { uint32_t sent=0,received=0,invalid=0,unsupported=0,unrelated=0,skipped_broadcast=0; };
 void sendBytes(int fd,const LT_DEndpoint &to,const std::vector<uint8_t> &bytes,Counters &counts) {
     sockaddr_in address={}; address.sin_family=AF_INET; address.sin_port=htons(to.port); std::memcpy(&address.sin_addr,to.address,4);
     const ssize_t n=sendto(fd,bytes.data(),bytes.size(),0,reinterpret_cast<sockaddr *>(&address),sizeof(address));
@@ -64,13 +64,13 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
     const uint32_t localId=1000+role, remoteId=1000+(role==1?2u:1u);
     const uint32_t format=role==1?LT_D_V1:LT_D_IPDICT;
     auto state=create(0,localId); auto profile=event(localId,1,socket.local.port);
-    const std::string initial=u8"同名测试设备";
+    const std::string initial=(!scripted && target) ? "LanTrans Mac TEST":u8"同名测试设备";
     profile.name_length=static_cast<uint32_t>(initial.size()); std::memcpy(profile.name,initial.data(),initial.size());
     Counters counts; uint32_t sequence=1;
     if(target) { ok(LT_DTarget(state.get(),target)); ok(LT_DRefresh(state.get(),0)); }
     const uint64_t start=milliseconds();
     bool duplicate=false,updated=false,malformed=false,exited=false,seenOnline=false,seenOffline=false,seenUpdated=false;
-    bool logged=false; LT_DContact previous={};
+    bool logged=false,seenTarget=false; LT_DContact previous={};
     { std::ostringstream line; line<<"TEST discovery probe pid="<<getpid()<<" role="<<role<<" endpoint="<<endpointText(socket.local)<<" identity="<<token(localId)<<" max_ms="<<duration; log(line.str()); }
     while(!stopped) {
         const uint64_t elapsed=milliseconds()-start; if(elapsed>=duration) break;
@@ -108,18 +108,30 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
             const ssize_t n=recvmsg(socket.fd,&message,0);
             if(n<0) { if(errno==EAGAIN || errno==EWOULDBLOCK)break; if(errno==EINTR)continue; throw std::runtime_error("recvmsg failed"); }
             ++counts.received;
+            LT_DEndpoint actual={}; std::memcpy(actual.address,&address.sin_addr,4); actual.port=ntohs(address.sin_port);
+            if(!scripted && target && (actual.port!=target->port || std::memcmp(actual.address,target->address,4)!=0)) {
+                ++counts.unrelated; if(counts.unrelated<=16) log("TEST unrelated_source="+endpointText(actual)+" ignored_for_target_evidence=1"); continue;
+            }
             const auto before=stats(state.get()); LT_DContact beforeContact={}; if(before.contacts) beforeContact=contact(state.get());
             LT_DEndpoint source={}; std::memcpy(source.address,&address.sin_addr,4); source.port=ntohs(address.sin_port);
             LT_DEvent event={};
             const int32_t status=(message.msg_flags&MSG_TRUNC) || message.msg_namelen!=sizeof(address) || address.sin_family!=AF_INET
                 ? LT_D_INVALID : LT_DDecode(buffer,static_cast<uint32_t>(n),&source,&event);
             if(status) {
+                std::ostringstream rejected; rejected<<"TEST rejected source="<<endpointText(source)<<" decode_status="<<status
+                    <<" reason="<<((message.msg_flags&MSG_TRUNC)?"udp_truncated":status==LT_D_UNSUPPORTED?"unsupported_discovery_encoding_or_envelope":"invalid_discovery_frame_or_fields")<<" raw_hex=";
+                for(ssize_t i=0;i<n;++i) rejected<<"0123456789abcdef"[buffer[i]>>4]<<"0123456789abcdef"[buffer[i]&15];
+                if(counts.invalid+counts.unsupported<16) log(rejected.str());
                 if(status==LT_D_UNSUPPORTED)++counts.unsupported; else ++counts.invalid;
                 check(stats(state.get()).contacts==before.contacts,"invalid input cannot create contact");
                 if(before.contacts) check(contact(state.get()).last_seen_ms==beforeContact.last_seen_ms && contact(state.get()).online==beforeContact.online,"invalid input cannot renew presence");
                 continue;
             }
             const auto accepted=LT_DReceive(state.get(),&event,milliseconds()-start);
+            if(!scripted && target && accepted==LT_D_OK && event.mode!=2) {
+                if(!seenTarget) log("TEST target_response source="+endpointText(source)+" device="+std::string("device-")+std::string(reinterpret_cast<const char *>(event.token+4),64));
+                seenTarget=true;
+            }
             if(accepted!=LT_D_OK && accepted!=LT_D_IGNORED) throw std::runtime_error("state receive status "+std::to_string(accepted));
         }
         if(stats(state.get()).contacts) {
@@ -136,10 +148,10 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
             }
         }
     }
-    if(!scripted && target && !stopped) {
+    if(!scripted && target) {
         sendEvent(socket.fd,*target,profile,2,sequence++,format,counts);
     }
-    { std::ostringstream line; line<<"TEST pid="<<getpid()<<" final sent="<<counts.sent<<" received="<<counts.received<<" invalid="<<counts.invalid<<" unsupported="<<counts.unsupported<<" skipped_broadcast="<<counts.skipped_broadcast; log(line.str()); }
+    { std::ostringstream line; line<<"TEST pid="<<getpid()<<" final sent="<<counts.sent<<" received="<<counts.received<<" invalid="<<counts.invalid<<" unsupported="<<counts.unsupported<<" unrelated="<<counts.unrelated<<" skipped_broadcast="<<counts.skipped_broadcast; log(line.str()); }
     if(scripted) {
         check(seenOnline && seenOffline && seenUpdated,"actual UDP online/profile/EXIT transitions");
         check(counts.invalid>=3 && counts.unsupported>=1,"truncation, bad identity, oversized and unsupported UDP packets observed");
@@ -150,7 +162,11 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
         check(!stats(state.get()).contacts && counts.sent==0 && counts.received==0,"no-peer bounded timeout");
         std::cout<<"PASS TEST no-peer deadline, zero contacts; not a 45-second lease test\n";
     }
-    if(target && !scripted && !seenOnline) { log("TEST target deadline: no valid peer response"); return 3; }
+    if(target && !scripted) {
+        log("RESULT reason="+std::string(stopped?"cancelled":"deadline")+" target="+endpointText(*target)+" target_response="+(seenTarget?"1":"0"));
+        if(stopped) return 130;
+        if(!seenTarget) { log("TEST target deadline: no valid peer response"); return 3; }
+    }
     return 0;
 }
 int selfTest() {
@@ -184,14 +200,14 @@ int main(int argc,char **argv) {
     std::cout.setf(std::ios::unitbuf); std::signal(SIGINT,interrupt); std::signal(SIGTERM,interrupt);
     try {
         if(argc==2 && std::string(argv[1])=="--self-test")return selfTest();
-        if(argc==5 && std::string(argv[1])=="--target") {
+        if((argc==4 || argc==5) && std::string(argv[1])=="--target") {
             LT_DEndpoint target={};
             if(inet_pton(AF_INET,argv[2],target.address)!=1)throw std::runtime_error("invalid explicit target IPv4");
             auto number=[](const char *text,uint32_t max){std::string s=text; if(s.empty() || s.find_first_not_of("0123456789")!=std::string::npos)throw std::runtime_error("invalid numeric option"); const auto n=std::stoul(s); if(!n || n>max)throw std::runtime_error("numeric option outside bounds"); return static_cast<uint32_t>(n);};
-            target.port=static_cast<uint16_t>(number(argv[3],65535)); const uint32_t duration=number(argv[4],10000);
+            target.port=static_cast<uint16_t>(number(argv[3],65535)); const uint32_t duration=argc==5?number(argv[4],180000):90000;
             if(!target.address[0] || target.address[0]>=224)throw std::runtime_error("only explicit unicast IPv4 targets supported");
             Socket socket(false); return loop(socket,&target,1,duration,false);
         }
-        std::cerr<<"TEST ONLY usage: discovery-probe --self-test | --target IPv4 port duration_ms(1..10000)\n"; return 2;
-    } catch(const std::exception &e) { std::cerr<<"TEST probe error: "<<e.what()<<'\n'; return 1; }
+        std::cerr<<"TEST ONLY usage: discovery-probe --self-test | --target IPv4 port [duration_ms(1..180000; default 90000)]\n"; return 2;
+    } catch(const std::exception &e) { std::cerr<<"RESULT reason=error\nTEST probe error: "<<e.what()<<'\n'; return 1; }
 }
