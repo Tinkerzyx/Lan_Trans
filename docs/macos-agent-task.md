@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前独立任务：任务 5，代码与自动检查已由 Windows 派发端接收，可进入用户两次真机启动验证。** [任务 5 接收依据](tasks/task-005-macos-identity.md) 对应实现 `0a0491b` / 回执 `b43b626`。请同步后按 `docs/real-machine-test.md` 的任务 5 卡协助用户：停止旧固定 TEST，运行 `Start-Mac-Identity-Lan-Test.command` 两次，保留各自报告和 Windows 观察，比较 token 是否一致（值留本机），记录同一 REAL DEV 联系人是否恢复及两次目标回应。尚未执行的用户步骤不提前填写；本轮不开始新协议或重复安装工具链。
+**当前任务 5：两次用户辅助真实身份启动验证已通过，回传 Windows 派发端接收。** [完整回执](tasks/task-005-macos-identity.md) 记录两份 `d701cef` 真机报告：两次均自然运行 90 秒、目标回应成功/退出 0；本机比较真实 token 相同、目标相同、非旧 TEST 身份；用户文字确认 Windows 是同一个 REAL DEV 联系人。原值留本机，报告与用户观察分别保存，未伪装 UI 自动读取。本次仅回传结果，不自行开展新协议任务。
 
 **任务 4 已由 Windows 派发端接收验收。** 见 [真实试运行及接收结论](tasks/task-004-user-lan-test.md)。Mac 自然运行 90 秒、收到指定 Windows 目标回应并退出 0；用户文字确认 Windows 联系人出现本机账号，显示地址与 Mac en0 一致。原始报告与用户观察分别保存，没有伪装自动读取 Windows 界面；Terminal UI 仍未由工具直接观察。范围仅为双向定向发现，不扩展为全功能产品验收。
 

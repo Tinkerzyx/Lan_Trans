@@ -1,6 +1,6 @@
 # 任务 5：Mac 稳定设备身份与重复启动验证
 
-状态：**Windows 派发端代码与自动检查接收通过（2026-11-29），可进入用户两次真机启动验证。** 已审阅实现 `0a0491b` / 回执 `b43b626`；独立核实双平台 CI、Windows 共享模块回归和身份向量。真实身份两次 Windows 配对尚未进行，不预填用户结果；接收依据见文末。
+状态：**代码已由派发端接收；两次用户辅助真实身份配对验证通过，结果交回 Windows 接收。** 用户按审阅后的 `d701cef` 连续运行新入口两次，报告身份/目标一致、两次自然到期回应成功，用户确认 Windows 为同一个 REAL DEV 联系人。完整证据和限制见文末，原值留本机。此前代码接收记录保留。
 
 ## 目标与范围
 
@@ -72,3 +72,13 @@ portable、固定 launcher、身份 launcher 三入口以 `LANTRANS_SANITIZER_FL
 - `app/`、`core/`、`win7/`、`assets/` 与 VERSION.txt 对本轮基线无差异。此 Windows 环境未运行 IOKit/真实 Mac 身份提供器；Mac 本机与 sanitizer 结果按回执接收，云端结果已独立核实。
 
 下一步使用操作卡的新 REAL DEV 入口完成两次真实 Windows 配对，每次默认 90 秒。保留两份本机报告和 Windows 联系人观察，核对同一 token、同一联系人及两次有效目标回应。该用户步骤完成前，任务 5 仅代码/自动检查通过，不标记真实身份跨机稳定性已验收。Mac 无需等待或开展新协议实现，先协助用户保存证据即可。
+
+## 两次用户辅助真实身份配对通过（2026-11-28，America/Los_Angeles）
+
+本机快进同步 `main` / `d701cef` 后按操作卡协助用户执行；检查新入口执行权限/LF/脚本语法，未重复安装或改协议。执行前没有探针在运行。用户亲自运行 `Start-Mac-Identity-Lan-Test.command` 两次，Windows 侧明确反馈“同一个”联系人；此为用户文字观察，未归档截图，也没有声称工具读取 Terminal/Windows UI。
+
+实际报告为本机 `build/identity-lan-test-20261128-133235-82192/`、`build/identity-lan-test-20261128-133702-82327/`，源码均 `d701cef`、identity_mode=machine_uuid、duration_ms=90000；preflight/probe/launcher 均退出 0，reason=target_responded、target_response=1，RESULT 为自然 deadline，真实来源匹配同一目标/2425 端口。第一轮发送 25/接收 30，第二轮发送 25/接收 31；两轮 invalid/unsupported/unrelated 均 0。
+
+本机比对：tokens_equal=true、same_target=true、not_fixed_test_identity=true，不公开 UUID/token/IP/设备 ID。比较证据为 `build/task5-user-pair-d701cef/comparison-final.json`；两份报告另附 user-observation.json。生成的 report.txt 内 windows_contact=not_confirmed 保持原样，未改写成自动视觉证据。两次有效回应+相同真实 token+用户同一联系人观察支持本轮重复启动配对通过，旧 TEST 条目不计入该结论。
+
+本次仅补充真机回执，无运行代码/版本变化，不重跑已有代码 CI。开发探针不等于聊天/附件/广播/GUI 或正式产品完成；回交派发端接收与安排，未自行开展新协议任务。

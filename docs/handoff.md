@@ -12,7 +12,7 @@
 
 **Windows 最新接收（2026-11-29）：任务 5 代码/自动检查通过，可进行用户两次真实身份配对。** 已审阅 `0a0491b` / `b43b626`，本机 portable MSVC/C11 回归退出 0，独立重算两个 SHA-256 固定向量及 57 字节材料一致，shell/Python 语法和 diff 检查通过；经 GitHub API 核实实现对应 CI 46191085009 双平台/全部步骤 success。未在 Windows 编译运行 IOKit 模块；Mac 本机与 sanitizer 按回执接收。产品代码/版本未改，本次接收亦不升版。详情在任务 5 文末。
 
-**现在待执行：** 用户按操作卡运行新的 REAL DEV 入口两次，每次默认 90 秒；Mac Agent 协助在本机比较身份、保存报告，Windows 记录同一联系人恢复及是否重复。旧固定 TEST 联系人单独辨认。该步骤尚未发生，不能宣告任务 5 真机稳定性全部通过；无需新环境安装或提前开始聊天。
+**最新真机回传（Mac，2026-11-28）：任务 5 两次用户辅助真实身份配对通过。** 已同步 `d701cef`，运行前无活动探针，新入口可执行/LF/语法正确。用户亲自运行新 REAL DEV 入口两次，报告为 `build/identity-lan-test-20261128-133235-82192/` 与 `build/identity-lan-test-20261128-133702-82327/`：machine_uuid、90000 ms、preflight/probe/launcher 均 0、自然 deadline、指定目标回应成功；两轮发送/接收 25/30 与 25/31，invalid/unsupported/unrelated 均 0。tokens_equal/same_target/not_fixed_test_identity 均 true，用户文字确认 Windows 同一联系人，未归档截图。原始身份和目标信息留本机，比较结果在 `build/task5-user-pair-d701cef/comparison-final.json`，用户观察另存且不改写脚本 windows_contact 字段。完整证据见任务 5 文末；仅文档回执，交回 Windows 接收，不启动聊天/新协议开发。
 
 **当前任务 5 状态（Mac，2026-11-28）：实现与自动检查已交付，待 Windows 派发端审阅接收。** 实现 `0a0491b`，正常/ASan/UBSan/C11、两个独立进程真实身份比较和新入口本机回环均通过，双平台 CI 全部成功。原固定 TEST 语义、Windows 身份/协商/版本保持不变，无依赖增量。真实 Windows 两次启动配对尚未进行，待派发端审阅后安排。完整回执见 `docs/tasks/task-005-macos-identity.md`，此前各轮记录保留。
 
