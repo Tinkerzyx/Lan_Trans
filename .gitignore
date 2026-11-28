@@ -1,0 +1,49 @@
+# Build source scripts remain tracked; all other build/ content is generated.
+/dist/
+/vendor/
+/build/*
+!/build/*.ps1
+!/build/*.targets
+
+# Machine state and credentials.
+/.vs/
+/.vscode/
+/.idea/
+/.venv/
+/.env
+/.env.*
+!/.env.example
+.DS_Store
+**/xcuserdata/
+*.xcuserstate
+*.user
+*.suo
+*.dpapi
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Generated binaries, caches and local screenshots.
+*.exe
+*.dll
+*.pdb
+*.obj
+*.lib
+*.exp
+*.ilk
+*.zip
+*.log
+__pycache__/
+*.pyc
+/imports-core.txt
+/preview.png
+/ui-*.png
+
+# Keep patched upstream source, rebuild generated outputs.
+upstream/**/x64/
+upstream/**/obj/
+upstream/**/Obj/
+upstream/**/lib/
+upstream/**/Release/
+upstream/**/Debug/

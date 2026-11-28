@@ -1,0 +1,4 @@
+# Test peer only; not bundled with the application.
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.12

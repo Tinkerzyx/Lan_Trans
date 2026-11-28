@@ -1,0 +1,29 @@
+LanTrans contains modified source code from IP Messenger for Windows 4.99r3.
+LanTrans compiles these sources into its in-process LanTrans.Engine.dll library.
+Source: https://github.com/shirouzu/ipmsg
+Upstream commit: 733f2515b34f7a5f84342448540b1a61d9f1dd0b
+
+The upstream copyright notices, BSD license conditions and disclaimer are
+reproduced in IPMSG-LICENSE.txt. The same source tree includes the author's
+TLib Windows library. Original source notices are retained in upstream/.
+
+The upstream source also includes SQLite 3 (public domain), the public-domain
+Rijndael implementation by Vincent Rijmen, Antoon Bosselaers and Paulo Barreto,
+and the Blowfish implementation attributed to Bruce Schneier and Jim Conger,
+with modifications by H. Shirouzu. These remain part of the native core.
+
+Rijndael upstream disclaimer:
+THIS SOFTWARE IS PROVIDED BY THE AUTHORS ''AS IS'' AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The WPF interface uses Microsoft .NET Framework, which is installed separately
+under Microsoft's terms. No Qt, Chromium or WebView2 runtime is bundled.

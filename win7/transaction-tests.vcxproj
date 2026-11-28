@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+ <ItemGroup Label="ProjectConfigurations"><ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration></ItemGroup>
+ <PropertyGroup Label="Globals"><ProjectGuid>{F94D4993-078A-48B2-8C2A-D513473D6752}</ProjectGuid><Keyword>Win32Proj</Keyword></PropertyGroup>
+ <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+ <PropertyGroup Label="Configuration"><ConfigurationType>Application</ConfigurationType><PlatformToolset>v143</PlatformToolset><CharacterSet>Unicode</CharacterSet></PropertyGroup>
+ <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+ <PropertyGroup><OutDir>$(LanTransFixtureDir)\</OutDir><IntDir>$(LanTransFixtureDir)\$(LanTransFixtureName)-obj\</IntDir><TargetName>$(LanTransFixtureName)</TargetName></PropertyGroup>
+ <ItemDefinitionGroup>
+  <ClCompile><RuntimeLibrary>MultiThreaded</RuntimeLibrary><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions><PreprocessorDefinitions>LANTRANS_WIN7_TESTING;$(LanTransFixtureDefine);_WIN32_WINNT=0x0601;WINVER=0x0601;%(PreprocessorDefinitions)</PreprocessorDefinitions><ExceptionHandling>Sync</ExceptionHandling></ClCompile>
+  <Link><SubSystem>Console</SubSystem><MinimumRequiredVersion>6.01</MinimumRequiredVersion><AdditionalDependencies>xmllite.lib;shlwapi.lib;shell32.lib;ole32.lib;crypt32.lib;version.lib;winhttp.lib;%(AdditionalDependencies)</AdditionalDependencies></Link>
+ </ItemDefinitionGroup>
+ <ItemGroup><ClCompile Include="UpdateContract.cpp"/><ClCompile Include="UpdateService.cpp"/><ClCompile Include="..\tests\Win7UpdateFixture.cpp"/><ResourceCompile Include="$(LanTransFixtureResource)"/></ItemGroup>
+ <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

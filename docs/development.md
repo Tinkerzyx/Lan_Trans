@@ -1,0 +1,69 @@
+# Windows 与 macOS 开发环境
+
+仓库：<https://github.com/Tinkerzyx/Lan_Trans>。两台电脑分别克隆同一个仓库，用提交和短分支交换代码。每次切换电脑先提交并推送，另一端再拉取；存在本地修改时先处理修改，不执行强制覆盖。Git 工作副本和 `.git` 不通过 360Sync、iCloud 等文件同步软件在两台机器之间同步。
+
+## 当前范围
+
+Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
+
+当前 Mac 入口只检查 Xcode 工具链及 Swift 与 C++ 的 C ABI 互调、UTF-8 字节保持和内存释放。它不包含通信引擎，不生成可聊天的 Mac 应用。最低 macOS 版本在 Mac 应用工程建立时根据实机和 SDK 确定；CI 使用 macOS 15 arm64 构建环境，不等于产品最低系统版本。
+
+## Windows
+
+安装 Visual Studio 2022 的 C++ 桌面开发、MSVC v143、Windows SDK 和 .NET Framework 4.8 开发组件，以及 64 位 Python 3.13。现有构建脚本需要 Windows PowerShell 5.1。
+
+在仓库根目录使用 Windows PowerShell 执行：
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r tests/requirements.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-windows.ps1 -Python .\.venv\Scripts\python.exe
+```
+
+检查会完整构建 Windows 应用，验证十进制版本进位、EXE/DLL 版本与官方图标、内嵌资源、真实消息加解密/签名、启停、发现、文件夹与图片双向传输。测试使用临时端口及隔离目录，不替换已安装的客户端，也不发布更新。生产设备身份与测试固定身份分开编译。
+
+该入口不包含 WPF 交互、Win7 实机、安装更新和打印机验收。相关独立测试保留在 `tests/`；CI 的成功不能替代这些验收。
+
+单独构建仍用 `build.ps1`；`build/installer.ps1` 和发布脚本使用现有 Windows 发布账户的 DPAPI 私钥，属于独立发布流程。GitHub CI 不调用它们，不更换发布公钥或密钥。
+
+## macOS
+
+1. 安装与当前系统兼容的完整 [Xcode](https://developer.apple.com/xcode/)，打开一次并完成许可和必要组件安装。
+2. 在 Xcode 的 Settings → Locations → Command Line Tools 选择已安装的 Xcode。`xcode-select --print-path` 应指向 Xcode 应用的 Developer 目录。
+3. 使用 GitHub Desktop 登录自己的 GitHub 账户并克隆仓库，或在终端执行以下命令。开发目录建议放在本机用户目录，不放入 iCloud 桌面/文稿或文件同步目录。
+
+```bash
+mkdir -p ~/Developer
+cd ~/Developer
+git clone https://github.com/Tinkerzyx/Lan_Trans.git
+cd Lan_Trans
+bash tools/check-macos.sh
+```
+
+该检查使用 Xcode 自带的 Git、Clang 和 Swift，不要求先安装 Homebrew。CMake 和 Python 测试依赖在引入共享引擎工程时再配置。若仓库为私有，先通过 GitHub Desktop 完成登录/克隆，不在终端输入 GitHub 账户密码。
+
+Mac 端开发会话选择这个本地仓库根目录作为工作目录，先读取 `AGENTS.md` 和 `docs/handoff.md`。可以直接给开发会话以下任务：
+
+> 这是 LanTrans 的 Apple Silicon Mac 开发副本。先读取 AGENTS.md、docs/development.md 和 docs/handoff.md，确认分支与提交，运行 bash tools/check-macos.sh。将系统、Xcode、架构、检查结果及失败日志记录到 build/ 下，并把结论更新到 docs/handoff.md。本轮先完成平台基线，不改现有 Windows 协议或引擎。
+
+把 `git rev-parse --short HEAD`、检查结果和需要解决的报错带回当前开发会话即可。代码、协作约定和进度记录随仓库交换。
+
+## CI 与发布
+
+`.github/workflows/ci.yml` 在主线推送、PR 和手动触发时运行两个任务：Windows 2022 的现有应用构建/核心回归，以及 macOS 15 arm64 的工具链/跨语言检查。构建工具和测试输出位于被忽略的 `build/`；Windows 便携 EXE 可以从该次 Actions 的 artifact 下载，产物不进入 Git 源码历史。
+
+GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 Mac 在实际 Wi-Fi 中能互相发现。局域网广播、系统权限、睡眠唤醒及跨机传输要在两台实体电脑上验证。
+
+`VERSION.txt` 是唯一产品版本源。环境、测试和文档搭建本身不升版。功能发布由发布负责人执行一次 `build/bump-version.ps1`，两端读取同一个版本；网络协议版本和本机 ABI 版本分别管理。Mac 对外分发的 Developer ID 签名、公证和自动更新在发布阶段接入。
+
+## 迁移顺序与验收
+
+| 阶段 | 工作 | 通过条件 |
+| --- | --- | --- |
+| 平台基线 | 源码入 Git、干净 Windows 构建、Mac 工具链与 C ABI 检查 | 两端使用同一提交，自动检查和 Mac 实机工具链检查通过 |
+| 协议合同 | 从当前源码和测试提取网络字段、身份、加密、回执、目录流及图片标记规则 | 有共同协议文档、样本和可重复的行为测试 |
+| 无界面共享引擎 | 逐模块提取/实现发现、加密消息、文件与图片互传，隔离系统依赖 | 新 Mac 引擎与现有 Windows 引擎在两台电脑上双向互通 |
+| Mac 界面 | 原生联系人、会话、文件选择/拖放、图片、进度和历史 | 权限、中文输入、断网、重启、睡眠唤醒通过实机测试 |
+| 逐步合流 | Windows 逐模块采用已验证的共享实现 | 现有 Windows 回归保持通过，两端共用协议实现逐步增加 |
+
+现有 `core/` 并非纯跨平台库。新增共享代码可置于 `shared/engine/`，系统适配置于 `platform/windows/` 与 `platform/macos/`，Mac 界面置于 `macos/`；在对应工作开始时建立真实工程，不预先搬动现有源码。
