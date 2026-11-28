@@ -52,3 +52,5 @@ jobs:
         run: bash tools/check-macos.sh --swift
       - name: Verify portable v1 and IPDict fixtures and C11 ABI
         run: bash tools/check-portable.sh
+      - name: Verify bounded discovery UDP loopback
+        run: bash tools/check-discovery.sh

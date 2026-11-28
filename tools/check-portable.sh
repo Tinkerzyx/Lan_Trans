@@ -16,3 +16,15 @@ mkdir -p "$output"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} \
     "$root/shared/engine/IPDict.cpp" "$output/ipdict-c11.o" -o "$output/ipdict-c11"
 "$output/ipdict-c11"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} \
+    "$root/shared/engine/Discovery.cpp" "$root/shared/engine/DiscoveryWire.cpp" \
+    "$root/shared/engine/WirePacket.cpp" "$root/shared/engine/IPDict.cpp" \
+    "$root/tests/discovery/DiscoveryTests.cpp" -o "$output/discovery-tests"
+"$output/discovery-tests"
+"${CC:-cc}" -std=c11 -pedantic-errors -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} \
+    -c "$root/tests/discovery/DiscoveryC11.c" -o "$output/discovery-c11.o"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} \
+    "$root/shared/engine/Discovery.cpp" "$root/shared/engine/DiscoveryWire.cpp" \
+    "$root/shared/engine/WirePacket.cpp" "$root/shared/engine/IPDict.cpp" \
+    "$output/discovery-c11.o" -o "$output/discovery-c11"
+"$output/discovery-c11"

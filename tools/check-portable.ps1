@@ -23,6 +23,16 @@ if errorlevel 1 exit /b 1
 cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\IPDict.cpp build\portable-windows\IPDictC11.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\ipdict-c11.exe
 if errorlevel 1 exit /b 1
 build\portable-windows\ipdict-c11.exe
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\Discovery.cpp shared\engine\DiscoveryWire.cpp shared\engine\WirePacket.cpp shared\engine\IPDict.cpp tests\discovery\DiscoveryTests.cpp /Fo:build\portable-windows\ /Fe:build\portable-windows\discovery-tests.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\discovery-tests.exe
+if errorlevel 1 exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\discovery\DiscoveryC11.c /Fo:build\portable-windows\DiscoveryC11.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\Discovery.cpp shared\engine\DiscoveryWire.cpp shared\engine\WirePacket.cpp shared\engine\IPDict.cpp build\portable-windows\DiscoveryC11.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\discovery-c11.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\discovery-c11.exe
 exit /b %errorlevel%
 '@
 $path = Join-Path $output 'check.cmd'

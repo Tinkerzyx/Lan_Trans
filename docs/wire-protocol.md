@@ -62,6 +62,8 @@ IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和
 
 ## 发现、身份与回执
 
+任务 3 新增共享发现状态与独立测试探针，其事件映射、限流差异、时钟/资源上限、支持与拒绝的发现编码见 `docs/discovery.md`。它不改变 Windows 产品实现，也不代表生产 Mac 身份或跨实体机器互通已完成。
+
 | 命令 | 低八位值 | 已核对行为 |
 | --- | --- | --- |
 | BR_ENTRY / BR_EXIT | 1 / 2 | 上线发现 / 离线 |
