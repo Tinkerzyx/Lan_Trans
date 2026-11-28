@@ -10,7 +10,7 @@
 
 ## 当前工作
 
-**当前派发（2026-11-29）：任务 5，Mac 稳定设备身份与重复启动验证。** 见 `docs/tasks/task-005-macos-identity.md`；本条为当前执行状态，下文各轮状态按历史记录保留。任务 4 回执 `31e5aa2` / `9bc99e6` 已由 Windows 接收：一次真实双机双向定向发现通过，依据为 Mac 报告摘要及用户 Windows 文字确认，未独立读取 Mac 原始日志或归档截图。此前 No route to host 的原因未确定。此次仅同步和审阅文档，未重复构建/CI，不升版。
+**当前任务 5 状态（Mac，2026-11-28）：实现与自动检查已交付，待 Windows 派发端审阅接收。** 实现 `0a0491b`，正常/ASan/UBSan/C11、两个独立进程真实身份比较和新入口本机回环均通过，双平台 CI 全部成功。原固定 TEST 语义、Windows 身份/协商/版本保持不变，无依赖增量。真实 Windows 两次启动配对尚未进行，待派发端审阅后安排。完整回执见 `docs/tasks/task-005-macos-identity.md`，此前各轮记录保留。
 
 下一步 Mac 先完成机器级身份提供器、独立开发入口和自动检查；代码回传审阅后用户再参与两次启动配对。Windows 后续另行交付聊天签名/加密封装参考向量，本任务不依赖该输入。广播、聊天、附件和正式 GUI 尚未验收。
 
@@ -204,6 +204,36 @@ Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`�
 `6b65ed6` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46185861987) **completed/success，两个任务全部成功**：新增 Mac 用户启动器报告和目标证据检查、原有工具链/共享/C11/UDP，以及 Windows 产品构建/既有回归/上游参考/共享 C11 均通过；原始步骤结果保存为 `build/macos-task4-b7d9876/ci-result.json`。Windows 本机未执行；真实 Windows/Mac 双机观察、系统权限拒绝现场、完整原生 Terminal 交互未验证。测试失败/取消均有明确非成功报告，不改防火墙或关闭其他进程。
 
 派发端接收后确认入口及上述限制，再邀请用户双击 `tools/Start-Mac-Lan-Test.command`，填 Windows 网卡 IPv4，自动准备后运行约 90 秒，保存报告目录和 Windows 联系人截图/观察时间。用户不编译、不装完整 Xcode/加密库。操作卡 `docs/real-machine-test.md` 与详细说明 `docs/mac-lan-launcher.md` 已同步。后续真机验证由派发端组织，不将本轮回环自动测试冒充用户双机成功。
+
+## 任务 5 Mac 实现与自动验收（2026-11-28，America/Los_Angeles）
+
+接单 `main` / `58d85a0`，实现 `0a0491b`。已读取规定文档并按当前任务执行，无未提交修改被覆盖。系统为 macOS 27.0（26A8425）arm64、CLT/Clang 21、SDK 27.2；无依赖安装或开发目录切换。版本/Windows 产品和能力协商未变。
+
+### 身份接口与材料
+
+提供器使用 IOKit 的 IOPlatformExpertDevice/IOPlatformUUID，CF 显式 ASCII 长度转换，严格标准 UUID/compact +可选一对外括号/外围 ASCII 空白；非法字符、NUL、非 ASCII、错误长度/分隔、全 0/f 均拒绝。材料为 Mac 专用域（含 LF）的 25 字节前缀+32 字节规范化 UUID，57 字节，无尾换行/NUL，系统 CommonCrypto SHA-256，输出 68 字节 LT3 token。原始 UUID 仅在内存，不写入报告/网络/Git；生产 C ABI 无 UUID/token 覆盖参数或环境配置，无公共/随机 fallback，读/校验/哈希失败有不同状态并清零输出。
+
+构建最低 API 12.0（SDK 对 kIOMainPortDefault 的标注），不是正式产品最低版本声明；显式链接 IOKit/CoreFoundation、系统 SHA-256 无额外库。otool 已核对依赖为系统 IOKit/CoreFoundation/libc++/libSystem。详细合同、所有权、失败输出、SDK header 依据与固定向量来源见 `docs/macos-identity.md`。
+
+### 正常回归与离线进程
+
+`bash tools/check-macos.sh --swift`、`bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh`、`bash tools/check-identity-launcher.sh` 均退出 **0**。原 fixed TEST、共享/C11/UDP/launcher 保持通过。新单元覆盖规范化拒绝、精确材料、两个由独立 Python hashlib 预计算的合成固定向量和 buffer/reader/hash 失败；C11 真正编译/链接调用公开 API。两个独立进程实际读取同一机器身份，输出仅 equal=true、format_valid=true；第二个进程改变 USER/HOSTNAME 环境但不改系统名，结果仍相等。原始 UUID/token 没有进入公开日志。
+
+真实身份 DEV 入口仅在本机自建回环对端验证：多次独立启动 token 相等，名称与旧 TEST 区分，目标回应、静默、无关来源和回应后取消的退出/报告均正确。此结果不是 Windows 联系人两次启动观察。
+
+### ASan/UBSan 与本机证据
+
+对 portable、固定 launcher、identity launcher 以 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序执行，均退出 **0**，无 sanitizer 报错。本机忽略目录 `build/macos-task5-58d85a0/` 保存普通/对应 sanitizer 日志、环境/链接记录。新入口报告保留 `build/identity-lan-test-*`，索引为 `build/macos-identity/launcher-evidence.json`，没有把实际 token/UUID 推到源码或 CI 输出。
+
+### 交付入口与范围
+
+新增 `tools/Start-Mac-Identity-Lan-Test.command`（真实机器身份、LanTrans Mac REAL DEV），旧 `Start-Mac-Lan-Test.command` 保留固定 LanTrans Mac TEST。两者共用 mac-lan-test-common.sh，网络实现仍复用原发现探针源，真实目标编译时排除固定身份函数及 self-test；生产 API 只有读取本机身份。默认 90 秒/上限 180 秒、显式目标/不广播、取消 130、报告/Windows 用户观察分离不变。
+
+本轮没有连接此前 Windows 目标，没有要求用户提前重跑两次；操作卡已说明审阅后退出旧 TEST 再用新 REAL DEV 入口顺序运行两次、保存报告和 Windows 观察。没有真实身份 Windows 两次配对/GUI/聊天/附件的完成声明，Terminal 工具限制未绕过。
+
+### 云端与回传
+
+`0a0491b` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46191085009) **completed/success，两个任务及全部检查步骤通过**：Mac 包含新真实身份/DEV 入口，Windows 原产品/上游参考/共享 C11 保持通过。原始状态与步骤保存为 `build/macos-task5-58d85a0/ci-result.json`。Windows/MSVC 未在本机执行；Mac 新增检查不输出 UUID/真实 token，原两平台任务保留。无本轮自动检查失败或依赖缺项，交回派发端审阅接收；用户真实两次配对仍未执行。
 
 ## 每次交接要更新的内容
 

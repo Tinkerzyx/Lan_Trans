@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前独立任务：任务 5，Mac 稳定设备身份与重复启动验证。** 先同步包含本派发说明的提交，执行 [任务 5](tasks/task-005-macos-identity.md)，沿用现有 CLT，无需等待聊天密码学参考向量。先完成代码与自动检查回传，再由用户参与新入口的两次启动配对观察；不要提前填写用户结果。
+**当前独立任务：任务 5，Mac 实现与自动检查已交付，待 Windows 派发端审阅接收。** [任务 5 回执](tasks/task-005-macos-identity.md) 对应实现 `0a0491b`，本机正常/ASan/UBSan/C11/离线双进程及双平台 CI 全部通过，无新增依赖。新入口为 `Start-Mac-Identity-Lan-Test.command`，旧固定 TEST 入口保留；用户真实 Windows 两次配对尚未进行，由派发端审阅后安排，不提前填写结果。
 
 **任务 4 已由 Windows 派发端接收验收。** 见 [真实试运行及接收结论](tasks/task-004-user-lan-test.md)。Mac 自然运行 90 秒、收到指定 Windows 目标回应并退出 0；用户文字确认 Windows 联系人出现本机账号，显示地址与 Mac en0 一致。原始报告与用户观察分别保存，没有伪装自动读取 Windows 界面；Terminal UI 仍未由工具直接观察。范围仅为双向定向发现，不扩展为全功能产品验收。
 

@@ -1,6 +1,6 @@
 # 任务 5：Mac 稳定设备身份与重复启动验证
 
-状态：**进行中，Mac Agent 已接单。** 本机接单基线 `main` / `58d85a0`。输入为任务 4 真机回执 `9bc99e6` 及包含本任务的派发提交。先同步并读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 discovery.md，保留本地修改。
+状态：**Mac 实现与自动检查已完成，交回 Windows 派发端审阅接收。** 实现 `main` / `0a0491b` 的本机正常、ASan/UBSan、C11、离线独立进程比较与双平台 CI 全部通过。接单基线 `58d85a0`。用户真实身份的两次 Windows 配对尚未进行，待派发端审阅后安排；没有预填用户结果。
 
 ## 目标与范围
 
@@ -34,3 +34,30 @@
 ## 后续顺序
 
 本项验收后进行同一真实身份的两次启动配对观察，再进入聊天。Windows 端负责另行准备现有引擎的签名/加密封装参考向量；这些输入尚未交付，本轮 Mac 不等待它们，也不自行猜测密码协议或降低 Windows 能力。
+
+## Mac 实现回执（2026-11-28，America/Los_Angeles）
+
+实现提交 `main` / `0a0491b`，接单基线 `58d85a0`。新增 `platform/macos/MacIdentity.h/.cpp` 和私有转换/失败注入测试接缝；生产 C ABI 仅有 LT_MacIdentityRead，不接受 UUID/token 参数、环境配置或随机/公共备用身份。原始 UUID 通过 IOKit/CF 系统 API 读取并仅在内存参与处理，不调用外部命令读取，不上网或写入报告。完整 API/语法/材料与依赖依据见 `docs/macos-identity.md`。
+
+模块以 macOS 12.0 为 API 构建基线（kIOMainPortDefault 的 SDK availability）；实际本机 macOS 27.0 / SDK 27.2、CLT Clang 21。显式链接 IOKit/CoreFoundation，SHA-256 为系统 CommonCrypto，otool 已核对系统链接，无新增依赖安装。材料严格为 25 字节域前缀（含一个 LF）+32 字节规范化 UUID=57 字节，无尾换行/NUL。Mac 域与 Windows 域分离，未改 Windows 身份、能力协商和产品版本。
+
+### 正常与离线检查
+
+- `bash tools/check-macos.sh --swift`：退出 0，包含最小 C++ 与 Swift 桥接。
+- `bash tools/check-portable.sh`：退出 0，v1/IPDict/发现/C11 原回归通过。
+- `bash tools/check-lan-launcher.sh`：退出 0，原固定 TEST UDP/launcher 及含空格/中文路径、参数、回应/静默/无关来源/取消报告保持通过。
+- `bash tools/check-identity-launcher.sh`：退出 0；包含合成 UUID 语法/拒绝、精确材料、两个独立 hashlib 预计算固定向量、buffer/读取/UUID/哈希失败输出、真实 C11 ABI、本机两个独立进程读取比较（equal=true、format_valid=true，不输出值），以及真实身份 DEV 入口回环多次启动一致/匹配目标/静默/无关来源/回应后取消。
+
+### ASan/UBSan 与日志
+
+portable、固定 launcher、身份 launcher 三入口以 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序运行，均退出 0，无 sanitizer 报错。日志为 `build/macos-task5-58d85a0/` 的 toolchain.log、portable.log、fixed-launcher.log、identity-launcher.log 及对应 *-sanitizers.log，环境与链接为 environment-and-links.log。真实身份报告留本机 `build/identity-lan-test-*`，索引 `build/macos-identity/launcher-evidence.json`；真实 token 不公开提交，也不出现在 CI 输出/失败断言中。
+
+### 入口与未验证范围
+
+新入口 **`tools/Start-Mac-Identity-Lan-Test.command`**，名称 **LanTrans Mac REAL DEV**、identity_mode=machine_uuid，报告目录与旧固定 TEST 区分；复用通用启动脚本及同一发现网络实现。保留旧入口和固定测试语义；真实目标排除固定身份函数/self-test 入口，不提供身份覆盖命令行。90/180 秒、目标来源过滤、取消 130、非回应非零、作业组回收和报告/用户观察分离规则不变。
+
+本轮只对自建回环与离线提供器做自动检查；没有连接用户 Windows 目标，没有预填真实身份两次启动的 Windows 观察。新入口原生 Terminal 仍受工具限制，未绕过；真实跨机两次配对由派发端审阅回传后组织。用户卡已加入“先退出旧 TEST，运行 REAL DEV 两次并比对同一联系人”的区别，旧 TEST 历史条目不是本轮真实身份重复项。无 GUI/聊天/附件/广播或正式产品交付声明。
+
+### 云端结果
+
+运行代码 `0a0491b` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46191085009) **completed/success，两个平台任务均全部通过**，Mac 新增 stable machine identity/DEV 入口步骤成功；Windows 原产品、上游参考、共享/C11 回归保持成功。本机保存步骤证据 `build/macos-task5-58d85a0/ci-result.json`。Windows 本机未在此 Mac 执行；新增 IOKit 模块仅由 Mac 自动检查编译运行。无本轮未解决自动检查失败或依赖缺项。派发端负责审阅/接收并决定用户两次配对安排。
