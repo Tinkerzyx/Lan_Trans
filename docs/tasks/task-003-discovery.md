@@ -1,6 +1,6 @@
 # 任务 3：设备发现状态机与 UDP 开发探针
 
-状态：**进行中，Mac Agent 已接单。** 接单源码为 `main` / `10eacfb`（2026-11-28，America/Los_Angeles）。派发端为 Windows，执行端为 Mac。代码输入为已通过双平台 CI 的 `28183e1` 及本任务文档所在提交。任务 1、2 均已完成验收。本任务不等待签名/加密参考数据，不需要用户代做 Windows 开发操作。
+状态：**Mac 实现与本轮验收完成，已交回 Windows 派发端接收验收。** 最终运行代码 `main` / `86e7e04` 的双平台 CI 已全部通过。接单源码为 `10eacfb`（2026-11-28，America/Los_Angeles）。派发端为 Windows，执行端为 Mac。任务 1、2 均已完成验收。本项仍不声明跨实体 Windows/Mac 产品互通。
 
 ## 目标与本轮边界
 
@@ -54,3 +54,20 @@
 先读取 AGENTS 和交接、检查工作区，再拉取最新主线；有未提交修改时保留后整合，禁止强制覆盖。将本任务状态标为进行中，建议使用短任务分支；若需主线集成，保留双方提交并先处理远程更新。
 
 完成后把实现、测试和协议说明提交并推送，更新 `docs/handoff.md` 与本任务的完成反馈，给出分支、提交号、命令/退出码、日志路径及未解决项，交回 Windows 派发端验收。原始日志放忽略的 `build/`。本轮不发布正式功能版本，VERSION.txt 保持现值。用户无需再次转述任务内容，Mac Agent 读到本文件即可按上述范围开始。
+
+## Mac 完成反馈（2026-11-28）
+
+运行代码已交付到 `main`：`c2d80d6` 实现，`faf5ba0` 零容量 drain 边界，`86e7e04` 发现能力位语义及回归（最终运行代码）。新增 `shared/engine/Discovery.*`、`DiscoveryWire.*` 和 `tests/discovery/` 独立目标；协议/用法/源码依据见 `docs/discovery.md`。未修改 Windows 产品源码、能力协商、固定参考样本或 VERSION.txt。
+
+| 验收项 | 命令/内容 | 本机结果 |
+| --- | --- | --- |
+| 共享假时钟/语义 | `bash tools/check-portable.sh` | 退出 0；身份/路由/租期/限频/资源/时钟/坏包全部通过，旧 v1/IPDict 保持通过 |
+| 真实回环 UDP | `bash tools/check-discovery.sh` | 退出 0；两独立进程同名不同 ID，v1/IPDict 双向发现/更新/退出、重复和坏包拒绝、无对端截止通过 |
+| ASan/UBSan | 为上述两个命令添加 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` | 两者均退出 0，无 sanitizer 报错 |
+| C11 | 共享入口编译/链接/运行 `DiscoveryC11.c` | 正常与 sanitizer 均退出 0，所有权/长度/动作/时间与编解码调用通过 |
+
+资源上限：512 联系人、256 定向目标并集、512 排队动作、256 字节名称/主机名、4096 字节 datagram。读取均为副本；回复确定性节流与上游随机队列的差异、溢出/倒退时钟处理和显式 UNSUPPORTED 结果均已记录。测试身份仅存在于独立 TEST 目标，没有生产运行时身份覆盖入口。全套日志和退出码位于 `build/macos-task3-10eacfb/`（按约定忽略），交接正文包含实际端点和计数证据。
+
+云端最终运行代码检查 [46179934242](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46179934242) **全部成功**：Windows 产品构建/现有回归、上游参考对照、共享发现和真正 C11 调用，以及 Mac 工具链/共享模块/有界 UDP 回环。Windows/MSVC 未在此 Mac 本机执行；云端执行与本机验证分别记录，不编译 Mac socket 代码到 Windows。两个本机进程的 UDP 成功不等于跨实体 Windows/Mac 已互通；正式身份、签名/加密、消息/附件、GUI、打印仍不在本项声明内。
+
+本轮无依赖缺项、无新增安装，无需用户执行开发操作。完成反馈交回 Windows 派发端接收验收，后续安排由对方负责。
