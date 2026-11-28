@@ -43,7 +43,7 @@
 - v1 使用五个冒号头、首个正文 NUL；mode 取低八位，正文为名称。显式 UTF8OPT 支持 UTF-8；CAPUTF8OPT 的发现扩展按上游规则用 UN/HN 覆盖身份/主机名，ENTRY/NOTIFY 可用 NN 覆盖名称。组名、VS 等不进入本轮联系人模型。
 - 旧代码页仅 ASCII 子集可读；缺少可用 UTF-8 表示且含高字节时明确返回 UNSUPPORTED。重复 UN/HN/NN、坏 UTF-8、越界或损坏元数据拒绝。扩展的 IP 字典封装尚未实现，出现 IP: 返回 UNSUPPORTED，不假装已支持。
 - IPDict 使用完整且恰好一帧的 datagram，必需 VER=3、PKT、UID、HID、CMD、FLG，NCK 可空，STAT 可选。CMD 必须为 1..4，FLG/STAT 记录为信息，不用来宣告本地能力。自报路由忽略。
-- 出现 EB/EK/EI/EF/SIGN/PUBE/PUBN/EC 的签名/密码学字典或 ENCRYPTOPT 明确返回 UNSUPPORTED。SENDMSG 等业务命令、未知版本/编码不交给状态机；损坏帧返回 INVALID。
+- 出现 EB/EK/EI/EF/SIGN/PUBE/PUBN/EC 的签名/密码学字典明确返回 UNSUPPORTED。发现命令的 ENCRYPTOPT/FILEATTACHOPT 等表示对端能力，不表示发现正文已加密；保留为信息，既不因对端宣告这些能力拒绝明文发现，也不作为本地宣告。SENDMSG 等业务命令、未知版本/编码不交给状态机；损坏帧返回 INVALID。
 - probe 编码仅宣告 UTF8OPT/CAPUTF8OPT，绝不回显对端 options，也不宣告加密、文件、打印或完整 IPDict 业务消息能力。可编码本轮无加密 IPDict 发现，但不因此宣告能处理加密消息；不修改 Windows 的协商规则。
 - 单 datagram 最大 4096 字节。v1 保留其正文分隔 NUL；IPDict 编码不增加缓冲区 NUL。NULL/0 查询编码长度；容量不足 BUFFER 返回所需长度且不写部分结果，其他失败长度清零。
 

@@ -98,6 +98,11 @@ void wire() {
     check(LT_DDecode(reinterpret_cast<const uint8_t *>(bad.data()),static_cast<uint32_t>(bad.size()),&source,&e)==LT_D_UNSUPPORTED,"legacy codepage explicit unsupported");
     bad="1:5:"+token(2)+":HOST:32:business"; bad+='\0';
     check(LT_DDecode(reinterpret_cast<const uint8_t *>(bad.data()),static_cast<uint32_t>(bad.size()),&source,&e)==LT_D_UNSUPPORTED,"business mode unsupported");
+    // ENCRYPTOPT/FILEATTACHOPT in discovery announce peer capabilities, not an encrypted body.
+    const uint32_t peerOptions=0x03e00000;
+    bad="1:6:"+token(2)+":HOST:"+std::to_string(peerOptions|1)+":peer"; bad+='\0';
+    ok(LT_DDecode(reinterpret_cast<const uint8_t *>(bad.data()),static_cast<uint32_t>(bad.size()),&source,&e));
+    check(e.options==peerOptions,"remote capabilities do not imply encrypted discovery content");
     // IPDict self-reported route cannot replace recvfrom's actual source.
     LT_IPContainer *dict=nullptr; check(LT_IPCreate(LT_IP_DICT,&dict)==0,"create synthetic discovery dict");
     std::unique_ptr<LT_IPContainer,decltype(&LT_IPFree)> owner(dict,LT_IPFree);
@@ -105,7 +110,8 @@ void wire() {
     auto put=[&](const char *k,const std::string &v){check(LT_IPPutBytes(dict,reinterpret_cast<const uint8_t *>(k),static_cast<uint32_t>(std::strlen(k)),reinterpret_cast<const uint8_t *>(v.data()),static_cast<uint32_t>(v.size()))==0,"put value");};
     putInt("VER",3); putInt("PKT",9); put("UID",token(2)); put("HID","PEER"); putInt("CMD",1); putInt("FLG",0); put("IPAD","10.99.1.1"); putInt("PORT",2425);
     auto decodeDict=[&](){uint32_t n=0; check(!LT_IPPack(dict,LT_IP_FRAME,nullptr,0,&n),"dict query"); std::vector<uint8_t> w(n); check(!LT_IPPack(dict,LT_IP_FRAME,w.data(),n,&n),"dict pack"); return LT_DDecode(w.data(),n,&source,&e);};
-    ok(decodeDict()); check(e.source.port==40000 && e.source.address[0]==127,"ignore self-reported routes");
+    putInt("STAT",peerOptions);
+    ok(decodeDict()); check(e.source.port==40000 && e.source.address[0]==127 && e.options==peerOptions,"ignore self-reported routes and retain remote capability information");
     put("SIGN","fake"); check(decodeDict()==LT_D_UNSUPPORTED && e.mode==0,"signature envelope unsupported and no partial event");
     auto s=create(); auto a=event(2); auto w=encode(a,LT_D_V1); w[0]='?';
     if(LT_DDecode(w.data(),static_cast<uint32_t>(w.size()),&source,&e)==0) ok(LT_DReceive(s.get(),&e,0));

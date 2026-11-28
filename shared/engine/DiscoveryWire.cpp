@@ -44,7 +44,6 @@ int32_t decode(const uint8_t *bytes,uint32_t n,const LT_DEndpoint &source,LT_DEv
         if (version!=3 || e.mode<1 || e.mode>4) return LT_D_UNSUPPORTED;
         if (get(c.get(),"STAT",v) && !number(c.get(),"STAT",status)) return LT_D_INVALID;
         e.options=flags|status;
-        if (e.options&0x00400000) return LT_D_UNSUPPORTED;
         if (!get(c.get(),"UID",v) || v.length!=68) return LT_D_INVALID;
         token.assign(reinterpret_cast<const char *>(v.data),v.length);
         if (!get(c.get(),"HID",v)) return LT_D_INVALID;
@@ -54,7 +53,7 @@ int32_t decode(const uint8_t *bytes,uint32_t n,const LT_DEndpoint &source,LT_DEv
         LT_WirePacket packet={};
         if (LT_WireParseV1(bytes,n,&packet)) return LT_D_INVALID;
         e.mode=packet.command&255; e.options=packet.command&~uint32_t(255); e.packet=packet.sequence;
-        if (e.mode<1 || e.mode>4 || (e.options&0x00400000)) return LT_D_UNSUPPORTED;
+        if (e.mode<1 || e.mode>4) return LT_D_UNSUPPORTED;
         token=value(bytes,packet.user); host=value(bytes,packet.host); name=value(bytes,packet.body);
         bool utf8host=(e.options&utf8)!=0, utf8name=utf8host;
         if ((e.options&caputf8) && packet.extension.length) {
