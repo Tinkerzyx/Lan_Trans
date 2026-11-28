@@ -5,6 +5,7 @@
 *.md text eol=lf
 *.ps1 text eol=crlf
 VERSION.txt text eol=lf
+tests/protocol/*.txt text eol=lf
 *.ico binary
 *.png binary
 *.jpg binary
