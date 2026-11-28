@@ -10,9 +10,13 @@
 
 ## 当前工作
 
+**Windows 最新接收（2026-11-29）：任务 5 代码/自动检查通过，可进行用户两次真实身份配对。** 已审阅 `0a0491b` / `b43b626`，本机 portable MSVC/C11 回归退出 0，独立重算两个 SHA-256 固定向量及 57 字节材料一致，shell/Python 语法和 diff 检查通过；经 GitHub API 核实实现对应 CI 46191085009 双平台/全部步骤 success。未在 Windows 编译运行 IOKit 模块；Mac 本机与 sanitizer 按回执接收。产品代码/版本未改，本次接收亦不升版。详情在任务 5 文末。
+
+**现在待执行：** 用户按操作卡运行新的 REAL DEV 入口两次，每次默认 90 秒；Mac Agent 协助在本机比较身份、保存报告，Windows 记录同一联系人恢复及是否重复。旧固定 TEST 联系人单独辨认。该步骤尚未发生，不能宣告任务 5 真机稳定性全部通过；无需新环境安装或提前开始聊天。
+
 **当前任务 5 状态（Mac，2026-11-28）：实现与自动检查已交付，待 Windows 派发端审阅接收。** 实现 `0a0491b`，正常/ASan/UBSan/C11、两个独立进程真实身份比较和新入口本机回环均通过，双平台 CI 全部成功。原固定 TEST 语义、Windows 身份/协商/版本保持不变，无依赖增量。真实 Windows 两次启动配对尚未进行，待派发端审阅后安排。完整回执见 `docs/tasks/task-005-macos-identity.md`，此前各轮记录保留。
 
-下一步 Mac 先完成机器级身份提供器、独立开发入口和自动检查；代码回传审阅后用户再参与两次启动配对。Windows 后续另行交付聊天签名/加密封装参考向量，本任务不依赖该输入。广播、聊天、附件和正式 GUI 尚未验收。
+机器级身份提供器、独立开发入口和自动检查现已交付并接收，用户接续参与两次启动配对。Windows 后续另行交付聊天签名/加密封装参考向量，本任务不依赖该输入。广播、聊天、附件和正式 GUI 尚未验收。
 
 首次用户辅助真机定向发现已通过（2026-11-28）：用户实际运行 Mac 启动器并输入 Windows 目标，确认 Windows 联系人出现本机账号且所示地址与 Mac en0 一致。`build/lan-test-20261128-124825-78520/` 的最终报告为 duration_ms=90000、reason=target_responded、preflight_exit/probe_exit/exit=0、target_response=1；probe 自然到期，来源匹配指定目标，发送 25 包、接收 30 包，invalid/unsupported/unrelated 均 0。源码 `31e5aa2`，原始报告的 windows_contact=not_confirmed 保持不变，用户文字观察单独存入本机 user-observation.json，未伪装成自动读取 Windows 界面；尚无 Agent 归档的 Windows 截图。私有 IP/设备 ID/原始日志均留本机，不提交源码。此次仅确认双向定向发现，不代表广播、聊天/文件、生产身份或正式 Mac 产品完成；Terminal UI 仍未由自动化直接观察。
 

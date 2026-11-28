@@ -1,6 +1,6 @@
 # 任务 5：Mac 稳定设备身份与重复启动验证
 
-状态：**Mac 实现与自动检查已完成，交回 Windows 派发端审阅接收。** 实现 `main` / `0a0491b` 的本机正常、ASan/UBSan、C11、离线独立进程比较与双平台 CI 全部通过。接单基线 `58d85a0`。用户真实身份的两次 Windows 配对尚未进行，待派发端审阅后安排；没有预填用户结果。
+状态：**Windows 派发端代码与自动检查接收通过（2026-11-29），可进入用户两次真机启动验证。** 已审阅实现 `0a0491b` / 回执 `b43b626`；独立核实双平台 CI、Windows 共享模块回归和身份向量。真实身份两次 Windows 配对尚未进行，不预填用户结果；接收依据见文末。
 
 ## 目标与范围
 
@@ -61,3 +61,14 @@ portable、固定 launcher、身份 launcher 三入口以 `LANTRANS_SANITIZER_FL
 ### 云端结果
 
 运行代码 `0a0491b` 的 [双平台 CI](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46191085009) **completed/success，两个平台任务均全部通过**，Mac 新增 stable machine identity/DEV 入口步骤成功；Windows 原产品、上游参考、共享/C11 回归保持成功。本机保存步骤证据 `build/macos-task5-58d85a0/ci-result.json`。Windows 本机未在此 Mac 执行；新增 IOKit 模块仅由 Mac 自动检查编译运行。无本轮未解决自动检查失败或依赖缺项。派发端负责审阅/接收并决定用户两次配对安排。
+
+## Windows 派发端接收（2026-11-29）
+
+已快进同步到 `b43b626`，审阅系统属性类型/ASCII 转换与释放、UUID 语法/精确域材料、失败不降级、C ABI 缓冲区语义、固定与真实身份的编译隔离、启动器复用及目标来源/取消/报告规则，未发现阻塞本轮代码接收的问题。
+
+- Windows 本机 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-portable.ps1` 退出 0：MSVC 严格编译的 v1/IPDict/发现及真正 C11 调用全部通过，覆盖本轮 ProbeSupport/TestSupport 拆分后的共享检查。
+- Windows Python hashlib 独立重算两个合成向量，57 字节材料与预期 token 均一致；Git Bash `bash -n` 检查五个新增/调整启动及身份构建脚本通过，Python 新测试语法通过。`git diff --check` 无错误。
+- 经 GitHub API 独立核实 CI 46191085009 对应完整实现 SHA `0a0491bfe30d8ce03f824a0843e755f127134350`，Windows 与 Mac 两任务及步骤全部 success。未将回执文档的 skip-ci 提交当成新的运行代码检查。
+- `app/`、`core/`、`win7/`、`assets/` 与 VERSION.txt 对本轮基线无差异。此 Windows 环境未运行 IOKit/真实 Mac 身份提供器；Mac 本机与 sanitizer 结果按回执接收，云端结果已独立核实。
+
+下一步使用操作卡的新 REAL DEV 入口完成两次真实 Windows 配对，每次默认 90 秒。保留两份本机报告和 Windows 联系人观察，核对同一 token、同一联系人及两次有效目标回应。该用户步骤完成前，任务 5 仅代码/自动检查通过，不标记真实身份跨机稳定性已验收。Mac 无需等待或开展新协议实现，先协助用户保存证据即可。
