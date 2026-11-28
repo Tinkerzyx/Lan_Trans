@@ -6,7 +6,47 @@
 
 `upstream/ipmsg-master/src/msgmng.cpp` 的 `ResolveMsg` 首先尝试 IPDict，之后才走冒号分隔 v1 路径。`sendmsg.cpp` 的 `MakeMsgPacket` 在对端宣告 `IPMSG_CAPIPDICTOPT` 且 `cfg->IPDictEnabled()` 为真时选择 IPDict；否则选择 v1。`cfg.h` 将 IPDict 可用性关联到 SHA-256 签名能力。不能把 v1 测试成功当作全部现代 Windows 双端协议已覆盖。
 
-IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。完整序列化、签名覆盖字节、加密封装和固定向量仍待提取；本轮没有实现或宣告支持 IPDict。
+IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。任务 2 已实现下述无加密基础序列化，并对照八个 Windows 上游参考向量；签名覆盖字节、加密封装及生产消息语义尚未实现，不宣告现代 Windows 通信互通。
+
+## IPDict 无加密基础格式（任务 2）
+
+依据 `upstream/ipmsg-master/src/TLib/ipdict.h` 的格式说明，以及 `ipdict.cpp` 的 `pack_content/pack/unpack_core/unpack`、`put_list_core/parse_list_core`、`set_core` 和 `ipdict_pack_int/ipdict_parse_int` 核对实现：
+
+```text
+完整帧：IP2:<hex 内容字节数>:<字典内容>:Z
+字典内容：key:<hex 值字节数>:<原始值>[:key:<hex 值字节数>:<原始值>...]
+列表内容：<hex 元素字节数>:<原始元素>[:<hex 元素字节数>:<原始元素>...]
+```
+
+空字典帧是 `IP2:0::Z`；空的裸字典和裸列表是零字节。值的长度允许为 0。值内的 NUL、冒号、`:Z`、无效 UTF-8 均按长度保留，不参与外层分割。整数是可带负号的十六进制文本，字符串为调用者提供的 UTF-8 字节；二进制为原字节。线上没有类型标记，同一段原始值可由调用者明确解释成整数、文本、二进制、裸字典、完整嵌套帧或列表，解析器不猜测值类型或递归扫描任意二进制。
+
+键保持首次插入顺序，不按键排序；构建时覆盖已有键仅更新其值，不改变位置。上游 `pack_size()` 额外预留缓冲区终止 NUL，`pack()` 返回长度不包含它。新接口直接报告线上所需长度，编码不写额外终止 NUL；二进制值中的 NUL 仍属于线上长度。
+
+`shared/engine/IPDict.h/.cpp` 提供 C ABI：
+
+- `LT_IPCreate/LT_IPFree` 管理字典或列表的库所有句柄，`LT_IPParse` 复制输入，调用者可立即释放原输入。只能通过 `LT_IPFree` 释放有效句柄，NULL 可安全释放。
+- `LT_IPFind/Count/Entry/Int` 提供显式读取。Entry 的两个字节区间借用句柄内存，在句柄修改或释放后失效；整数读取不改变原始字节。没有 UTF-8 隐式转换、NUL 终止约定或浮点支持。
+- `LT_IPPutBytes/PutInt/PutContainer` 为字典 upsert；列表以 NULL/0 键追加。嵌套容器序列化为快照，不保留源句柄引用；之后修改或释放源句柄不影响父级。
+- `LT_IPReadContainer` 按指定格式解读某值，返回独立所有的句柄；必须消费该值的全部字节。裸字典、列表和完整帧需分别选择，不能自动互换。
+- `LT_IPPack` 支持 NULL/0 缓冲区查询长度；容量不足返回 BUFFER 并报告所需长度，缓冲区不变；其他失败长度为 0。成功只写线上字节。输出不得与容器内部借用内存重叠。
+- 解析失败返回空句柄及消费长度 0；读取失败的字节区间、计数、索引、整数输出清零。构建失败保持原容器不变；C++ 异常在边界内转换为状态码，不跨 C ABI。状态为 OK、INVALID、LIMIT、NOT_FOUND、BUFFER、MEMORY。
+
+完整帧解析只消费第一个完整帧，返回实际消费长度，允许输入末尾有 NUL、任意尾字节或连续帧；调用者按消费长度继续处理。裸字典/列表消费整个输入；嵌套帧读取要求消费整段值，不接受尾字节。长度前缀先做溢出和边界检查再访问值，严格校验分隔符和尾标记。
+
+资源限制：每个容器最多 1024 个直接条目，key 最多 256 字节，裸内容/输出帧最大 1 MiB；完整帧输入即使有尾字节，也只对当前帧限制 1 MiB。字典构建按完整帧预算，列表按裸列表预算；超限不修改已有容器。构建嵌套与显式嵌套读取限制根深度 0、最多深度 16；构建记录通过容器接口加入的子树高度。原始 bytes 中可能编码任意嵌套，无法无类型地识别其高度，直到调用者显式读取才逐层计数和拒绝第 17 层。不得把原始值重新作为新根来规避应用的嵌套预算。解析和编码本身均不递归，单个返回句柄的释放责任属于调用者。
+
+与上游的有意差异：
+
+| 项目 | 本轮共享实现 |
+| --- | --- |
+| 线上重复键 | 拒绝，避免有歧义的字典；上游 set_core 采用后值覆盖且保留首次位置。构建端仍支持明确 upsert。 |
+| 非法键 | 空键、NUL、冒号、超过 256 字节均拒绝；不验证 UTF-8，也不强制 ASCII。上游 setter 的约束更宽。 |
+| 长度数字 | 仅接受 1..8 位十六进制数字，允许大小写和前导零；拒绝正负号、空白、0x、垃圾后缀和溢出，不复制 strtoul 的宽松解析。 |
+| 整数数字 | 可选单个负号后必须全部为 hex 数字，允许大小写/前导零/负零，严格检查 int64 范围；安全支持 INT64_MIN，不复制上游负数取反潜在溢出。 |
+| 多余条目分隔符 | 拒绝裸内容最后多出的冒号，空列表元素应表示为 `0:`。 |
+| 超限/损坏输入 | 无部分容器输出，不复制上游可能的部分修改或越界行为。 |
+
+八个对照样本的来源和重现命令见 `tests/protocol/ipdict-reference.md`，构造顺序由 `tests/protocol/ExportIPDict.cpp` 定义。`tests/protocol/IPDictTests.cpp` 对每组进行字段/值检查、按同一构造顺序重新编码与原文件逐字节对比；没有修改固定参考 hex。另覆盖消费长度、逐字节截断、确定性字节变异、非法数字/分隔符/重复键、大小与深度边界、借用/复制生命周期和失败输出。`IPDictC11.c` 验证两个公共头的 C11 编译及 C 调用者到 C++ 实现的所有权、长度和 INT64_MIN 回环。
 
 ## v1 报文框架（已实现解析子集）
 
@@ -70,4 +110,4 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 
 `tests/protocol/v1-packets.txt` 为从现有编码规则和独立对端测试构造的七个固定 hex 样本，**不是 Windows 抓包**：发现、多 NUL 元数据、中文表情/冒号/换行、回执、图片 offer、文件请求、目录请求、uint32 边界。C++ 测试还验证逐字节截断、坏数字、溢出、空字段、空指针和失败输出清零。检查不依赖完整 Xcode。
 
-下一项协议工作：提取 IPDict 及加密附件/目录流的固定字节向量和行为测试，再扩展共享引擎。完整 Windows/Mac 双端发现、加密消息和真实文件互传仍未验收；本轮不宣告协议合同已全部完成。
+同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。当前仅完成无加密基础编解码，签名/加密封装和附件目录流向量由派发端另行提供和安排。完整 Windows/Mac 双端发现、加密消息和真实文件互传仍未验收；本轮不宣告协议合同已全部完成。
