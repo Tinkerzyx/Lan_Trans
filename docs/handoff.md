@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**最新接收（Windows，2026-11-29）：任务 5 全部约定范围已通过并归档。** 已快进同步真机回执 `03e1ece`，接受两轮各 90 秒自然到期、指定目标有效回应、退出 0、身份/目标一致且非旧固定 TEST 的报告摘要，以及用户 Windows“同一个”联系人观察。原始日志/比较 JSON 在 Mac 本机，派发端未直接读取，Windows 截图未归档，不声称独立复现或视觉自动验收。仅文档变化，diff 检查通过，不重复构建/CI、不升版。此前各条状态保留为历史，当前执行状态以本条为准。
+
+**后续：** Windows 先准备现有引擎聊天签名/加密封装的参考向量及说明，再独立派发 Mac 任务。当前没有新 Mac 执行任务，用户也无需重复操作。系统重启/睡眠/换网/广播、聊天/附件及正式 GUI 不在此次真机通过范围；详情见任务 5 文末。
+
 **Windows 最新接收（2026-11-29）：任务 5 代码/自动检查通过，可进行用户两次真实身份配对。** 已审阅 `0a0491b` / `b43b626`，本机 portable MSVC/C11 回归退出 0，独立重算两个 SHA-256 固定向量及 57 字节材料一致，shell/Python 语法和 diff 检查通过；经 GitHub API 核实实现对应 CI 46191085009 双平台/全部步骤 success。未在 Windows 编译运行 IOKit 模块；Mac 本机与 sanitizer 按回执接收。产品代码/版本未改，本次接收亦不升版。详情在任务 5 文末。
 
 **最新真机回传（Mac，2026-11-28）：任务 5 两次用户辅助真实身份配对通过。** 已同步 `d701cef`，运行前无活动探针，新入口可执行/LF/语法正确。用户亲自运行新 REAL DEV 入口两次，报告为 `build/identity-lan-test-20261128-133235-82192/` 与 `build/identity-lan-test-20261128-133702-82327/`：machine_uuid、90000 ms、preflight/probe/launcher 均 0、自然 deadline、指定目标回应成功；两轮发送/接收 25/30 与 25/31，invalid/unsupported/unrelated 均 0。tokens_equal/same_target/not_fixed_test_identity 均 true，用户文字确认 Windows 同一联系人，未归档截图。原始身份和目标信息留本机，比较结果在 `build/task5-user-pair-d701cef/comparison-final.json`，用户观察另存且不改写脚本 windows_contact 字段。完整证据见任务 5 文末；仅文档回执，交回 Windows 接收，不启动聊天/新协议开发。
