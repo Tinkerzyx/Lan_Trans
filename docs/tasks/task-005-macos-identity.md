@@ -1,6 +1,6 @@
 # 任务 5：Mac 稳定设备身份与重复启动验证
 
-状态：**已派发，待 Mac Agent 实现回传。** 输入为任务 4 真机回执 `9bc99e6` 及包含本任务的派发提交。先同步并读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 discovery.md，保留本地修改。
+状态：**进行中，Mac Agent 已接单。** 本机接单基线 `main` / `58d85a0`。输入为任务 4 真机回执 `9bc99e6` 及包含本任务的派发提交。先同步并读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 discovery.md，保留本地修改。
 
 ## 目标与范围
 

@@ -56,3 +56,5 @@ jobs:
         run: bash tools/check-discovery.sh
       - name: Verify user LAN launcher reports and target evidence
         run: bash tools/check-lan-launcher.sh
+      - name: Verify stable macOS machine identity and DEV entry
+        run: bash tools/check-identity-launcher.sh

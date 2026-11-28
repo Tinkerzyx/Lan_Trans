@@ -74,6 +74,8 @@ GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 M
 
 ## 共享协议模块初步检查
 
+任务 5 的机器身份提供器及真实身份开发入口见 `docs/macos-identity.md`。Mac 独立检查为 `bash tools/check-macos-identity.sh`、`bash tools/check-identity-launcher.sh`；沿用 CLT，显式链接 IOKit/CoreFoundation，不安装加密库。固定 TEST 入口保留，两个用户入口共用启动流程。
+
 任务 3 的发现状态机、v1/IPDict 发现语义与独立 Mac UDP 探针见 `docs/discovery.md`。共享检查已包含假时钟与 C11 发现调用测试；`bash tools/check-discovery.sh` 另行执行有界真实 UDP 回环，自动测试仅使用回环临时端口。
 
 `docs/wire-protocol.md` 记录 v1 与 IPDict 两条现有路径及尚未覆盖的协议项。`bash tools/check-portable.sh` 编译共享 v1 帧解析器、IPDict 无加密基础编解码器，运行固定字节样本、边界测试和 C11 调用回环；需要 C++17 与 C11 编译器，可在 CLT 环境运行，不替代跨机互通验收。完整 Xcode 仅在实际应用工程或调试工具需要时配置。

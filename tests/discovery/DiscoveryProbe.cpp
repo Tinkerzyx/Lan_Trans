@@ -2,7 +2,12 @@
 #ifndef __APPLE__
 #error This development UDP probe targets macOS BSD sockets only.
 #endif
+#ifdef LANTRANS_REAL_IDENTITY_PROBE
+#include "ProbeSupport.h"
+#include "../../platform/macos/MacIdentity.h"
+#else
 #include "TestSupport.h"
+#endif
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <sys/select.h>
@@ -61,17 +66,28 @@ void sendEvent(int fd,const LT_DEndpoint &to,LT_DEvent profile,uint32_t mode,uin
     profile.mode=mode; profile.packet=packet; sendBytes(fd,to,encode(profile,format),counts);
 }
 int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t duration,bool scripted) {
-    const uint32_t localId=1000+role, remoteId=1000+(role==1?2u:1u);
     const uint32_t format=role==1?LT_D_V1:LT_D_IPDICT;
-    auto state=create(0,localId); auto profile=event(localId,1,socket.local.port);
+#ifdef LANTRANS_REAL_IDENTITY_PROBE
+    LT_DEvent profile={}; profile.mode=1; profile.source=endpoint(socket.local.port);
+    uint32_t tokenLength=0;
+    const int32_t identityStatus=LT_MacIdentityRead(profile.token,68,&tokenLength);
+    if(identityStatus || tokenLength!=68)throw std::runtime_error("machine identity failed, status="+std::to_string(identityStatus));
+    const std::string host="MAC-REAL-DEV";std::memcpy(profile.host,host.data(),host.size());profile.host_length=static_cast<uint32_t>(host.size());
+    const std::string initial="LanTrans Mac REAL DEV";
+#else
+    const uint32_t localId=1000+role, remoteId=1000+(role==1?2u:1u);
+    auto profile=event(localId,1,socket.local.port);
     const std::string initial=(!scripted && target) ? "LanTrans Mac TEST":u8"同名测试设备";
+#endif
+    LT_Discovery *rawState=nullptr;ok(LT_DCreate(profile.token,68,0,&rawState));Owner state(rawState,LT_DFree);
+    const std::string localToken(reinterpret_cast<const char *>(profile.token),68);
     profile.name_length=static_cast<uint32_t>(initial.size()); std::memcpy(profile.name,initial.data(),initial.size());
     Counters counts; uint32_t sequence=1;
     if(target) { ok(LT_DTarget(state.get(),target)); ok(LT_DRefresh(state.get(),0)); }
     const uint64_t start=milliseconds();
     bool duplicate=false,updated=false,malformed=false,exited=false,seenOnline=false,seenOffline=false,seenUpdated=false;
     bool logged=false,seenTarget=false; LT_DContact previous={};
-    { std::ostringstream line; line<<"TEST discovery probe pid="<<getpid()<<" role="<<role<<" endpoint="<<endpointText(socket.local)<<" identity="<<token(localId)<<" max_ms="<<duration; log(line.str()); }
+    { std::ostringstream line; line<<"TEST discovery probe pid="<<getpid()<<" role="<<role<<" endpoint="<<endpointText(socket.local)<<" identity="<<localToken<<" max_ms="<<duration; log(line.str()); }
     while(!stopped) {
         const uint64_t elapsed=milliseconds()-start; if(elapsed>=duration) break;
         ok(LT_DTick(state.get(),elapsed));
@@ -87,7 +103,7 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
                 const std::string marker="LT3-";
                 const auto found=std::search(wire.begin(),wire.end(),marker.begin(),marker.end());
                 check(found!=wire.end(),"encoded identity located"); *found='?'; sendBytes(socket.fd,*target,wire,counts);
-                const std::string business="1:42:"+token(localId)+":TEST:32:unsupported"+std::string(1,'\0');
+                const std::string business="1:42:"+localToken+":TEST:32:unsupported"+std::string(1,'\0');
                 sendBytes(socket.fd,*target,std::vector<uint8_t>(business.begin(),business.end()),counts);
                 std::vector<uint8_t> oversized(LT_D_DATAGRAM+1,'X'); sendBytes(socket.fd,*target,oversized,counts);
                 malformed=true;
@@ -155,8 +171,10 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
     if(scripted) {
         check(seenOnline && seenOffline && seenUpdated,"actual UDP online/profile/EXIT transitions");
         check(counts.invalid>=3 && counts.unsupported>=1,"truncation, bad identity, oversized and unsupported UDP packets observed");
+        #ifndef LANTRANS_REAL_IDENTITY_PROBE
         const auto c=contact(state.get()); check(std::memcmp(c.profile.token,token(remoteId).data(),68)==0,"independent peer identity");
         check(target && c.profile.source.port==target->port,"recvfrom actual ephemeral peer endpoint");
+#endif
         log("PASS TEST role="+std::to_string(role)+" actual UDP bidirectional discovery, duplicate/name/update/EXIT and rejection");
     } else if(!target) {
         check(!stats(state.get()).contacts && counts.sent==0 && counts.received==0,"no-peer bounded timeout");
@@ -169,6 +187,7 @@ int loop(Socket &socket,const LT_DEndpoint *target,uint32_t role,uint32_t durati
     }
     return 0;
 }
+#ifndef LANTRANS_REAL_IDENTITY_PROBE
 int selfTest() {
     Socket a(true),b(true);
     const pid_t first=fork(); if(first<0)throw std::runtime_error("fork first failed");
@@ -195,11 +214,16 @@ int selfTest() {
     log("PASS TEST silent directed target deadline; not a production lease proof");
     std::cout<<"PASS TEST bounded macOS UDP loopback with two independent processes; no LAN scan/broadcast\n"; return 0;
 }
+#endif
 }
 int main(int argc,char **argv) {
     std::cout.setf(std::ios::unitbuf); std::signal(SIGINT,interrupt); std::signal(SIGTERM,interrupt);
     try {
+#ifndef LANTRANS_REAL_IDENTITY_PROBE
         if(argc==2 && std::string(argv[1])=="--self-test")return selfTest();
+#else
+        log("DEV REAL MACHINE IDENTITY: not the fixed TEST account and not a production client");
+#endif
         if((argc==4 || argc==5) && std::string(argv[1])=="--target") {
             LT_DEndpoint target={};
             if(inet_pton(AF_INET,argv[2],target.address)!=1)throw std::runtime_error("invalid explicit target IPv4");
@@ -208,6 +232,11 @@ int main(int argc,char **argv) {
             if(!target.address[0] || target.address[0]>=224)throw std::runtime_error("only explicit unicast IPv4 targets supported");
             Socket socket(false); return loop(socket,&target,1,duration,false);
         }
-        std::cerr<<"TEST ONLY usage: discovery-probe --self-test | --target IPv4 port [duration_ms(1..180000; default 90000)]\n"; return 2;
+#ifdef LANTRANS_REAL_IDENTITY_PROBE
+        std::cerr<<"DEV REAL IDENTITY usage: real-identity-probe --target IPv4 port [duration_ms(1..180000; default 90000)]\n";
+#else
+        std::cerr<<"TEST ONLY usage: discovery-probe --self-test | --target IPv4 port [duration_ms(1..180000; default 90000)]\n";
+#endif
+        return 2;
     } catch(const std::exception &e) { std::cerr<<"RESULT reason=error\nTEST probe error: "<<e.what()<<'\n'; return 1; }
 }
