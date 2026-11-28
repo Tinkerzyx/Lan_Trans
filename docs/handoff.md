@@ -10,6 +10,8 @@
 
 ## 当前工作
 
+用户辅助真机试运行记录（2026-11-28）：已快进同步到 `b73e6dd`，新版 `bash tools/check-lan-launcher.sh` 在 Mac 退出 0（含新增端口上限断言）。收到用户指定目标后，使用命令执行工具运行同一 `.command`，默认端口 2425、计划 90000 ms；preflight_exit=0，probe/launcher 均退出 1，实际 sendto 报 `No route to host`，未取得有效回应，未完成 90 秒观察。报告在本机 `build/lan-test-20261128-124524-78361/`，工作日志在 `build/macos-real-machine-b73e6dd/`。路由/网卡/邻居只读检查显示目标与本机同网段、存在 en0 路由与邻居记录，单次 ping 也报同一错误并退出 2；不能据此确定具体权限或网络原因。未改网络/防火墙，原始 IP/MAC/设备信息不提交源码。用户的 Finder→Terminal 原生操作与 Windows 联系人观察仍待确认，没有将“尚未操作/未确认”写成双端失败结论。
+
 最新审阅（2026-11-29）：任务 4 的实现 `6b65ed6`、回执 `976fd64` 已由 Windows 派发端审阅。对应双平台 CI 已核实全通过，脚本/目标来源判定/取消/报告的自动化可接受；完整 Finder→Terminal 原生交互仍未确认，可进入用户辅助首次试运行，不能宣告双机互通或 GUI 全覆盖。另补齐启动器非法端口上限，并验证 0/65536/99999 在编译/网络前退出 2，新增自动化断言；新补丁完整 Mac 检查以随后 CI 为准。详见任务 4 文档末尾，操作入口见 `docs/real-machine-test.md`。
 
 **当前派发：任务 4，Mac 实现与自动化验证已交付，待派发端确认。** 实现 `6b65ed6` 默认 90 秒、最多 180 秒，指定目标回应/取消/报告及正常/C11/UDP/ASan/UBSan 均通过，双平台 CI 全部成功。完整 Finder→Terminal 交互因工具禁止访问 Terminal 未确认，用户真实双机测试未发生。详见 `docs/tasks/task-004-user-lan-test.md`，本条替代下文历史状态；操作卡为 `docs/real-machine-test.md`，原始日志保持本机 build，不自动上传设备资料。
