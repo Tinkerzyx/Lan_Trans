@@ -72,9 +72,13 @@ static Bytes unwrap(Context &recipient,const IPDict &envelope) {
     require(CryptDecrypt(recipient.cfg.priv[KEY_2048].hKey,0,TRUE,0,key.data(),&n)!=0,"Reference RSA unwrap");
     key.resize(n);require(n==32,"Reference session key length");return key;
 }
+#include "FileOfferReference.h"
 int main(int argc,char **argv) {
     try {
         require(argc==4,"Usage: ExportCrypto generate|verify keys.txt vectors.txt");
+        if(std::string(argv[1])=="files-generate"||std::string(argv[1])=="files-verify"){
+            ReferenceApp app;fileOfferReference(std::string(argv[1])=="files-generate",argv[3]);return 0;
+        }
         const bool fullCapabilities=std::string(argv[1])=="capabilities";
         const bool generate=std::string(argv[1])=="generate" || fullCapabilities;
         require(generate||std::string(argv[1])=="verify","Invalid mode");

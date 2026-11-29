@@ -1,6 +1,10 @@
 # 任务 9：聊天阶段诊断与重启恢复
 
-状态：**Mac 实现、本机普通/sanitizer 与双平台 CI 全部通过，已回传待 Windows 派发端接收。** 本项输入已读取，任务 8 一次真实双向文本往返已接收；本轮交付现有 CHAT DEV 的诊断/受控恢复，不重复搭环境，不开始附件/GUI，不要求用户手动测试。
+状态：**Windows 派发端已接收通过（2026-11-29），归档。** 实现 `5d0ebe1` / 回执 `845e877` 已完成本机共享/Windows 对照及原 CI 独立核实。用户最新优先级是尽快有界面，下一独立任务 10 直接交付原生 `.app`，文件参考在 Windows 同期准备。
+
+派发端接收依据：已审阅 ReceiveEx 旧入口/结构布局兼容、认证前错误泛化/认证后原因分类、互斥计数/32 事件上限、阶段时间/last_success、显式报告失败、输入/状态命令恢复及存储固定错误，未发现本项阻塞。Windows 本机 `tools/check-portable.ps1` 退出 0（原共享运行回归、Chat MSVC/C11），`python tests/ipdict_chat_pair.py` 退出 0（实际原生引擎协商/双向加密/去重/重试/回执），日志为 build/task9-windows-acceptance.log、task9-windows-chat-acceptance.log。经 API 独立核实精确实现 SHA 的 CI 46262718051 两平台 success；Mac 本机/sanitizer 依据回执，不冒称派发端运行 Mac API 或新实体恢复。
+
+按用户要求，现有核心直接接窗口，参见 product-roadmap.md 与任务 10；不继续单独派发更多终端诊断微调，关键缺陷除外。Windows 同期已生成/核验六组真实附件元数据参考，不阻塞 GUI。下文原任务和回执按历史归档。
 
 派发基线 `2b1ccc2` 的 [双平台 CI 46244784203](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46244784203) completed/success，Mac 新增未就绪退出进程回归及现有检查、Windows 全套产品/协议/指纹/MSVC/C11 均通过，派发端已通过 API 核实。请同步最新记录提交后直接开始本任务。
 

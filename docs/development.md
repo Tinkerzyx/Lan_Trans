@@ -4,6 +4,8 @@
 
 ## 当前范围
 
+用户最新优先级是尽快有真实界面：任务 9 已接收，当前任务 10 交付可双击的原生 Mac 聊天 `.app`，复用既有内核/信任存储；Windows 同期准备文件参考，再把文件/目录/图片接进同一界面。见 docs/product-roadmap.md 和 docs/macos-agent-task.md，不再等所有附件模块完成后才做 UI。
+
 Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
 
 当前 Mac 默认入口检查最小 C++ 工具链及 UTF-8 C ABI，添加 `--swift` 才执行 Swift/C++ 互调检查。它不包含通信引擎，不生成可聊天的 Mac 应用。最低 macOS 版本在 Mac 应用工程建立时根据实机和 SDK 确定；CI 使用 macOS 15 arm64 构建环境，不等于产品最低系统版本。

@@ -50,4 +50,9 @@ if (!$ExternalVectors) {
     if ($LASTEXITCODE) { throw 'Actual Windows capability reference verification failed.' }
     & $Python "$PSScriptRoot\protocol\verify_crypto_reference.py" --keys $keys --vectors $capabilities
     if ($LASTEXITCODE) { throw 'Independent Windows capability reference verification failed.' }
+    $files = "$PSScriptRoot\protocol\file-offer-reference.txt"
+    & "$output\ExportCrypto.exe" files-verify $keys $files
+    if ($LASTEXITCODE) { throw 'Actual Windows file-offer metadata verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_file_reference.py" $files
+    if ($LASTEXITCODE) { throw 'Independent file-offer metadata verification failed.' }
 }

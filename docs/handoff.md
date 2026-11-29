@@ -10,6 +10,12 @@
 
 ## 当前工作
 
+**最新接收/派发（Windows，2026-11-29）：任务 9 通过，用户要求界面优先，当前最高优先级任务 10。** 已同步 `5d0ebe1` / `845e877` 并审阅兼容 ReceiveEx、阶段/计数/报告/输入和存储固定错误。本机 portable/MSVC/C11 与真实原生现代聊天对照均退出 0，日志 build/task9-windows-acceptance.log、task9-windows-chat-acceptance.log；经 API 独立核实精确实现 SHA 的 CI 46262718051 completed/success，两平台全部通过。Mac 本机/sanitizer 依据回执，不冒称新实体恢复重测。
+
+任务 10 见 `docs/tasks/task-010-macos-gui.md`，路线见 `docs/product-roadmap.md`。直接交付 Finder 双击的 SwiftUI LanTrans.app、真实聊天与复用的后台 session/C ABI，保持身份/密钥/信任；文件、目录、图片后续接同一窗口。此条替代历史“等附件完成后做 UI”的顺序，不继续以终端诊断微调为主要交付。
+
+Windows 同期已交六组真实 ShareInfo EncodeMsg/两种解析构造器的附件元数据参考与独立 Python 核对：tests/protocol/file-offer-reference.* 和 FileOfferReference.h，覆盖空/中文/64 位尺寸/图片意图/目录/多附件。仅合成元数据，无用户文件/磁盘传输或网络，不宣称文件体已互传；不阻塞任务 10，后续文件任务仍需加密 offer/TCP/实际流对照。生成/核验复用 tests/export-crypto.ps1 及 ExportCrypto files-generate/files-verify，日志 build/task10-windows-references.log；新参考代码/CI 最终结果接续记录。产品源码/版本/官方图标不改。
+
 **派发基线最终验证完成（2026-11-29）：任务 8 已接收、任务 9 可直接实施。** `2b1ccc2279d54babd08d2454d7c3bc315d81f2c5` 的 [双平台 CI 46244784203](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46244784203) 已经 API 独立核实 completed/success，两个任务全部检查成功，证据 build/task9-dispatch-ci.json。Mac 实际运行未 READY /quit 新进程回归，返回 quit_before_ready/3；原状态/信任/密钥/聊天/启动器回归及 Windows 产品/协议/指纹/MSVC/C11 通过。派发端 Windows 本机仅检查 Python UTF-8 语法和 diff，Mac 行为由普通 CI 验证，不冒称另跑本机或 sanitizer。
 
 本次接续记录仅文档，skip ci、不升版；任务 9 不需等待额外输入或用户手动测试。此前旧报告 /quit/0 和未归因 rejected=12/22 继续原样留存，此小修不代表旧拒绝原因已经定位。
