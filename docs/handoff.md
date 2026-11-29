@@ -634,7 +634,7 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 
 针对性实现27d34f2的原 [CI 46288446290](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46288446290) 已核对精确head与两项job/所有步骤completed/success。新增tests/ipdict_file_pair.py实际Windows DLL用900字节合成JSON、Mac式空BODY和未补零尺寸/仅MT短0x62头、空文件均通过；不是WPF文件保存界面，无法证明用户崩溃消失。JSON探针与任务12代码提交的CI分别记录。
 
-**交给Windows Agent的本步后续职责**：拉本轮实现及回执，审共享/C11/MSVC与图片位；核对用户实际运行路径/版本是否为Start-Windows-Gui-Test.cmd对应的新EXE，保留旧实例不强杀；在Windows本机取对应时段Application事件1000/1001/1026或转储/调试栈，先定位原生引擎还是WPF异常，再修并补针对性回归。原始路径/身份/用户内容仅留本机，仓库只记脱敏原因、命令及结果。不是要求用户跑Mac终端或重复编译。
+**交给 Windows Agent 的本步后续职责（范围澄清）**：按 [承接摘要](task-012-resume.md) 在获准的 Windows 开发环境审阅本仓库、核对运行构建，用合成文件验证普通接收流程。先使用 LanTrans 自身错误信息；必要时仅查看本应用相关时段的本地错误条目与脱敏异常栈，定位引擎或 WPF 错误后修复并补回归。本项不要求批量系统日志或内存转储；不得向仓库上传原始日志、用户文件、私钥或凭据。需要其他敏感材料时另行说明用途并取得同意。不是要求用户运行 Mac 开发命令。
 
 真实GUI两机文字/17字节/空文件/中文名/1MiB/连续三次/取消/双方新offer/图片往返，均无本轮完整成功记录；先调查已报告失败再组织验收。旧任务8 CLI双方文本送达/指纹一致的历史证据不扩为当前GUI验收。目录/拖放/多选/自动联系人/磁盘历史/睡眠换网长期/全部系统/正式分发仍后续独立项，打印最后。
 
@@ -647,3 +647,14 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 [Mac普通应用artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658/artifacts/15322136828)：LanTrans-macOS-e1f0eab5ae0da409d8f850a03a9053fe3b6ad54a，内含保留权限的LanTrans-macOS.zip；[Windows构建artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658/artifacts/15321927917)。两者已确认上传、未过期，七天保留。本机普通zip位于build/macos-app/LanTrans-macOS.zip，SHA-256为9bd22731f6a2cfa648aa49d0f9f623e7c5989c30fcc7939edea73b084f8ffdfc；这是本机CLT产物哈希，不与CI不同系统构建混同。官方ICO SHA-256仍76f8770afee48cf6736d2e21119b0a3a7800e99c242d55ec995db0463645e5d6。
 
 最终仅补文档回执与README当前状态，使用skip ci，不改已验证运行代码。Mac本步完成并交Windows Agent接收；当前无未解决自动检查失败，但用户报告的Windows JSON接收闪退仍未解决、实体GUI双机尚未通过，必须按上节调查/验收，不能直接归档为完整产品通过。无依赖缺项、新安装或用户需要执行的Mac开发命令。
+
+
+## 任务 12 文档修订与新对话交接（2026-11-29，America/Los_Angeles）
+
+用户要求重新提交更准确的任务导向。新增 [task-012-resume.md](task-012-resume.md) 作为简短承接入口，同步当前任务入口、开发说明、任务12和README；原始派发内容标为历史验收依据，不作为无限范围的执行指令。将此前“探针”概括为本机/CI合成文件兼容性回归，并收窄原日志/转储取证表述为必要的本应用脱敏错误信息。
+
+本次明确了可操作边界：本仓库、获准的测试环境、离线/回环优先；跨机仅限明确同意的指定设备；使用合成样本与隔离测试身份；不扫描无关目标，不批量收集日志，不上传敏感材料，不关闭既有身份/签名/系统保护。历史负例是本应用拒绝异常输入的隔离回归，不指示对第三方开展测试。文档不是额外权限授予。
+
+保留技术事实、源代码和历史结果：实现e1f0eab、回执cd8ea80、原CI46290705658通过；Windows接收约0.9KB JSON退出仍未解决，GUI双机仍未验收。本轮没有进行新的网络测试、运行代码修改、安全审计或事故归因；不声称文字修订本身证明合规或消除了潜在漏洞。若后续发现具体敏感信息或代码问题，应单独记录并实质修复，不能靠改写说明结案。
+
+验证：核对变更仅为Markdown文档，检查相对文档链接和git diff --check；不重新运行应用/CI、不升版。提交正常追加到main并使用skip ci，保留可追溯的既有提交历史。新对话可直接使用承接摘要末尾的说明继续本项目维护。
