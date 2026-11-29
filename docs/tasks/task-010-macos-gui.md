@@ -2,6 +2,8 @@
 
 状态：**已派发，优先级最高。** 用户明确要求尽快有界面并完善功能，本轮直接交付真实 `.app` 聊天窗口。先同步本提交，读取 AGENTS.md、development.md、handoff.md、mac-chat-dev.md、chat-diagnostics.md 和 product-roadmap.md。任务 9 已完成派发端接收；现有共享协议/密码学/信任/会话可复用，无需等待文件协议或用户再跑终端测试。
 
+派发基线 `b11e68b` 的 [双平台 CI 46264945488](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46264945488) 已全部 success，含原产品/内核/诊断恢复与新增 Windows 真实附件元数据参考。GUI 本身是此任务待实现的交付，不把基线成功写成已有界面验收。
+
 ## 可验收交付
 
 Mac Agent 构建 `build/macos-app/LanTrans.app`，用户能在 Finder 双击打开原生窗口，输入 Windows IP、看到设备和连接状态、在界面确认首次公钥、收发真实加密文本、看到待发/送达/失败并正常断开/退出。日常使用无需打开 Terminal、输入编译命令或安装 Python/Node。交付源代码、构建脚本、可运行 app/打包产物的位置、截图/实际观察和操作卡，不以界面草图或模拟消息代替真实会话。
@@ -10,7 +12,7 @@ Mac Agent 构建 `build/macos-app/LanTrans.app`，用户能在 Finder 双击打�
 
 ## 分层与桥接
 
-1. 从 ChatDev.cpp 提取终端无关的 Mac 会话适配（存储、UDP、协商、信任、共享 Chat、诊断），CLI 与 GUI 共用同一份逻辑；CLI 的 stdin/stdout、命令解析留在薄适配中。保留所有既有 CLI/C11/回归。禁止 GUI 启动 CLI 子进程并解析 stdout，也不另外复制一套网络/加密实现。
+1. SwiftUI 视图/模型放 `macos/`，平台适配放 `platform/macos/`，协议继续在 `shared/engine/`。从 ChatDev.cpp 提取终端无关的会话适配（存储、UDP、协商、信任、共享 Chat、诊断），CLI 与 GUI 共用同一份逻辑；stdin/stdout、命令解析留在薄适配中。保留所有既有 CLI/C11/回归。禁止 GUI 启动 CLI 子进程并解析 stdout，也不另外复制网络/加密实现。
 2. 为 Swift 提供窄 C ABI：不透明 session、连接/断开/明确接受或拒绝信任、发送 UTF-8、状态/事件读取与释放。保留显式字节长度、固定宽度、同库释放；跨异步边界的数据立即复制。不能让 Swift 持有已失效的临时 C 指针或把 Apple/C++ 对象放公共头。
 3. 单一后台串行执行上下文拥有 socket、key、Store 和 Chat 状态，UI 更新回主线程；网络、密钥生成、磁盘和等待不阻塞主线程。断开/释放有界且可重复，旧会话事件/确认不能落到新连接（session/generation 对应），关窗释放 2425。正在连接时取消、重复连接、旧信任框延迟确认均须测试。
 4. 沿用真实 MacIdentity 和严格 LanTransDev 密钥/pin 存储，GUI/CLI 保持同一身份/密钥；禁止清存储、新建默认测试身份或自动换钥来让 GUI 看似连通。首次接受是用户操作，拒绝不发送消息；换钥阻断。确认框关联本次对端和会话，关闭/断开使旧确认失效。
@@ -35,6 +37,8 @@ Mac Agent 构建 `build/macos-app/LanTrans.app`，用户能在 Finder 双击打�
 bundle 使用稳定开发标识及准确的本地网络用途说明；新的图形进程若触发系统本地网络权限，由用户正常选择，不能代授、关防火墙或改系统权限绕过。app 可复制到含空格/中文路径后使用，不能运行时回找 repo/VERSION.txt、依赖 Python/工具链或任意 build 输出。仅打包运行必需资源/库/许可证，不带测试密钥、用户存储、日志或编译缓存。
 
 CI 构建 `.app` 并生成保留权限的 zip artifact（例如用系统 ditto），供审阅下载/本机保存；不发布 release、不做安装更新、公证或付费签名账户配置。普通临时构建/本地签名不是正式分发验收，不宣称 Gatekeeper/全部系统兼容通过。
+
+普通可运行产物与 sanitizer 检查用不同输出目录，zip 前核对正常构建/链接路径。包中不能残留对本机工具链/sanitizer runtime/build 目录的依赖；复制 app 后的测试需验证这一点，不能只在编译机器原目录启动就认定可交付。
 
 ## 检查和回传
 

@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**最新派发基线验证完成（2026-11-29）：任务 9 接收通过，任务 10 原生图形应用可直接开工。** 已通过 API 核实 `b11e68bb229b4aefdbfb56f6bc40aec4fc50f6bf` 的 [双平台 CI 46264945488](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46264945488) completed/success，两平台全部检查 success，证据 build/task10-dispatch-ci.json。本机最终 tests/export-crypto.ps1 默认入口退出 0，真实 ShareInfo 六场景和独立 Python 文件元数据解析成功，原密码学/能力/独立对端回归通过，日志 build/task10-windows-final.log。
+
+这是 GUI 实现的稳定基线和文件参考准备，不是已完成 Mac 窗口或文件体传输。Mac 接续最高优先级任务 10，下一回传须提供真实 LanTrans.app/zip 位置及实际窗口观察或明确未测边界；用户本轮无需重跑终端。图形聊天交付后在同一 app 接文件/目录/图片，打印后置。此处接续只补文档证据，skip ci，不改版本/产品源码。
+
 **最新接收/派发（Windows，2026-11-29）：任务 9 通过，用户要求界面优先，当前最高优先级任务 10。** 已同步 `5d0ebe1` / `845e877` 并审阅兼容 ReceiveEx、阶段/计数/报告/输入和存储固定错误。本机 portable/MSVC/C11 与真实原生现代聊天对照均退出 0，日志 build/task9-windows-acceptance.log、task9-windows-chat-acceptance.log；经 API 独立核实精确实现 SHA 的 CI 46262718051 completed/success，两平台全部通过。Mac 本机/sanitizer 依据回执，不冒称新实体恢复重测。
 
 任务 10 见 `docs/tasks/task-010-macos-gui.md`，路线见 `docs/product-roadmap.md`。直接交付 Finder 双击的 SwiftUI LanTrans.app、真实聊天与复用的后台 session/C ABI，保持身份/密钥/信任；文件、目录、图片后续接同一窗口。此条替代历史“等附件完成后做 UI”的顺序，不继续以终端诊断微调为主要交付。

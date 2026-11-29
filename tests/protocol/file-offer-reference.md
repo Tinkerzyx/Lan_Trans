@@ -29,7 +29,7 @@ build/crypto-reference/ExportCrypto.exe files-generate tests/protocol/crypto-tes
 build/crypto-reference/ExportCrypto.exe files-verify tests/protocol/crypto-test-keys.txt build/crypto-reference/new-files.txt
 ```
 
-第三参数沿用参考工具形状，本模式不读取密钥文件。审核/独立解析后再人工替换固定输入，不在 CI 自动更新。
+keys.txt 位置仅保持原参考工具的调用形状，本模式不读取它；最后一个参数是输出/待验文件。审核并独立解析后再人工替换固定输入，不在 CI 自动更新。
 
 ## 后续功能边界
 
