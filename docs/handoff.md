@@ -488,3 +488,13 @@ Mac CI 新增原生 app/Swift 桥接模型/生命周期/打包检查及普通 zi
 [Mac 应用 artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46274536470/artifacts/15315199709) 名为 `LanTrans-macOS-7aa7e7693e53a3d86072f246c2ae7a6a27a1f263`，已核对上传且未过期（CI 保留七天）；下载解开内层 `LanTrans-macOS.zip` 可得 `.app`。本机普通产物继续为 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`。本次接收物是原生聊天开发版，未做 Release/公证/升版。
 
 实体 Windows 与 Mac GUI 聊天、真实输入法组合和权限现场尚未验收，已明确留给派发端接收与组织；本轮不需要用户再跑终端。最后这次仅补齐回执，使用 skip ci，不重复触发已通过源码的构建。
+
+## Windows 接收任务 10 / 派发任务 11
+
+拉取至 `e362477`；任务 10 原实现 `7aa7e76` 的双平台 CI 46274536470 已由 Windows 独立查验 success，GUI/后台 C session/Swift 模型/信任与生命周期/包边界已审阅，本机共享/C11 及实际 Windows 现代加密聊天通过。原生合成截图明确是测试对端，未把它当作实体双机 GUI 验收。接收结论和未测范围见 task-010 文末。
+
+派发端继续完成文件输入，未把自身任务留给下一阶段：新增 tests/ipdict_file_pair.py，实际 DLL 与独立密码学 TCP 对端双向验证加密 IPDict offer、签名 IPDict 0x60、实际 Windows v1 CBC 0x62、连续 CTR 文件头/内容、错误 FI 拒绝和 0/17/65537 字节精确内容。发现并修复 recvdlg 新 LT3 身份不进入加密分支，以及 mainwinfile 已验 IPDict 签名未传入共用文件授权证明两项衔接问题。现有旧身份设置行为保留；正式 Mac 禁止明文回退。
+
+Windows 本机验证全部退出 0：独立目录完整 build.ps1、tools/check-windows.ps1 -SkipBuild（含原消息/文件/64 MiB/图片/生命周期/发现/品牌回归）、新增加密文件对照、现代聊天对照、tests/branding.ps1 -Executable build/task11-windows-app/LanTrans-0.3.4.exe。最初默认 UI 重建因用户运行中的 dist EXE 被占用失败，随后使用独立输出目录完成编译，未结束用户程序；原生 DLL 编译成功并用于回归。版本未发布/未升，官方 ICO 不变。正常运行的旧 EXE 不会热更新，实体文件验收须重开最新构建。
+
+任务 11 入口已切换到 docs/tasks/task-011-macos-single-file.md，合同在 docs/file-transfer.md。Mac 直接把选择/保存/进度/取消/失败接入同一 app，并覆盖 Windows v1 请求兼容；本轮不增加目录树/图片预览/打印或新 CLI。Windows CI 加入真实双向加密文件步骤；本次源码 CI 结果另行回填，不能预填通过。

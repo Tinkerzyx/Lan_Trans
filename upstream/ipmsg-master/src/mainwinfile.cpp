@@ -71,6 +71,11 @@ BOOL TMainWin::RecvTcpMsg(SOCKET sd)
 	else if (msg.signMode != MsgBuf::SIGN_OK) {
 		goto END;
 	}
+	else {
+		// ResolveDictMsg verified the IPDict signature. Carry that proof into
+		// the shared authorization path, as DecryptMsg does for v1 requests.
+		fileInfo.logOpt |= LOG_SIGN2_OK;
+	}
 	msgMng->ConnectDone(hWnd, conInfo);	// 非同期メッセージの抑制
 
 	int	cmd = GET_MODE(msg.command);

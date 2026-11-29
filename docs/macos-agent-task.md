@@ -1,6 +1,8 @@
 # Mac Agent 当前任务入口
 
-**当前任务 10：原生 LanTrans.app 已实现，本机自动/原生窗口观察完成，源码 `7aa7e76` 的双平台 CI 全部通过，待 Windows 接收。** [任务与回执](tasks/task-010-macos-gui.md)，[原生应用/操作卡/截图](macos-app.md)。产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，GUI 与 CLI 共用后台 C session/身份/密钥，不依赖 Terminal。合成对端真实加密聊天已在原生窗口观察，实体 Windows GUI 试聊留派发端组织。
+**当前任务 11：同一个原生窗口内的双向加密单文件收发，已派发，可直接执行。** 先拉最新 main，按 [独立任务说明](tasks/task-011-macos-single-file.md) 实现选择/保存/进度/取消/失败；[文件传输合同](file-transfer.md) 与真实 Windows 双向对照、Windows 身份/签名授权兼容修复已随任务交付，无需等待额外协议输入。必须兼容实际 Windows v1 CBC 0x62 请求和连续 CTR 文件头/内容，不能只有 IPDict 元数据或只通单向。
+
+**任务 10 已由 Windows 接收：原生聊天 app、桥接和打包通过。** [接收范围](tasks/task-010-macos-gui.md)，[原生应用/操作卡/截图](macos-app.md)。独立核实 `7aa7e76` 原双平台 CI success，Windows 本机共享/C11、真实现代聊天回归通过。产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，GUI 与 CLI 共用后台 C session/身份/密钥，不依赖 Terminal。原生窗口中的合成对端加密聊天已观察；真实 Windows/Mac GUI 试聊、IME 组合态和系统权限现场仍未验收，不扩大结论。
 
 **任务 9 已由 Windows 接收通过并归档。** 实现 `5d0ebe1` / 回执 `845e877` 的原 CI 已独立核实 success，本机 MSVC/C11 和真实 Windows 现代聊天对照通过，诊断/存储/兼容接口已审阅，见 [接收依据](tasks/task-009-chat-diagnostics.md)。Mac sanitizer 依据回执，实体睡眠/换网/长期恢复仍未验收。
 

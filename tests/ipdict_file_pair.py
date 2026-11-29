@@ -1,0 +1,183 @@
+"""Real Windows engine vs independent encrypted single-file peer, loopback only.
+
+Uses ephemeral keys and synthetic files; never records private keys or user content.
+This is the Windows compatibility oracle for the Mac GUI transfer implementation.
+"""
+import base64
+import hashlib
+import os
+from pathlib import Path
+import socket
+import tempfile
+import time
+
+import ipdict_chat_pair as chat
+from ipdict_chat_pair import win, pack, parse, open_envelope, Cipher, algorithms, modes, rsa, padding, hashes
+from cryptography.hazmat.primitives import padding as block_padding
+from verify_file_reference import file_list
+
+# CBC request compatibility + CTR IPDict + packet-number file-body IV + base64.
+chat.CAPS = 0x41D00004
+FLAGS = chat.HOST_FLAGS | 0x00200000 | 0x00040000
+
+
+def inner(number, command, flags, body, extra=()):
+    return [(b'VER', b'3'), (b'PKT', f'{number:x}'.encode()),
+            (b'UID', win.USER.encode()), (b'HID', win.HOST.encode()),
+            (b'CMD', f'{command:x}'.encode()), (b'FLG', f'{flags:x}'.encode()),
+            (b'BODY', body)] + list(extra)
+
+
+def cryptor(key, packet):
+    return Cipher(algorithms.AES(key), modes.CTR(str(packet).encode().ljust(16, b'\0'))).encryptor()
+
+
+def read_all(connection, limit):
+    result = bytearray()
+    while len(result) < limit:
+        chunk = connection.recv(min(65536, limit - len(result)))
+        assert chunk, 'truncated TCP response'
+        result.extend(chunk)
+    return bytes(result)
+
+
+def receive_offer(peer, public, number):
+    def wanted(mode, frame):
+        if mode != 'ipdict':
+            return False
+        data = dict(parse(open_envelope(frame, peer.key, public)[0]))
+        return int(data[b'CMD'], 16) == 0x20 and int(data[b'PKT'], 16) == number
+    frame = peer.receive(wanted)
+    data = dict(parse(open_envelope(frame, peer.key, public)[0]))
+    assert int(data[b'FLG'], 16) & 0x00200000
+    win.send(peer.sock, 0x21, str(number))
+    return file_list(data[b'FILE'])
+
+
+def windows_to_peer(peer, public, peer_id, root, data, index):
+    path = root / f'Windows 资料 👋 {index}.bin'
+    path.write_bytes(data)
+    sent = win.call('SEND', peer_id, f'file-out-{index}', '0', path)
+    assert sent.get('ok') == '1', sent.attrib
+    offer_packet = int(sent.get('packet'))
+    files = receive_offer(peer, public, offer_packet)
+    assert len(files) == 1 and files[0][b'FN'].decode() == path.name
+    assert int(files[0][b'FS'], 16) == len(data)
+    file_id = int(files[0][b'FI'], 16)
+    request_packet = 0x234500 + index
+    key = os.urandom(32)
+    invalid_body = f'{offer_packet:x}:{file_id+1:x}:0:900000:{key.hex()}:{request_packet-1:x}'.encode()
+    invalid = peer.seal(inner(request_packet-1, 0x60, 0x00C00800, invalid_body), public)
+    with socket.create_connection(('127.0.0.1', win.PORT), timeout=5) as connection:
+        connection.sendall(invalid)
+        try:
+            assert connection.recv(1) == b'', 'unauthorized file ID leaked data'
+        except ConnectionResetError:
+            pass
+    body = f'{offer_packet:x}:{file_id:x}:0:900000:{key.hex()}:{request_packet:x}'.encode()
+    request = peer.seal(inner(request_packet, 0x60, 0x00800000 | 0x00400000 | 0x800, body), public)
+    with socket.create_connection(('127.0.0.1', win.PORT), timeout=5) as connection:
+        # Request framing must survive a split TCP write.
+        connection.sendall(request[:17])
+        time.sleep(.02)
+        connection.sendall(request[17:])
+        encrypted = read_all(connection, len(data))
+    decoder = cryptor(key, request_packet)
+    actual = decoder.update(encrypted) + decoder.finalize()
+    assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
+    assert not data or encrypted != data, 'file body was sent in plaintext'
+    print(f'PASS Windows encrypted IPDict offer -> signed IPDict TCP 0x60 -> AES-CTR body ({len(data)} bytes)', flush=True)
+
+
+def open_v1_request(request, peer, public):
+    fields = request.split(b':', 5)
+    assert len(fields) == 6
+    packet, command = int(fields[1]), int(fields[4])
+    assert command & 255 == 0x62, f'Windows ordinary encrypted file uses GETDIRFILES, got {command:x}'
+    assert command & 0x00400000 and command & 0x800
+    envelope = fields[5].split(b'\0')[0].split(b':')
+    capability = int(envelope[0], 16)
+    assert capability & 0x01000000 and capability & 0x00800000 and capability & 0x40000000
+    key = peer.key.decrypt(base64.b64decode(envelope[1], validate=True), padding.PKCS1v15())
+    decryptor = Cipher(algorithms.AES(key), modes.CBC(str(packet).encode().ljust(16, b'\0'))).decryptor()
+    padded = decryptor.update(base64.b64decode(envelope[2], validate=True)) + decryptor.finalize()
+    unpadder = block_padding.PKCS7(128).unpadder()
+    body = unpadder.update(padded) + unpadder.finalize()
+    public.verify(base64.b64decode(envelope[3], validate=True), body, padding.PKCS1v15(), hashes.SHA256())
+    assert body.endswith(b'\0')
+    return packet, body[:-1].decode().split(':')
+
+
+def peer_to_windows(peer, public, root, data, index):
+    number, file_id = 0x345600 + index, 0x123 + index
+    name = f'Mac 对照 👋 {index}.bin'
+    meta = pack([(b'FI', f'{file_id:x}'.encode()), (b'FN', name.encode()),
+                 (b'FS', f'{len(data):x}'.encode()), (b'MT', b'6553f100'), (b'FA', b'1')])
+    bare = meta[meta.index(b':', 4)+1:-2]
+    file_bytes = f'{len(bare):x}:'.encode() + bare
+    text = f'file-in-{index}'
+    with socket.socket() as server:
+        server.settimeout(10)
+        server.bind(('127.0.0.1', win.PEER_PORT))
+        server.listen(1)
+        offer = peer.seal(inner(number, 0x20, 0x00E00100, text.encode(), [(b'FILE', file_bytes)]), public)
+        peer.sock.sendto(offer, ('127.0.0.1', win.PORT))
+        message = win.wait_for(lambda: win.state_message(text, 'in'))
+        assert message.get('encrypted') == '1' and message.get('signed') == '1'
+        destination = root / f'download-{index}'
+        destination.mkdir()
+        assert win.call('RECEIVE', message.get('id'), destination).get('ok') == '1'
+        connection, source = server.accept()
+        assert source[0] == '127.0.0.1'
+        with connection:
+            connection.settimeout(5)
+            request = bytearray()
+            while not request.endswith(b'\0'):
+                chunk = connection.recv(4096)
+                assert chunk, 'truncated TCP request'
+                request.extend(chunk)
+                assert 0 < len(request) < 65536
+            packet, fields = open_v1_request(bytes(request), peer, public)
+            assert [int(fields[0], 16), int(fields[1], 16)] == [number, file_id]
+            assert int(fields[2], 16) == 0x900000 and int(fields[4], 16) == packet
+            key = bytes.fromhex(fields[3])
+            assert len(key) == 32
+            # 0x62 for an ordinary file has one length-prefixed directory-format
+            # header, then exact file bytes. Both consume ONE continuous CTR stream.
+            header = f'0000:{name}:0{len(data):08x}:1:14=6553f100:16=6553f100:'.encode()
+            header = f'{len(header):04x}'.encode() + header[4:]
+            encoder = cryptor(key, packet)
+            stream = encoder.update(header + data) + encoder.finalize()
+            for offset in range(0, len(stream), 997):
+                connection.sendall(stream[offset:offset+997])
+        win.wait_for(lambda: win.state_message(text, 'in').get('transfer') == 'complete')
+        actual = (destination / name).read_bytes()
+        assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
+    print(f'PASS encrypted IPDict offer -> Windows signed v1 CBC TCP 0x62 -> continuous CTR header/body ({len(data)} bytes)', flush=True)
+
+
+def main():
+    win.USER = 'LT3-' + hashlib.sha256(os.urandom(32)).hexdigest()
+    win.start()
+    peer = chat.Peer()
+    try:
+        win.send(peer.sock, 1 | FLAGS, 'IPDict File TEST', b'QA\0')
+        contact = win.wait_for(lambda: next((h for h in win.call('STATE').find('hosts') if h.get('name') == 'IPDict File TEST'), None))
+        win.send(peer.sock, 0x72, f'{chat.CAPS:x}')
+        answer = peer.receive(lambda mode, data: mode == 0x73)
+        exponent, modulus = answer[5].split(b'\0')[0].split(b':')[1].split(b'-')
+        public = rsa.RSAPublicNumbers(int(exponent, 16), int(modulus, 16)).public_key()
+        peer.public_reply()
+        with tempfile.TemporaryDirectory(prefix='LanTrans-file-oracle-') as directory:
+            for index, data in enumerate((b'', bytes(range(17)), bytes(range(256))*256+b'!')):
+                windows_to_peer(peer, public, contact.get('id'), Path(directory), data, index)
+                peer_to_windows(peer, public, Path(directory), data, index)
+    finally:
+        peer.sock.close()
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    finally:
+        win.stop()

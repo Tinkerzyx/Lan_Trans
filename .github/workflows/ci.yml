@@ -38,6 +38,8 @@ jobs:
         run: .\tests\export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt
       - name: Verify actual Windows IPDict chat negotiation and receipt behavior
         run: python tests/ipdict_chat_pair.py
+      - name: Verify actual Windows bidirectional encrypted single-file streams
+        run: python tests/ipdict_file_pair.py
       - name: Verify local chat fingerprint against actual Windows public key
         run: python tests/local_key_fingerprint.py
       - name: Verify portable codecs and C11 ABI with MSVC

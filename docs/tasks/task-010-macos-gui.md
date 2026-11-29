@@ -55,3 +55,9 @@ Windows 端已同期准备 `tests/protocol/file-offer-reference.*` 六组真实�
 已交真实 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，原生 SwiftUI 双栏聊天与同一后台 session/身份/密钥/信任、窄 C ABI/代号隔离、内存限额、报告和生命周期均已接入。操作卡和 ABI/打包/未测边界见 `docs/macos-app.md`，实际命令/退出码/窗口观察/截图见 handoff 任务 10 节。旧全套、真正 C11、新 Swift 实际桥接/模型/生命周期/包检查及适用 sanitizer 均通过；源码 `7aa7e76` 的双平台 CI 已全部通过。合成原生聊天截图已随仓库保存，不把它当真实 Windows GUI 验收。
 
 最终回执：实现 `7aa7e7693e53a3d86072f246c2ae7a6a27a1f263`，[CI 46274536470 全部 success](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46274536470)，[Mac 应用 artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46274536470/artifacts/15315199709)（七天保留）。精确步骤结果已核对，完整命令/窗口证据/未测范围在 handoff 任务 10 最终云端回执。实体 GUI 双机试聊待派发端接收组织，未预填完成。
+
+## Windows 接收结论
+
+已拉取实现 `7aa7e76` / 回执 `e362477`，审阅原生 SwiftUI/会话 C ABI、后台所有权/generation、信任/草稿/消息状态、打包和原生合成截图；未发现阻塞本轮交付的问题。独立读取 GitHub 核实上述原 CI 的精确 head SHA、两项 job 均 success；本机 `tools/check-portable.ps1` 与 `tests/ipdict_chat_pair.py` 退出 0。Mac 原 sanitizer/原生窗口操作依据可追溯回执，未声称在 Windows 执行 Mac UI。
+
+接收范围为原生图形聊天开发版和自动/合成对端证据。真实两机 GUI、真实输入法组合态、Finder 双击和系统权限现场继续待测；不是文件功能或正式分发验收。下一任务 11 已独立派发，同一窗口内接入双向加密单文件；Windows 实际传输输入及本机兼容修复已交齐，见 docs/file-transfer.md。

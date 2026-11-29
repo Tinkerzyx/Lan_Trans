@@ -11,6 +11,7 @@
 
 #include "ipmsg.h"
 #include "../../../core/EngineService.h"
+#include "../../../core/DeviceIdentity.h"
 #include <process.h>
 #include <map>
 
@@ -1391,7 +1392,8 @@ bool TRecvDlg::StartRecvFile(void)
 		host = cfg->priorityHosts.GetHostByName(&msg.hostSub);
 	}
 
-	if (host && GetUserNameDigestField(host->hostSub.u.userName) && host->pubKey.Key()
+	if (host && (GetUserNameDigestField(host->hostSub.u.userName)
+		|| DeviceIdentity::IsToken(host->hostSub.u.userName)) && host->pubKey.Key()
 		&& (host->hostStatus & IPMSG_CAPFILEENCOPT)) {
 		if (!fileObj->isClip) {
 			cmd = IPMSG_GETDIRFILES; // ファイルでもGETDIRFILES（メモリファイルは除く）
@@ -1403,11 +1405,12 @@ bool TRecvDlg::StartRecvFile(void)
 		int	capa = (host->pubKey.Capa() & cfg->GetCapa());
 		cmd |= IPMSG_ENCRYPTOPT;
 
-		if ((cfg->EncTransCheck || (capa & IPMSG_NOENC_FILEBODY)) &&
+		if ((cfg->EncTransCheck || DeviceIdentity::IsToken(host->hostSub.u.userName)
+			|| (capa & IPMSG_NOENC_FILEBODY)) &&
 			(capa & IPMSG_AES_256) && (capa & IPMSG_PACKETNO_IV) &&
 			(capa & (IPMSG_SIGN_SHA1|IPMSG_SIGN_SHA256))) {
 			char	*cmd_p = cmdbuf + strlen(cmdbuf);
-			if (cfg->EncTransCheck) {
+			if (cfg->EncTransCheck || DeviceIdentity::IsToken(host->hostSub.u.userName)) {
 				BYTE	key[256/8];
 				BYTE	iv[AES_BLOCK_SIZE]={};
 				TGenRandom(key, sizeof(key));
