@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 7：Mac 实现和本机检查已完成，待双平台 CI 回传与 Windows 派发端接收。** [任务及回执](tasks/task-007-chat-dev.md)，[CHAT DEV 操作卡/接口/存储合同](mac-chat-dev.md)。新增可参与终端聊天、真实身份/持久系统密钥、首次明确公钥确认、同包重试/回执/去重；普通与 sanitizer 自动检查通过。用户本轮无需操作，实体双机聊天由派发端审阅后安排。
+**当前任务 7：Mac 实现、本机普通/sanitizer 和双平台 CI 全部通过，已回传待 Windows 派发端接收。** [任务及回执](tasks/task-007-chat-dev.md)，[CHAT DEV 操作卡/接口/存储合同](mac-chat-dev.md)。新增可参与终端聊天、真实身份/持久系统密钥、首次明确公钥确认、同包重试/回执/去重；实现 `b842a87` 的 [双平台 CI 46231840247](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46231840247) 已全部通过，含真实 Windows 协议对照及新共享代码 MSVC/C11 编译。用户本轮无需操作，实体双机聊天由派发端审阅后安排。
 
 **任务 6 已由 Windows 接收通过并归档。** 实现 `b3d99b5` / 回执 `fa8cb33` 本机反向验收通过；EC 固定值兼容问题由派发端修正，四组完整能力参考及回归已补齐。最终运行提交 `aff2cb6` 的双平台 CI 46227820881 全部 success，含真实 Windows 现代聊天对照。见 [接收记录](tasks/task-006-ipdict-crypto.md) 和 [接口合同](ipdict-crypto.md)。这证明离线兼容及 Windows 对照，实体跨机聊天由任务 7 接续。
 

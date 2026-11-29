@@ -318,7 +318,7 @@ Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端�
 
 ## 任务 7 Mac CHAT DEV 实现与本机回传（2026-11-28，America/Los_Angeles）
 
-接单基线 `main` / `1f5ee23`；读取规定开发/交接/密码学及新聊天合同、Windows 实际引擎独立对端脚本。任务 6 的 EC 修正和完整能力参考保持，不改 Windows 产品/上游引擎/旧两个发现入口，未发布产品，VERSION.txt 仍为 0.3.4。
+接单基线 `main` / `1f5ee23`；实现 `b842a87`。读取规定开发/交接/密码学及新聊天合同、Windows 实际引擎独立对端脚本。任务 6 的 EC 修正和完整能力参考保持，不改 Windows 产品/上游引擎/旧两个发现入口，未发布产品，VERSION.txt 仍为 0.3.4。
 
 ### 交付行为与接口
 
@@ -348,6 +348,12 @@ Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端�
 
 ### 云端与交接边界
 
-新增 Mac CI 状态/C11/独立对端/存储/启动器检查，Windows 新增 Chat C++17/C11 严格编译；原真实 Windows `tests/ipdict_chat_pair.py` 和全部产品/参考回归保留。运行提交与 CI 结果在本节末尾补录。
+新增 Mac CI 状态/C11/独立对端/存储/启动器检查，Windows 新增 Chat C++17/C11 严格编译；原真实 Windows `tests/ipdict_chat_pair.py` 和全部产品/参考回归保留。运行提交与 CI 结果见本节末尾。
 
 本轮没有连接此前用户的 Windows IP，没有自动读取 Windows UI、观察原生 Finder/Terminal 双击流程或宣告实体双机聊天。Terminal 工具限制继续遵守；不让此限制阻止 headless 代码交付。派发端收到代码/回执后先审查并做 Windows 接收，再按操作卡安排 Windows 发一条、Mac 发一条及两侧用户观察；Mac 本项协议输入无缺项，用户当前无需手动操作。
+
+### 任务 7 最终云端回执
+
+运行提交 `b842a876dd4709cabd51226a02d6cadf8621a099` 的 [双平台 CI 46231840247](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46231840247) **completed/success，两个任务及全部步骤通过**。Mac 1m17s 完成旧工具链/共享/UDP/发现/身份/密码学及新 Chat 状态、C11、存储、独立 Python UDP、双 Mac 进程和启动器检查。Windows 5m2s 完成原产品/核心回归、上游 IPDict/密码学/Mac 快照反向检查、真实 Windows 现代聊天协商/去重/重传/回执，以及 Chat C++17 `/W4 /WX` 和 C11 编译。`gh run view ... --json status,conclusion,jobs,url,headSha` 原始状态保存为 `build/macos-task7-1f5ee23/ci-result.json`，已核对精确 headSha 和全部步骤 success。正常链接清单为 link-normal.log，环境为 environment.log。
+
+代码、操作卡和回执已回传；本项无未解决自动检查失败或协议输入缺项。Windows 派发端本机接收与用户辅助实体双机聊天尚未执行，留由派发端按上述操作卡组织并记录；不把云端 Windows 或两个 Mac 回环算作实体机验收。

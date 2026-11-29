@@ -1,6 +1,6 @@
 # 任务 7：可参与的双向加密文本聊天开发入口
 
-状态：**Mac Agent 已接单并实现，正在完成本机全量回归/sanitizer 和双平台 CI。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
+状态：**Mac 实现、本机全量普通/sanitizer 与双平台 CI 全部通过，已回传待 Windows 派发端接收。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
 
 派发基线验证：`aff2cb6` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) 已全部通过，含 EC 兼容修正与实际 Windows 现代聊天对照。同步 main 的最终记录提交后直接开始本任务，先交实现再安排用户真机操作。
 
@@ -39,4 +39,4 @@
 
 ## Mac 实现回传（2026-11-28，America/Los_Angeles）
 
-已实现共享 Chat C ABI、系统 RSA 生成/导出、严格隔离存储/固定公钥、单目标 CHAT DEV UDP 会话和双击启动器。普通/ASan/UBSan、假时钟/C11/独立 Python 对端/两个 Mac 进程/存储与启动器检查均通过；本轮不连接用户 Windows 或要求用户先手动测试。详见 `docs/mac-chat-dev.md` 操作卡与合同、`docs/handoff.md` 任务 7 的实际命令/日志/范围。运行提交及双平台 CI 随最终回执补录，Windows 本机/实体聊天结果留给派发端，不预填成功。
+已实现共享 Chat C ABI、系统 RSA 生成/导出、严格隔离存储/固定公钥、单目标 CHAT DEV UDP 会话和双击启动器。普通/ASan/UBSan、假时钟/C11/独立 Python 对端/两个 Mac 进程/存储与启动器检查均通过；本轮不连接用户 Windows 或要求用户先手动测试。详见 `docs/mac-chat-dev.md` 操作卡与合同、`docs/handoff.md` 任务 7 的实际命令/日志/范围。运行提交 `b842a87` 的 [双平台 CI 46231840247](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46231840247) 已全部 success，含新 Mac 检查、Windows 实际引擎聊天对照及 Chat 的 MSVC/C11 编译。原始证据为 `build/macos-task7-1f5ee23/ci-result.json`，最终回执见 handoff 同节末尾。Windows 派发端本机/实体聊天结果留给派发端，不预填成功。
