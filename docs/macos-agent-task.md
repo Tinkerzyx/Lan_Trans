@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 9：Mac 实现及本机普通/sanitizer 检查已完成，待双平台 CI 回传与 Windows 派发端接收。** [任务与回执](tasks/task-009-chat-diagnostics.md)，[schema/原因表/恢复合同](chat-diagnostics.md)。新增阶段、互斥计数、有界事件、/status/输入恢复及受控重启/对端恢复；READY 前 /quit=3 保留，旧 rejected=12/22 不追溯。本轮用户无需手动操作，文件互传留派发端后续合同。
+**当前任务 9：Mac 实现、本机普通/sanitizer 与双平台 CI 全部通过，已回传待 Windows 派发端接收。** [任务与回执](tasks/task-009-chat-diagnostics.md)，[schema/原因表/恢复合同](chat-diagnostics.md)。实现 `5d0ebe1` 的 [CI 46262718051](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46262718051) 两平台全部成功。新增阶段、互斥计数、有界事件、/status/输入恢复及受控重启/对端恢复；READY 前 /quit=3 保留，旧 rejected=12/22 不追溯。本轮用户无需手动操作，文件互传留派发端后续合同。
 
 **任务 8 已由派发端接收通过并归档。** [回执及接收依据](tasks/task-008-real-chat.md)：用户确认双方文本正确、Windows 送达及指纹一致；最终报告已验签入站 1、正确回执 2、正常退出且无待发/超时/系统错误。证据来自 Mac 报告摘要及用户文字，原值留本机，未伪称自动 UI 观察。范围仅本次 LAN/两设备文本往返，先前失败和未归因拒绝单独保留。
 

@@ -384,7 +384,7 @@ Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端�
 
 ## 任务 9 Mac 诊断与受控恢复交付（2026-11-29，America/Los_Angeles）
 
-接单并快进同步到 `main` / `4b16688`，已读取规定开发/交接/任务 8 接收/CHAT DEV 文档。保留派发端 READY 前 /quit=quit_before_ready/3，READY 后 0、取消 130；不修改旧实机报告或为 rejected=12/22 补造逐包原因。未连接用户的 Windows IP或真实用户 LanTransDev，不需要用户重新手动聊天。
+接单并快进同步到 `main` / `4b16688`，实现 `5d0ebe1`，已读取规定开发/交接/任务 8 接收/CHAT DEV 文档。保留派发端 READY 前 /quit=quit_before_ready/3，READY 后 0、取消 130；不修改旧实机报告或为 rejected=12/22 补造逐包原因。未连接用户的 Windows IP或真实用户 LanTransDev，不需要用户重新手动聊天。
 
 ### 实现与报告合同
 
@@ -419,4 +419,12 @@ Mac 增加 startup/storage/socket/discovery/key_exchange/await_trust/ready/exiti
 
 ### 云端回传
 
-Mac 现有 CI 入口已包含新诊断与恢复测试，Windows 旧产品、真实现代聊天/指纹/参考及 Chat MSVC/C11 编译保留。源码提交及本轮双平台结果在本节末尾补录。代码/报告语义交派发端接收；单文件协议合同和后续派发由 Windows 端推进，本轮不提前开发附件。
+Mac 现有 CI 入口已包含新诊断与恢复测试，Windows 旧产品、真实现代聊天/指纹/参考及 Chat MSVC/C11 编译保留。源码提交及本轮双平台结果见本节末尾。代码/报告语义交派发端接收；单文件协议合同和后续派发由 Windows 端推进，本轮不提前开发附件。
+
+### 任务 9 最终云端回执
+
+运行提交 `5d0ebe1947fff335f62c80116b9d7493d7a837d6` 的 [双平台 CI 46262718051](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46262718051) **completed/success，两项任务及全部步骤 success**。Mac 实际通过新阶段/计数/有界事件/输入/持久信任重启/对端恢复/报告失败检查，以及原工具链、Swift/C++、共享/C11、发现、身份、密码学；Windows 实际通过原产品全套回归、上游固定/Mac/完整能力密码学参考、真实现代聊天/回执、公开指纹及共享 Chat MSVC/C11 编译。
+
+通过 `gh run view ... --json status,conclusion,jobs,url,headSha` 独立核对精确 headSha、两项任务和每个步骤，保存 `build/macos-task9-4b16688/ci-result.json`。watch 期间有一次 API unexpected EOF，重连后读到最终 success，未把查询失败当成运行失败或据缓存提前判定。环境及普通链接清单为同目录 environment.log、link-normal.log，无新增用户运行依赖、无未解决自动检查失败。
+
+最后补齐启动未完成时 last_success_stage=none，并对新状态重跑完整 chat 普通与 ASan/UBSan；接收限流与其后恢复也分别通过两种构建。回传范围仅代码/诊断语义及受控回环恢复；派发端 Windows 本机接收和新一轮实体机恢复未在本机执行，不新增此类完成声明。此最终记录仅文档，skip ci；用户本轮无需操作。

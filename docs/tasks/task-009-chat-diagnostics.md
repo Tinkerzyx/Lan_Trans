@@ -1,6 +1,6 @@
 # 任务 9：聊天阶段诊断与重启恢复
 
-状态：**Mac 实现与本机普通/sanitizer 检查完成，待本轮双平台 CI 回传及 Windows 派发端接收。** 同步本派发提交，读取 AGENTS.md、development.md、handoff.md、任务 8 回执及 mac-chat-dev.md。任务 8 一次真实双向文本往返已被派发端接收；本轮在现有 CHAT DEV 上实现诊断/恢复，不重复搭环境，不开始附件/GUI，不要求用户先跑新测试。
+状态：**Mac 实现、本机普通/sanitizer 与双平台 CI 全部通过，已回传待 Windows 派发端接收。** 本项输入已读取，任务 8 一次真实双向文本往返已接收；本轮交付现有 CHAT DEV 的诊断/受控恢复，不重复搭环境，不开始附件/GUI，不要求用户手动测试。
 
 派发基线 `2b1ccc2` 的 [双平台 CI 46244784203](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46244784203) completed/success，Mac 新增未就绪退出进程回归及现有检查、Windows 全套产品/协议/指纹/MSVC/C11 均通过，派发端已通过 API 核实。请同步最新记录提交后直接开始本任务。
 
@@ -42,3 +42,5 @@
 ## Mac 回传（2026-11-29，America/Los_Angeles）
 
 已基于 `4b16688` 完成阶段/固定原因、互斥数据报计数、有界无身份/正文事件、显式报告保存检查、兼容 ReceiveEx、/status 与输入恢复，以及持久信任下的重启/同端点对端恢复。报告 schema/原因表/恢复边界见 `docs/chat-diagnostics.md`，操作卡已更新。普通/ASan/UBSan、真正 C11、原全套回归与新独立进程检查均通过；实际命令/日志/未覆盖范围见 handoff 的任务 9 节。实现提交和双平台 CI 随最终回执补录，不追溯旧 rejected，不要求用户操作，不改版本或 Windows 产品。
+
+最终实现 `5d0ebe1947fff335f62c80116b9d7493d7a837d6` 的 [双平台 CI 46262718051](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46262718051) **completed/success，两项任务及全部步骤通过**。Mac 新诊断/受控恢复、原工具链/共享/发现/身份/密码学，Windows 全产品/真实现代聊天/指纹/参考及 MSVC/C11 均实际成功。精确 headSha、job/step 状态已重新通过 API 核对，证据为 `build/macos-task9-4b16688/ci-result.json`；watch 的一次网络 EOF 不是运行检查失败。代码及回执已交回，尚未冒称 Windows 派发端本机接收或新一轮实体机恢复验收。
