@@ -280,9 +280,10 @@ UINT WINAPI TMainWin::SendFileThread(void *_sendFileObj)
 				rfds = &fds;
 				wfds = NULL;
 				// 過去β7以前の互換性のため
-				// A directory-format response still has a header for an empty
-				// regular file. Wait for the receiver to consume it and close.
-				if (obj->fileSize == 0 && GET_MODE(obj->command) == IPMSG_GETFILEDATA) {
+				// An empty regular 0x62 file still has a header to consume.
+				// Preserve raw-file and directory-tree EOF compatibility.
+				if (obj->fileSize == 0 && (obj->isDir
+					|| GET_MODE(obj->command) == IPMSG_GETFILEDATA)) {
 					ret = TRUE;
 					break;
 				}
