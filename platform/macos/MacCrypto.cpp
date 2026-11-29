@@ -134,3 +134,21 @@ bool ctr(const uint8_t key[32],const uint8_t iv[16],const uint8_t *p,uint32_t n,
 }
 bool random(uint8_t *out,uint32_t n){return SecRandomCopyBytes(kSecRandomDefault,n,out)==errSecSuccess;}
 }
+extern "C" int32_t LT_MacCryptoKeyExport(const LT_CKey *key,uint32_t priv,uint8_t *out,uint32_t cap,uint32_t *written){
+ if(written)*written=0;if(out)lt_crypto::wipe(out,std::min<uint32_t>(cap,4096));
+ if(!key||!written||priv>1||(!out&&cap))return LT_C_ARGUMENT;if(priv&&!key->privateKey)return LT_C_CRYPTO;
+ CFErrorRef error=nullptr;CF der(SecKeyCopyExternalRepresentation(priv?key->key:key->pub,&error));if(error)CFRelease(error);
+ if(!der.value)return LT_C_CRYPTO;const auto length=CFDataGetLength(static_cast<CFDataRef>(der.value));if(length<1||length>4096)return LT_C_CRYPTO;
+ *written=static_cast<uint32_t>(length);if(!out&&!cap)return LT_C_OK;if(cap<*written)return LT_C_BUFFER;
+ std::memcpy(out,CFDataGetBytePtr(static_cast<CFDataRef>(der.value)),*written);return LT_C_OK;
+}
+extern "C" int32_t LT_MacCryptoKeyGenerate(LT_CKey **out){
+ if(out)*out=nullptr;if(!out)return LT_C_ARGUMENT;
+ int bits=2048;CF number(CFNumberCreate(kCFAllocatorDefault,kCFNumberIntType,&bits));if(!number.value)return LT_C_MEMORY;
+ const void *keys[]={kSecAttrKeyType,kSecAttrKeySizeInBits};const void *values[]={kSecAttrKeyTypeRSA,number.value};
+ CF attrs(CFDictionaryCreate(kCFAllocatorDefault,keys,values,2,&kCFTypeDictionaryKeyCallBacks,&kCFTypeDictionaryValueCallBacks));if(!attrs.value)return LT_C_MEMORY;
+ CFErrorRef error=nullptr;CF key(SecKeyCreateRandomKey(static_cast<CFDictionaryRef>(attrs.value),&error));if(error)CFRelease(error);if(!key.value)return LT_C_CRYPTO;
+ error=nullptr;CF der(SecKeyCopyExternalRepresentation(static_cast<SecKeyRef>(const_cast<void *>(key.value)),&error));if(error)CFRelease(error);if(!der.value)return LT_C_CRYPTO;
+ const auto n=CFDataGetLength(static_cast<CFDataRef>(der.value));if(n<1||n>4096)return LT_C_CRYPTO;
+ return LT_MacCryptoKeyImport(CFDataGetBytePtr(static_cast<CFDataRef>(der.value)),static_cast<uint32_t>(n),1,out);
+}

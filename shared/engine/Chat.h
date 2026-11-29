@@ -1,0 +1,36 @@
+#ifndef LANTRANS_CHAT_H
+#define LANTRANS_CHAT_H
+#include "Crypto.h"
+#include "Discovery.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef struct LT_Chat LT_Chat;
+enum { LT_CHAT_BODY=16384, LT_CHAT_PENDING=64, LT_CHAT_RECENT=512, LT_CHAT_EVENTS=256 };
+enum { LT_CHAT_SEND=1, LT_CHAT_INCOMING=2, LT_CHAT_PENDING_EVENT=3, LT_CHAT_DELIVERED=4, LT_CHAT_FAILED=5 };
+typedef struct LT_ChatEvent { uint32_t kind,packet,length; } LT_ChatEvent;
+typedef struct LT_ChatStats { uint32_t pending,recent,events; uint64_t received,delivered,duplicates,rejected,conflicts,timeouts,clock_ms; } LT_ChatStats;
+/* Single-threaded, one already-trusted peer. Tokens/host copied; key handles
+   borrowed until Free. Endpoint is authoritative, not a claimed wire address.
+   start_packet=1..INT32_MAX from platform CSPRNG. No identity/key defaults.
+   Uses LT_C_* statuses. UTF-8 text excludes NUL, max 16384 bytes; no fallback.
+   Tick advances retry/expiry time; receives may expire recent entries.
+   Explicit calls use monotonic timestamps; reads do not advance or consume.
+   Events are FIFO. Peek(NULL,0) queries, Consume explicitly removes one.
+   On failure output event/length cleared, buffers cleared up to 60000 bytes.
+   BUFFER reports exact required length. Caller buffers must not overlap input. */
+int32_t LT_ChatCreate(const uint8_t *local,uint32_t local_length,const uint8_t *peer,uint32_t peer_length,
+ const uint8_t *host,uint32_t host_length,const LT_DEndpoint *endpoint,
+ const LT_CKey *own_private,const LT_CKey *trusted_peer,uint32_t start_packet,uint64_t now_ms,LT_Chat **out);
+void LT_ChatFree(LT_Chat *);
+int32_t LT_ChatSend(LT_Chat *,const uint8_t *body,uint32_t length,uint64_t now_ms,uint32_t *packet);
+int32_t LT_ChatReceive(LT_Chat *,const uint8_t *datagram,uint32_t length,const LT_DEndpoint *source,uint64_t now_ms);
+int32_t LT_ChatTick(LT_Chat *,uint64_t now_ms);
+int32_t LT_ChatPeek(const LT_Chat *,LT_ChatEvent *,uint8_t *bytes,uint32_t capacity,uint32_t *written);
+int32_t LT_ChatConsume(LT_Chat *);
+int32_t LT_ChatStatus(const LT_Chat *,LT_ChatStats *);
+int32_t LT_ChatValidText(const uint8_t *,uint32_t length);
+#ifdef __cplusplus
+}
+#endif
+#endif

@@ -9,6 +9,11 @@ typedef struct LT_MacCtr LT_MacCtr;
    Input borrowed for the call; output owns a SecKey, release with KeyFree.
    No keychain writes; no built-in/default keys. Failure sets *output=NULL. */
 int32_t LT_MacCryptoKeyImport(const uint8_t *der,uint32_t length,uint32_t private_key,LT_CKey **output);
+/* Ephemeral system RSA2048 generation; no Keychain writes or default key.
+   Export copies canonical PKCS#1 DER. Private DER is caller-sensitive.
+   NULL/0 queries; BUFFER reports required length. Failure clears up to 4096. */
+int32_t LT_MacCryptoKeyGenerate(LT_CKey **output);
+int32_t LT_MacCryptoKeyExport(const LT_CKey *,uint32_t private_key,uint8_t *output,uint32_t capacity,uint32_t *written);
 void LT_MacCryptoKeyFree(LT_CKey *key);
 /* Stateful CTR update; key=32 and IV=16 explicit byte lengths; no padding.
    Max total 60000 bytes/context. Output may equal input for CTR only.

@@ -71,3 +71,5 @@ jobs:
         run: bash tools/check-identity-launcher.sh
       - name: Verify offline IPDict crypto and independent oracle
         run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-crypto.sh
+      - name: Verify interactive chat state, secure storage and independent UDP peers
+        run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-chat.sh

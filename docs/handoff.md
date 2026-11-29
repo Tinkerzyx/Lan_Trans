@@ -315,3 +315,39 @@ CI 新增 Mac 密码学/C11/oracle，以及 Windows 共享编排严格编译、�
 实现 `b3d99b504e0844094b7923f0811be1bed18d9e13` 的 [双平台 CI 46225331151](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46225331151) **completed/success，两项任务及全部步骤通过**。Windows 在 5m13s 完成原产品构建/完整核心回归、上游 IPDict/密码学参考、真实 Windows 引擎对 Mac 合成快照的 ExternalVectors 反向检查，以及共享 Crypto C++17 `/W4 /WX` 和 C11 编译。Mac 在 1m34s 完成既有工具链/共享/UDP/身份/启动器及新增密码学/C11/独立 oracle。`gh run view ... --json status,conclusion,jobs,url,headSha` 原始结果保存为 `build/macos-task6-a715ec5/ci-result.json`，已核对精确 headSha 和所有步骤 success。无本项未解决自动检查失败。
 
 Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端按上述入口进行其实体机接收和记录，再派发会话层任务。CI 的 Windows 结果不冒充派发端本机或跨机聊天验收。
+
+## 任务 7 Mac CHAT DEV 实现与本机回传（2026-11-28，America/Los_Angeles）
+
+接单基线 `main` / `1f5ee23`；读取规定开发/交接/密码学及新聊天合同、Windows 实际引擎独立对端脚本。任务 6 的 EC 修正和完整能力参考保持，不改 Windows 产品/上游引擎/旧两个发现入口，未发布产品，VERSION.txt 仍为 0.3.4。
+
+### 交付行为与接口
+
+新增 `shared/engine/Chat.*`：已固定对端的发送/先认证后投递、待发/正确关联 v1 十进制回执、原封装 1/3/7 秒重试和 10 秒失败、有限去重/冲突/事件快照。C ABI 采用固定宽度类型、显式 UTF-8 长度和借用 key/copy profile 的所有权；边界、限额、过载、迟到回执和重放限制见 `docs/mac-chat-dev.md`。实体发送包号/公钥交换字段依据现有 Windows 源码额外核对：允许真实 CAPUTF8 的 FLG=0x1c00100、Windows 附加资料字段与大小写公钥十六进制，不锁死 EC 为 Mac 固定值。
+
+系统 backend 新增临时 RSA2048 生成及显式 PKCS#1 公/私钥导出；存储只使用当前 uid 下 `Library/Application Support/LanTransDev` 的一套隔离文件方案。私钥、0700 目录/0600 单链接文件、descriptor-relative no-follow、原子拒绝替换/fsync、丢失/损坏/权限错误与同 ID 换钥阻断均已实现。公钥 pin 先保存，公钥随后保存，部分失败保持拒绝状态；不静默恢复成首次信任。没有 Keychain、生产测试密钥/身份覆盖或新增用户运行库。
+
+新增 `tools/Start-Mac-Chat-Test.command` 自动构建后使用真实机器身份/新生成并持久保留的私钥。指定 IPv4:2425、限频协商、明确首次 yes、单行 UTF-8、实时入站/待发/送达/失败、/quit/Ctrl+C/EOF、默认 10/最多 15 分钟。接收缓冲 60001 并检查截断，socket 自身缓冲显式扩展，16KiB 正文不会受发现的 4096 或系统默认发送缓冲限制。用户不需要编译命令或 Python；操作卡、系统 API、存储/错误合同见 `docs/mac-chat-dev.md`。
+
+### 实际执行的自动检查
+
+以下命令均退出 **0**，完整原始日志位于忽略目录 `build/macos-task7-1f5ee23/`：
+
+- `bash tools/check-macos.sh --swift`。
+- `bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh`、`bash tools/check-identity-launcher.sh`。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-crypto.sh`，含派发端新增的完整 Windows EC 参考；固定参考/Mac 快照不修改。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-chat.sh`：假时钟状态/容量/迟到回执/快照/重试，真正 C11，独立 Python 密码学 UDP 对端、两个实际 Mac 进程双向聊天及启动器失败/取消检查。
+- 上述 portable、固定 launcher、identity、crypto、chat 各加 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序执行，均退出 **0**，无 sanitizer 报错。同目录普通和 sanitizer 不并行编译。
+
+新协议/进程覆盖：双向中文/表情/LF/16KiB、完整 Windows 风格字段/能力、重复仅显示一次且重发回执、同 PKT 内容冲突、丢首回执后的相同封装重试、错误来源/身份/旧包号/模式/附件/UTF-8/签名、61000 超限和 65507 截断 UDP、首次拒绝/取消、公钥跨重启保留/无需重复同意、同 ID 换钥、私钥/固定公钥损坏/丢失/不安全权限/符号链接、CLI 不接受测试覆盖参数、启动器空/非法/注入/多播输入、构建失败及只清理自身编译进程组。生产密钥生成测试全部位于新建临时目录；未读取或写入真实用户 LanTransDev。
+
+### 环境与依赖
+
+沿用 macOS 27.0 arm64、CLT/Clang 21、SDK 27.2。构建目标最低 12.0，链接 Security/CoreFoundation/IOKit 与系统 CommonCrypto，不安装完整 Xcode/Homebrew/OpenSSL。不增加用户运行依赖；独立对端复用任务 6 的忽略 venv（cryptography 50.0.2 等），CI 仍使用既有 Python 3.13/requirements。
+
+实现期间的可定位失败均已修复重跑：Bash 3 空数组与 set -u、SecKey RAII 类型转换、系统默认 UDP 大包发送缓冲、完整 Windows 可选标志/公钥大小写。无未解决本机自动检查失败。运行报告只记阶段/计数/错误，真实 UUID/私钥/会话密钥/正文不进 Git 或公开日志。
+
+### 云端与交接边界
+
+新增 Mac CI 状态/C11/独立对端/存储/启动器检查，Windows 新增 Chat C++17/C11 严格编译；原真实 Windows `tests/ipdict_chat_pair.py` 和全部产品/参考回归保留。运行提交与 CI 结果在本节末尾补录。
+
+本轮没有连接此前用户的 Windows IP，没有自动读取 Windows UI、观察原生 Finder/Terminal 双击流程或宣告实体双机聊天。Terminal 工具限制继续遵守；不让此限制阻止 headless 代码交付。派发端收到代码/回执后先审查并做 Windows 接收，再按操作卡安排 Windows 发一条、Mac 发一条及两侧用户观察；Mac 本项协议输入无缺项，用户当前无需手动操作。

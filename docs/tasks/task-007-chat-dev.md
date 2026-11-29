@@ -1,6 +1,6 @@
 # 任务 7：可参与的双向加密文本聊天开发入口
 
-状态：**已派发；协议输入和 Windows 对照已准备。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
+状态：**Mac Agent 已接单并实现，正在完成本机全量回归/sanitizer 和双平台 CI。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
 
 派发基线验证：`aff2cb6` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) 已全部通过，含 EC 兼容修正与实际 Windows 现代聊天对照。同步 main 的最终记录提交后直接开始本任务，先交实现再安排用户真机操作。
 
@@ -36,3 +36,7 @@
 ## 回传
 
 提交代码、操作卡、会话/存储/错误合同，记录真实命令/退出码、提交号、CI、依赖变化及未覆盖范围。返回后派发端先做代码/Windows 对照接收，再安排一次用户在 Windows 发一条、Mac 发一条并确认送达的真机步骤；此项通过前，不宣告实体跨机聊天或正式 Mac 产品完成。
+
+## Mac 实现回传（2026-11-28，America/Los_Angeles）
+
+已实现共享 Chat C ABI、系统 RSA 生成/导出、严格隔离存储/固定公钥、单目标 CHAT DEV UDP 会话和双击启动器。普通/ASan/UBSan、假时钟/C11/独立 Python 对端/两个 Mac 进程/存储与启动器检查均通过；本轮不连接用户 Windows 或要求用户先手动测试。详见 `docs/mac-chat-dev.md` 操作卡与合同、`docs/handoff.md` 任务 7 的实际命令/日志/范围。运行提交及双平台 CI 随最终回执补录，Windows 本机/实体聊天结果留给派发端，不预填成功。

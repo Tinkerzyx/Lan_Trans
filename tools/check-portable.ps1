@@ -37,6 +37,10 @@ if errorlevel 1 exit /b 1
 cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT /c shared\engine\Crypto.cpp /Fo:build\portable-windows\Crypto.obj
 if errorlevel 1 exit /b 1
 cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\crypto\CryptoC11.c /Fo:build\portable-windows\CryptoC11.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT /c shared\engine\Chat.cpp /Fo:build\portable-windows\Chat.obj
+if errorlevel 1 exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\chat\ChatC11.c /Fo:build\portable-windows\ChatC11.obj
 exit /b %errorlevel%
 '@
 $path = Join-Path $output 'check.cmd'

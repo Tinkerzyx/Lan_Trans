@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前独立任务：任务 7，可参与的双向加密文本聊天开发入口。** 同步本派发提交后执行 [任务 7](tasks/task-007-chat-dev.md)，先读 `docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。Windows 已验证实际引擎的协商/双向消息/去重/重试/回执；任务 6 的 EC 能力兼容修正和完整 Windows 能力参考也已提供。不需等待协议输入或用户操作，先完成代码与自动检查回传，再由派发端安排真机聊天。
+**当前任务 7：Mac 实现和本机检查已完成，待双平台 CI 回传与 Windows 派发端接收。** [任务及回执](tasks/task-007-chat-dev.md)，[CHAT DEV 操作卡/接口/存储合同](mac-chat-dev.md)。新增可参与终端聊天、真实身份/持久系统密钥、首次明确公钥确认、同包重试/回执/去重；普通与 sanitizer 自动检查通过。用户本轮无需操作，实体双机聊天由派发端审阅后安排。
 
 **任务 6 已由 Windows 接收通过并归档。** 实现 `b3d99b5` / 回执 `fa8cb33` 本机反向验收通过；EC 固定值兼容问题由派发端修正，四组完整能力参考及回归已补齐。最终运行提交 `aff2cb6` 的双平台 CI 46227820881 全部 success，含真实 Windows 现代聊天对照。见 [接收记录](tasks/task-006-ipdict-crypto.md) 和 [接口合同](ipdict-crypto.md)。这证明离线兼容及 Windows 对照，实体跨机聊天由任务 7 接续。
 
