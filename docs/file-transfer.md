@@ -6,7 +6,7 @@
 
 | 方向 | 附件通知 | TCP 请求 | TCP 返回 |
 | --- | --- | --- | --- |
-| Windows → 独立对端 | 实际 Windows 签名/加密 IPDict，CMD=0x20，FILE 裸字典列表 | 对端签名/加密 IPDict，CMD=0x60，FLG 含 UTF8/ENCRYPT/ENCFILEOPT | AES-256-CTR 的精确文件字节 |
+| Windows → 独立对端 | 实际 Windows 签名/加密 IPDict，CMD=0x20，FILE 裸字典列表 | 对端签名/加密 IPDict，非空 CMD=0x60、空文件 CMD=0x62，FLG 含 UTF8/ENCRYPT/ENCFILEOPT | AES-256-CTR 文件字节；0x62 额外包含同流文件头 |
 | 独立对端 → Windows | 对端签名/加密 IPDict，FILE 一项 | 实际 Windows **v1** RSA/AES-CBC/签名请求，mode=0x62 | **同一个** AES-256-CTR 流中的单文件目录格式头 + 文件字节 |
 
 每方向覆盖 0、17、65537 字节、中文/空格/表情 basename、二进制和 SHA-256 内容核对。对端请求可拆成 TCP 两次写；接收方向按 997 字节分片连续加密流，覆盖非 AES 块边界。错误 FI 请求必须在返回任何文件字节前被 Windows 拒绝。0 字节也必须完成授权和接收落盘。超时和临时文件/套接字均有界；这些检查没有证明取消、磁盘满、真实两机或目录树已通过。
@@ -50,5 +50,6 @@ v1 请求以 NUL 结尾，前五个冒号字段为 version、**十进制** packe
 
 1. recvdlg.cpp 过去只有旧式 `-<digest>` 身份进入加密文件请求分支；补认已有 DeviceIdentity 的 LT3 身份，并在协商支持时为 LT3 使用加密文件体，保留旧身份原有设置行为。
 2. mainwinfile.cpp 已验证 IPDict SIGN_OK，却未把证明传给共用 GetAcceptableFileInfo，导致其忽略 ENCFILEOPT。现在与 v1 DecryptMsg 一样传入 LOG_SIGN2_OK；非空字节对照能抓住“返回明文后用 CTR 解密”的错误。
+3. 云端加密多附件回归出现首个空文件接收失败；原 SendFileThread 对零字节文件立即结束的旧兼容分支也作用于 0x62，而这种响应仍有待接收的文件头。现在仅原 0x60 保留立即结束；0x62 等待接收方消费头后关闭。独立对照补测空文件 0x62 分段读头。
 
 正常运行中的旧 Windows EXE 不会热更新；实体文件验收前须关闭旧实例并启动含本次修复的新构建。开发核对可用独立输出目录，不能强行结束用户当前进程。Windows 共享核心、旧消息/文件/图片与 branding 回归仍需保持通过。

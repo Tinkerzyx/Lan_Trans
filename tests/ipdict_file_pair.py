@@ -66,6 +66,8 @@ def windows_to_peer(peer, public, peer_id, root, data, index):
     file_id = int(files[0][b'FI'], 16)
     request_packet = 0x234500 + index
     key = os.urandom(32)
+    mode = 0x62 if index == 0 else 0x60
+    offset = '' if mode == 0x62 else '0:'
     invalid_body = f'{offer_packet:x}:{file_id+1:x}:0:900000:{key.hex()}:{request_packet-1:x}'.encode()
     invalid = peer.seal(inner(request_packet-1, 0x60, 0x00C00800, invalid_body), public)
     with socket.create_connection(('127.0.0.1', win.PORT), timeout=5) as connection:
@@ -74,19 +76,27 @@ def windows_to_peer(peer, public, peer_id, root, data, index):
             assert connection.recv(1) == b'', 'unauthorized file ID leaked data'
         except ConnectionResetError:
             pass
-    body = f'{offer_packet:x}:{file_id:x}:0:900000:{key.hex()}:{request_packet:x}'.encode()
-    request = peer.seal(inner(request_packet, 0x60, 0x00800000 | 0x00400000 | 0x800, body), public)
+    body = f'{offer_packet:x}:{file_id:x}:{offset}900000:{key.hex()}:{request_packet:x}'.encode()
+    request = peer.seal(inner(request_packet, mode, 0x00800000 | 0x00400000 | 0x800, body), public)
+    decoder = cryptor(key, request_packet)
     with socket.create_connection(('127.0.0.1', win.PORT), timeout=5) as connection:
         # Request framing must survive a split TCP write.
         connection.sendall(request[:17])
         time.sleep(.02)
         connection.sendall(request[17:])
+        if mode == 0x62:
+            start = decoder.update(read_all(connection, 8))
+            header_length = int(start.split(b':', 1)[0], 16)
+            assert 8 <= header_length <= 8192
+            time.sleep(.03)
+            header = start + decoder.update(read_all(connection, header_length-8))
+            fields = header.split(b':')
+            assert fields[1].decode() == path.name and int(fields[2], 16) == len(data)
         encrypted = read_all(connection, len(data))
-    decoder = cryptor(key, request_packet)
     actual = decoder.update(encrypted) + decoder.finalize()
     assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
     assert not data or encrypted != data, 'file body was sent in plaintext'
-    print(f'PASS Windows encrypted IPDict offer -> signed IPDict TCP 0x60 -> AES-CTR body ({len(data)} bytes)', flush=True)
+    print(f'PASS Windows encrypted IPDict offer -> signed IPDict TCP {mode:#x} -> AES-CTR stream ({len(data)} file bytes)', flush=True)
 
 
 def open_v1_request(request, peer, public):
