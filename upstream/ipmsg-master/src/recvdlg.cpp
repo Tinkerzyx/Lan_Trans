@@ -1486,7 +1486,10 @@ bool TRecvDlg::StartRecvFile(void)
 	}
 
 	// 0byte file だけは、特例
-	if (!fileObj->isDir && fileObj->curFileInfo.Size() == 0) {
+	// A 0x62 response has a header even when FS is zero. Consume and
+	// validate it in RecvDirFile instead of closing with unread TCP data.
+	if (!fileObj->isDir && fileObj->curFileInfo.Size() == 0
+		&& fileObj->status != FS_TRANSINFO) {
 		if (OpenRecvFile() && CloseRecvFile(true)) {
 			fileObj->status = FS_COMPLETE;
 		}
