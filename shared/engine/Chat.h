@@ -25,6 +25,16 @@ int32_t LT_ChatCreate(const uint8_t *local,uint32_t local_length,const uint8_t *
 void LT_ChatFree(LT_Chat *);
 int32_t LT_ChatSend(LT_Chat *,const uint8_t *body,uint32_t length,uint64_t now_ms,uint32_t *packet);
 int32_t LT_ChatReceive(LT_Chat *,const uint8_t *datagram,uint32_t length,const LT_DEndpoint *source,uint64_t now_ms);
+/* Optional diagnostic outcome for exactly this receive; legacy Receive keeps
+   its original status/counter behavior. AUTH_FAILURE includes all Open failures
+   and never reveals decrypted-but-unverified content or RSA padding detail. */
+enum { LT_CHAT_RX_ARGUMENT=1, LT_CHAT_RX_SOURCE=2, LT_CHAT_RX_LIMIT=3,
+ LT_CHAT_RX_AUTH_FAILURE=4, LT_CHAT_RX_SEMANTIC=5, LT_CHAT_RX_IDENTITY=6,
+ LT_CHAT_RX_TEXT=7, LT_CHAT_RX_CONFLICT=8, LT_CHAT_RX_RECEIPT_INVALID=9,
+ LT_CHAT_RX_RECEIPT_UNKNOWN_OR_LATE=10, LT_CHAT_RX_MESSAGE=11,
+ LT_CHAT_RX_DUPLICATE=12, LT_CHAT_RX_RECEIPT=13, LT_CHAT_RX_INTERNAL=14 };
+int32_t LT_ChatReceiveEx(LT_Chat *,const uint8_t *datagram,uint32_t length,
+ const LT_DEndpoint *source,uint64_t now_ms,uint32_t *outcome);
 int32_t LT_ChatTick(LT_Chat *,uint64_t now_ms);
 int32_t LT_ChatPeek(const LT_Chat *,LT_ChatEvent *,uint8_t *bytes,uint32_t capacity,uint32_t *written);
 int32_t LT_ChatConsume(LT_Chat *);

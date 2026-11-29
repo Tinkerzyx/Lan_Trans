@@ -70,27 +70,31 @@ extern "C" int32_t LT_ChatSend(LT_Chat *c,const uint8_t *body,uint32_t n,uint64_
  });
 }
 extern "C" int32_t LT_ChatReceive(LT_Chat *c,const uint8_t *p,uint32_t n,const LT_DEndpoint *source,uint64_t now){
- const auto status=guard([&](){timeOK(c,now);need(p&&source&&n,LT_C_ARGUMENT);need(n<=LT_C_MAX_FRAME,LT_C_LIMIT);need(same(*source,c->endpoint),LT_C_ARGUMENT);
+ return LT_ChatReceiveEx(c,p,n,source,now,nullptr);
+}
+extern "C" int32_t LT_ChatReceiveEx(LT_Chat *c,const uint8_t *p,uint32_t n,const LT_DEndpoint *source,uint64_t now,uint32_t *outcome){
+ uint32_t why=LT_CHAT_RX_ARGUMENT;
+ const auto status=guard([&](){timeOK(c,now);need(p&&source&&n,LT_C_ARGUMENT);why=LT_CHAT_RX_LIMIT;need(n<=LT_C_MAX_FRAME,LT_C_LIMIT);why=LT_CHAT_RX_SOURCE;need(same(*source,c->endpoint),LT_C_ARGUMENT);
   if(n>=4&&!std::memcmp(p,"IP2:",4)){
-   Secret signedFrame{Bytes(LT_C_MAX_FRAME)};uint32_t used=0;ok(LT_COpen(c->own,c->trusted,p,n,signedFrame.v.data(),LT_C_MAX_FRAME,&used));signedFrame.v.resize(used);
-   LT_IPContainer *raw=nullptr;uint32_t consumed=0;ip(LT_IPParse(signedFrame.v.data(),used,LT_IP_FRAME,&raw,&consumed));Dict d(raw,LT_IPFree);need(consumed==used);
+   why=LT_CHAT_RX_AUTH_FAILURE;Secret signedFrame{Bytes(LT_C_MAX_FRAME)};uint32_t used=0;ok(LT_COpen(c->own,c->trusted,p,n,signedFrame.v.data(),LT_C_MAX_FRAME,&used));signedFrame.v.resize(used);
+   why=LT_CHAT_RX_SEMANTIC;LT_IPContainer *raw=nullptr;uint32_t consumed=0;ip(LT_IPParse(signedFrame.v.data(),used,LT_IP_FRAME,&raw,&consumed));Dict d(raw,LT_IPFree);need(consumed==used);
    need(integer(d.get(),"VER")==3&&integer(d.get(),"CMD")==0x20);const auto id=integer(d.get(),"PKT");need(id>0&&id<=INT32_MAX);const auto flags=integer(d.get(),"FLG");need((flags&0xc00100)==0xc00100&&(flags&~int64_t(0x1c00100))==0,LT_C_UNSUPPORTED);
-   const auto uid=field(d.get(),"UID"),host=field(d.get(),"HID"),body=field(d.get(),"BODY");need(uid.length==68&&!std::memcmp(uid.data,c->peer.data(),68));need(host.length&&host.length<=256&&!LT_ChatValidText(host.data,host.length));ok(LT_ChatValidText(body.data,body.length));
+   const auto uid=field(d.get(),"UID"),host=field(d.get(),"HID"),body=field(d.get(),"BODY");why=LT_CHAT_RX_IDENTITY;need(uid.length==68&&!std::memcmp(uid.data,c->peer.data(),68));why=LT_CHAT_RX_SEMANTIC;need(host.length&&host.length<=256&&!LT_ChatValidText(host.data,host.length));why=LT_CHAT_RX_TEXT;ok(LT_ChatValidText(body.data,body.length));why=LT_CHAT_RX_SEMANTIC;
    // Exact initial text subset; optional Windows profile fields are bounded.
    uint32_t count=0;ip(LT_IPCount(d.get(),&count));
    for(uint32_t i=0;i<count;++i){LT_IPBytes k={},v={};ip(LT_IPEntry(d.get(),i,&k,&v));bool known=false;
     for(const char *name:{"VER","PKT","UID","HID","CMD","FLG","BODY","DATE","CVER","GRP","NCK","STAT","EXST","PUBE","PUBN","EF","EC","SIGN"})if(k.length==std::strlen(name)&&!std::memcmp(k.data,name,k.length)){known=true;break;}
     need(known,LT_C_UNSUPPORTED);if(k.length!=4||std::memcmp(k.data,"BODY",4))need(v.length<=256,LT_C_LIMIT);
    }
-   room(c,2);expire(c,now);auto previous=std::find_if(c->recent.begin(),c->recent.end(),[&](const Recent &r){return r.packet==static_cast<uint32_t>(id);});
-   if(previous!=c->recent.end()){if(previous->signedFrame.v!=signedFrame.v){++c->stats.conflicts;throw Error{LT_C_FORMAT};}enqueue(c,LT_CHAT_SEND,static_cast<uint32_t>(id),receipt(c,static_cast<uint32_t>(id)));++c->stats.duplicates;}
-   else {need(c->recent.size()<LT_CHAT_RECENT,LT_C_LIMIT);auto ack=receipt(c,static_cast<uint32_t>(id));Bytes text;if(body.length)text.assign(body.data,body.data+body.length);c->recent.push_back(Recent{static_cast<uint32_t>(id),now,std::move(signedFrame)});enqueue(c,LT_CHAT_INCOMING,static_cast<uint32_t>(id),std::move(text));enqueue(c,LT_CHAT_SEND,static_cast<uint32_t>(id),std::move(ack));++c->stats.received;}
+   why=LT_CHAT_RX_LIMIT;room(c,2);expire(c,now);auto previous=std::find_if(c->recent.begin(),c->recent.end(),[&](const Recent &r){return r.packet==static_cast<uint32_t>(id);});
+   if(previous!=c->recent.end()){if(previous->signedFrame.v!=signedFrame.v){++c->stats.conflicts;why=LT_CHAT_RX_CONFLICT;throw Error{LT_C_FORMAT};}enqueue(c,LT_CHAT_SEND,static_cast<uint32_t>(id),receipt(c,static_cast<uint32_t>(id)));++c->stats.duplicates;why=LT_CHAT_RX_DUPLICATE;}
+   else {need(c->recent.size()<LT_CHAT_RECENT,LT_C_LIMIT);auto ack=receipt(c,static_cast<uint32_t>(id));Bytes text;if(body.length)text.assign(body.data,body.data+body.length);c->recent.push_back(Recent{static_cast<uint32_t>(id),now,std::move(signedFrame)});enqueue(c,LT_CHAT_INCOMING,static_cast<uint32_t>(id),std::move(text));enqueue(c,LT_CHAT_SEND,static_cast<uint32_t>(id),std::move(ack));++c->stats.received;why=LT_CHAT_RX_MESSAGE;}
   }else{
-   LT_WirePacket v={};need(!LT_WireParseV1(p,n,&v));need(v.command==0x21&&v.user.length==68&&!std::memcmp(p+v.user.offset,c->peer.data(),68));need(v.body.length&&v.body.length<=10);uint64_t id=0;for(uint32_t i=0;i<v.body.length;++i){auto ch=p[v.body.offset+i];need(ch>='0'&&ch<='9');id=id*10+(ch-'0');}need(id&&id<=INT32_MAX);
-   auto pending=std::find_if(c->pending.begin(),c->pending.end(),[&](const Pending &s){return s.packet==id;});need(pending!=c->pending.end()&&now-pending->started<10000,LT_C_ARGUMENT);room(c,1);enqueue(c,LT_CHAT_DELIVERED,static_cast<uint32_t>(id));c->pending.erase(pending);++c->stats.delivered;
+   why=LT_CHAT_RX_RECEIPT_INVALID;LT_WirePacket v={};need(!LT_WireParseV1(p,n,&v));need(v.command==0x21);why=LT_CHAT_RX_IDENTITY;need(v.user.length==68&&!std::memcmp(p+v.user.offset,c->peer.data(),68));why=LT_CHAT_RX_RECEIPT_INVALID;need(v.body.length&&v.body.length<=10);uint64_t id=0;for(uint32_t i=0;i<v.body.length;++i){auto ch=p[v.body.offset+i];need(ch>='0'&&ch<='9');id=id*10+(ch-'0');}need(id&&id<=INT32_MAX);
+   auto pending=std::find_if(c->pending.begin(),c->pending.end(),[&](const Pending &s){return s.packet==id;});why=LT_CHAT_RX_RECEIPT_UNKNOWN_OR_LATE;need(pending!=c->pending.end()&&now-pending->started<10000,LT_C_ARGUMENT);why=LT_CHAT_RX_LIMIT;room(c,1);enqueue(c,LT_CHAT_DELIVERED,static_cast<uint32_t>(id));c->pending.erase(pending);++c->stats.delivered;why=LT_CHAT_RX_RECEIPT;
   }
   c->stats.clock_ms=now;return int32_t(LT_C_OK);
- });if(status&&c)++c->stats.rejected;return status;
+ });if(status&&c)++c->stats.rejected;if(status==LT_C_MEMORY)why=LT_CHAT_RX_INTERNAL;if(outcome)*outcome=why;return status;
 }
 extern "C" int32_t LT_ChatTick(LT_Chat *c,uint64_t now){return guard([&](){timeOK(c,now);room(c,static_cast<uint32_t>(c->pending.size()));expire(c,now);for(auto it=c->pending.begin();it!=c->pending.end();){const auto age=now-it->started;if(age>=10000){enqueue(c,LT_CHAT_FAILED,it->packet);it=c->pending.erase(it);++c->stats.timeouts;}else {const uint64_t due[]={0,1000,3000,7000};if(it->attempts<4&&age>=due[it->attempts]){enqueue(c,LT_CHAT_SEND,it->packet,it->wire.v);do{++it->attempts;}while(it->attempts<4&&age>=due[it->attempts]);}++it;}}c->stats.clock_ms=now;return int32_t(LT_C_OK);});}
 extern "C" int32_t LT_ChatPeek(const LT_Chat *c,LT_ChatEvent *e,uint8_t *p,uint32_t cap,uint32_t *n){if(e)*e={};if(n)*n=0;if(p)lt_crypto::wipe(p,std::min<uint32_t>(cap,LT_C_MAX_FRAME));return guard([&](){need(c&&e&&n&&(!cap||p),LT_C_ARGUMENT);need(!c->events.empty(),LT_C_ARGUMENT);const auto &v=c->events.front();*n=static_cast<uint32_t>(v.data.v.size());if(p||cap)need(cap>=*n,LT_C_BUFFER);*e={v.kind,v.packet,*n};if(p&&*n)std::memcpy(p,v.data.v.data(),*n);return int32_t(LT_C_OK);});}

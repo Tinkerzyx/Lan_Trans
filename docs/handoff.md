@@ -381,3 +381,42 @@ Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端�
 运行提交 `b842a876dd4709cabd51226a02d6cadf8621a099` 的 [双平台 CI 46231840247](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46231840247) **completed/success，两个任务及全部步骤通过**。Mac 1m17s 完成旧工具链/共享/UDP/发现/身份/密码学及新 Chat 状态、C11、存储、独立 Python UDP、双 Mac 进程和启动器检查。Windows 5m2s 完成原产品/核心回归、上游 IPDict/密码学/Mac 快照反向检查、真实 Windows 现代聊天协商/去重/重传/回执，以及 Chat C++17 `/W4 /WX` 和 C11 编译。`gh run view ... --json status,conclusion,jobs,url,headSha` 原始状态保存为 `build/macos-task7-1f5ee23/ci-result.json`，已核对精确 headSha 和全部步骤 success。正常链接清单为 link-normal.log，环境为 environment.log。
 
 代码、操作卡和回执已回传；本项无未解决自动检查失败或协议输入缺项。Windows 派发端本机接收与用户辅助实体双机聊天尚未执行，留由派发端按上述操作卡组织并记录；不把云端 Windows 或两个 Mac 回环算作实体机验收。
+
+## 任务 9 Mac 诊断与受控恢复交付（2026-11-29，America/Los_Angeles）
+
+接单并快进同步到 `main` / `4b16688`，已读取规定开发/交接/任务 8 接收/CHAT DEV 文档。保留派发端 READY 前 /quit=quit_before_ready/3，READY 后 0、取消 130；不修改旧实机报告或为 rejected=12/22 补造逐包原因。未连接用户的 Windows IP或真实用户 LanTransDev，不需要用户重新手动聊天。
+
+### 实现与报告合同
+
+共享 ABI 兼容新增 `LT_ChatReceiveEx` 当次粗粒度 outcome，旧 Receive 符号、返回值和统计/事件行为保留。Open 失败统一 AUTH_FAILURE，语义/身份/正文分类只发生在验签成功后；不会通过未验签正文做诊断。真正 C11 与假时钟检查覆盖旧/新调用、来源/认证/重复/未知或迟到回执。
+
+Mac 增加 startup/storage/socket/discovery/key_exchange/await_trust/ready/exiting、最后成功阶段/退出前阶段/耗时/ever_ready；schema_version=2 保留原字段，以互斥 packet.* 明确 accepted/ignored/rejected，总和可核对。阶段/输入/系统事件分开，最多 32 条相对时间诊断，满后只累计 dropped，不存原报文、指纹/公钥、token/IP或正文。报告启动/最终保存都检查，无法保存返回非零并固定提示；report_complete 区分启动快照/完整结束，析构不抛异常。存储/绑定有固定错误码，未削弱权限/no-follow/原子禁止替换/缺失不重生策略。
+
+/status、/help 不改变信任/包号或消费消息；确认期间也可用。空行不发送（共享 ABI 仍允许空 BODY），超长行丢弃至换行后可继续，有效 UTF-8/NUL 规则保留，显示替换 ESC/ASCII 与 C1 控制字符。launcher 参数/构建/取消报告加 schema、原因和秒级阶段耗时，并检查自己的报告保存。全部合同/原因表/恢复边界见 `docs/chat-diagnostics.md`，操作卡见 `docs/mac-chat-dev.md`。
+
+### 实际命令与结果
+
+以下均退出 **0**，原始日志位于忽略目录 `build/macos-task9-4b16688/`：
+
+- `bash tools/check-macos.sh --swift`。
+- `bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh`、`bash tools/check-identity-launcher.sh`。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-crypto.sh`。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-chat.sh`：原聊天/存储/启动器回归、新 fake-clock/C11/诊断进程/受控恢复全部通过。
+- 对上述 portable、固定 launcher、identity、crypto、chat 分别加 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序执行，全部退出 **0**、无 sanitizer 报错。同一输出目录普通和 sanitizer 不并行运行。
+- `build/crypto-python/bin/python tests/chat/LauncherTests.py "$PWD"` 补核启动器新 schema/原因/阶段/耗时字段与原取消清理，退出 **0**，日志 launcher-schema.log。
+
+新进程证据包括：启动参数失败时最后成功阶段为 none；静默目标分别停在发现/交换阶段，存储私钥丢失和绑定占用的具体错误；背景/坏包互斥分类、统一认证失败、未知/迟到回执、计数和阶段时间合计、32 事件上限/丢弃、确认时 /status 不拒绝、不消费包号，空行/两次超长行/无效 UTF-8/NUL 后继续正常发送；报告创建和最终保存失败均非零且不假报成功；接收限流后计数仍互斥，随后有效聊天恢复。
+
+同一隔离存储正常退出后重启，实际系统公钥与私钥摘要不变、同对端无需重确认，重新完成双向文本/正确回执。自建对端停止时等待 10 秒超时，随后同 ID/同钥/同端点恢复，新消息双向成功；旧失败条目不复活，迟到旧回执不能完成新包。同 ID 换钥仍立即阻断，原损坏/权限/符号链接/缺失数据检查保持通过。全部生成密钥和新存储只在临时目录，不在生产入口提供测试覆盖参数。
+
+### 环境、修复与范围
+
+沿用 macOS 27.0 arm64、CLT/Clang 21、SDK 27.2、系统 Security/CommonCrypto/IOKit/CoreFoundation，用户运行依赖无新增，不装完整 Xcode/Homebrew/OpenSSL；独立对端复用任务 6 的忽略 Python venv。VERSION.txt、Windows 产品/上游代码及固定协议参考不改。
+
+开发检查曾发现测试过早注入（socket 未绑定）和误把大于接收 buffer 的包期待为未截断 oversize，已修正为等待真实启动完成及分别测试 60001 超限/65507 截断；阶段时间断言也改为包含实际 RSA 准备耗时，不假设整段时长都用于发现。所有相关检查已重跑通过，无待解决本机失败。仅新增诊断，不据这些新结果推断旧用户报告原因。
+
+恢复范围为同存储重启和同 ID/公钥/端点下的有限会话恢复；端点变化需退出重选，累计系统 I/O 失败达 20 次会结束并需重新启动。没有背景守护/扫描、自动删除存储/接受新钥、明文降级或承诺睡眠/换网/任意长期断线无缝恢复。Terminal 工具限制继续遵守，未自动访问原生 Terminal 或 Windows UI。
+
+### 云端回传
+
+Mac 现有 CI 入口已包含新诊断与恢复测试，Windows 旧产品、真实现代聊天/指纹/参考及 Chat MSVC/C11 编译保留。源码提交及本轮双平台结果在本节末尾补录。代码/报告语义交派发端接收；单文件协议合同和后续派发由 Windows 端推进，本轮不提前开发附件。

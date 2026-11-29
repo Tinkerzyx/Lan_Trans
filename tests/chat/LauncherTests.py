@@ -1,5 +1,6 @@
 """Launcher input/build failures only: never opens real development storage."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +13,15 @@ for data,expected in [('',130),('\n',130),('256.1.1.1\n',2),('$(touch /tmp/lantr
     environment=os.environ.copy();environment['CXX']='false'
     result=subprocess.run(['bash',str(launcher)],input=data,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=environment,timeout=10)
     assert result.returncode==expected
+    report_paths=re.findall(r'报告目录：([^\n]+)',result.stdout)
+    assert len(report_paths)==1
+    fields=dict(line.split('=',1) for line in (Path(report_paths[0])/'launcher.txt').read_text().splitlines())
+    assert fields['schema_version']=='2' and fields['exit']==str(expected)
+    expected_reason='input_cancelled' if expected==130 else 'input_invalid' if expected==2 else 'build_failed'
+    assert fields['reason']==expected_reason
+    assert fields['phase']==('build' if expected==1 else 'input')
+    assert fields['last_success_phase']==('input' if expected==1 else 'none')
+    assert all(int(fields[k])>=0 for k in ('input_elapsed_s','build_elapsed_s','chat_elapsed_s'))
 # Cancel only the launcher's own isolated compiler process group.
 slow=root/'build/chat/slow-compiler';pidfile=root/'build/chat/slow-compiler.pid'
 slow.write_text('#!/bin/bash\necho $$ > "'+str(pidfile)+'"\nsleep 30\n')

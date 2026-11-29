@@ -40,5 +40,12 @@ int main(){
  ok(LT_ChatTick(late.get(),3500));auto coalesced=drain(late.get());check(coalesced.size()==1,"missed retry deadlines coalesce");ok(LT_ChatTick(late.get(),3500));check(drain(late.get()).empty(),"same time cannot burst missed retries");
  auto overloaded=create(kb,ka,tb,ta);for(unsigned i=0;i<260;++i){const auto status=LT_ChatReceive(overloaded.get(),envelope.data(),static_cast<uint32_t>(envelope.size()),&source,0);check(!status||status==LT_C_LIMIT,"event capacity rejection classified");}check(stats(overloaded.get()).received==1&&stats(overloaded.get()).events<=256,"event queue bounded without duplicate display");
  LT_ChatEvent before={};uint32_t required=0;ok(LT_ChatPeek(overloaded.get(),&before,nullptr,0,&required));uint8_t tiny=0xcc;LT_ChatEvent shortEvent={};used=0;check(LT_ChatPeek(overloaded.get(),&shortEvent,&tiny,1,&used)==LT_C_BUFFER&&used==required&&!tiny&&!shortEvent.kind,"short event output cleared, required size reported");check(stats(overloaded.get()).events>0,"short read does not consume");
+ uint32_t diagnostic=0;auto rx=create(kb,ka,tb,ta);auto other=source;other.port++;
+ check(LT_ChatReceiveEx(rx.get(),envelope.data(),static_cast<uint32_t>(envelope.size()),&other,0,&diagnostic)==LT_C_ARGUMENT&&diagnostic==LT_CHAT_RX_SOURCE,"extended receive source diagnostic preserves legacy status");
+ auto corrupt=envelope;corrupt.back()^=1;
+ check(LT_ChatReceiveEx(rx.get(),corrupt.data(),static_cast<uint32_t>(corrupt.size()),&source,0,&diagnostic)!=0&&diagnostic==LT_CHAT_RX_AUTH_FAILURE&&!stats(rx.get()).events,"generic authentication failure produces no body event");
+ ok(LT_ChatReceiveEx(rx.get(),envelope.data(),static_cast<uint32_t>(envelope.size()),&source,0,&diagnostic));check(diagnostic==LT_CHAT_RX_MESSAGE,"authenticated message classified");drain(rx.get());
+ ok(LT_ChatReceiveEx(rx.get(),envelope.data(),static_cast<uint32_t>(envelope.size()),&source,1,&diagnostic));check(diagnostic==LT_CHAT_RX_DUPLICATE,"duplicate classified without rejection");
+ auto unknown=ack(ta,1999999);check(LT_ChatReceiveEx(rx.get(),reinterpret_cast<const uint8_t *>(unknown.data()),static_cast<uint32_t>(unknown.size()),&source,1,&diagnostic)==LT_C_ARGUMENT&&diagnostic==LT_CHAT_RX_RECEIPT_UNKNOWN_OR_LATE,"unknown/late receipt classified");
  LT_ChatFree(nullptr);std::cout<<"PASS chat fake clock, exact cached retries, authenticated UTF8/LF, duplicate/receipt identity and endpoint matching, expiry, queue/packet/resource limits\n";
 }

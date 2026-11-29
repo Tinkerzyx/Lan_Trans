@@ -2,9 +2,14 @@
 #define LANTRANS_CHAT_STORE_H
 #include "MacCrypto.h"
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 namespace lt_chat {
+struct StoreError:std::runtime_error {
+ const char *code;
+ explicit StoreError(const char *why):std::runtime_error(why),code(why){}
+};
 using Key=std::unique_ptr<LT_CKey,decltype(&LT_MacCryptoKeyFree)>;
 std::vector<uint8_t> exportPublic(const LT_CKey *);
 std::string fingerprint(const std::vector<uint8_t> &);

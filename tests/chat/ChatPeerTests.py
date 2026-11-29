@@ -25,13 +25,13 @@ def port():
         return s.getsockname()[1]
 
 class Harness:
-    def __init__(self,binary,root,key=None,duration=15000):
+    def __init__(self,binary,root,key=None,duration=15000,report=None,bind_port=None):
         self.key=key or rsa.generate_private_key(public_exponent=65537,key_size=2048)
         self.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,131072);self.sock.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,131072)
         self.sock.bind(('127.0.0.1',0));self.sock.settimeout(.1)
-        self.target=('127.0.0.1',port())
-        self.root=root;self.report=root.parent/(root.name+'-report.txt')
+        self.target=('127.0.0.1',bind_port or port())
+        self.root=root;self.report=Path(report) if report else root.parent/(root.name+'-report.txt')
         self.p=subprocess.Popen([binary,'127.0.0.1',str(duration),str(self.report),str(root),LOCAL,str(self.target[1]),str(self.sock.getsockname()[1])],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         self.lines=[];self.queue=queue.Queue();self.public=None
         def reader():
@@ -153,6 +153,8 @@ def main(binary):
             assert hashlib.sha256((h.root/'private.der').read_bytes()).digest()==private
             h.answer_key=rsa.generate_private_key(public_exponent=65537,key_size=2048)
             old=h.key;h.key=h.answer_key;h.answer();assert h.p.wait(timeout=5)==1
+            changed=dict(line.split('=',1) for line in h.report.read_text().splitlines())
+            assert changed['error_code']=='pinned_key_conflict' and changed['packet.pinned_key_conflict']=='1' and changed['ever_ready']=='1'
             assert hashlib.sha256((h.root/'private.der').read_bytes()).digest()==private
             print('PASS key persistence, pinned trust restart and same-ID changed-key blocking')
         finally:h.close()
