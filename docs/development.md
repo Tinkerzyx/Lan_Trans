@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-用户最新优先级是尽快有真实界面：任务 9 已接收，当前任务 10 交付可双击的原生 Mac 聊天 `.app`，复用既有内核/信任存储；Windows 同期准备文件参考，再把文件/目录/图片接进同一界面。见 docs/product-roadmap.md 和 docs/macos-agent-task.md，不再等所有附件模块完成后才做 UI。
+任务 10 原生 Mac 聊天 `.app` 已接收，复用既有内核/信任存储；实体 GUI 两机和 IME/权限现场仍待测。Windows 已交齐真实双向加密文件对照与合同，当前任务 11 直接把单文件选择/保存/进度/取消接入同一界面，随后补目录/图片等功能。见 docs/product-roadmap.md、docs/file-transfer.md 和 docs/macos-agent-task.md。
 
 Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
 

@@ -15,8 +15,9 @@ try {
     & "$root\package.ps1"
     foreach ($test in @('integration.py', 'lifecycle.py', 'instances.py', 'settings_policy.py', 'discovery.py')) {
         Write-Host "Running tests/$test"
-        & $Python (Join-Path "$root\tests" $test)
-        if ($LASTEXITCODE) { throw "Regression failed: $test" }
+        & $Python -X faulthandler (Join-Path "$root\tests" $test)
+        $testExit = $LASTEXITCODE
+        if ($testExit) { throw "Regression failed: $test (exit $testExit)" }
     }
     & "$root\tests\file-pair.ps1"
     $previousPeer = $env:LANTRANS_PEER_ENGINE_PATH

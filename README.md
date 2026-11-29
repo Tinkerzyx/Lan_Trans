@@ -4,7 +4,7 @@
 
 ## 双平台开发
 
-Windows / Apple Silicon Mac 的环境搭建、检查命令和分阶段迁移验收见 [开发说明](docs/development.md)，当前进度见 [双端交接](docs/handoff.md)。Mac 当前仅提供工具链及 Swift/C++ 互调检查，通信内核与客户端尚待迁移；Windows 现有客户端继续保留。
+Windows / Apple Silicon Mac 的环境搭建、检查命令和迁移验收见 [开发说明](docs/development.md)，当前进度见 [双端交接](docs/handoff.md)。Mac 已有原生 SwiftUI `LanTrans.app`，支持手动连接、指纹信任和加密文字聊天，使用 app 无需终端；见 [Mac 应用与操作卡](docs/macos-app.md)。当前 [任务 11](docs/tasks/task-011-macos-single-file.md) 正把双向加密单文件收发接入同一窗口，文件/目录/图片功能尚未在 Mac 产品完成；Windows 现有客户端继续保留。
 
 ## 运行
 
