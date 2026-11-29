@@ -34,6 +34,8 @@ jobs:
         run: .\tests\export-ipdict.ps1
       - name: Verify actual Windows IPDict signatures and encrypted reference frames
         run: .\tests\export-crypto.ps1
+      - name: Verify Mac synthetic envelopes with actual Windows engine
+        run: .\tests\export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt
       - name: Verify portable codecs and C11 ABI with MSVC
         run: .\tools\check-portable.ps1
       - name: Save portable Windows build
@@ -50,6 +52,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install development crypto oracle dependencies
+        run: python -m pip install -r tests/requirements.txt
       - name: Compile and run native language-boundary check
         run: bash tools/check-macos.sh --swift
       - name: Verify portable v1 and IPDict fixtures and C11 ABI
@@ -60,3 +67,5 @@ jobs:
         run: bash tools/check-lan-launcher.sh
       - name: Verify stable macOS machine identity and DEV entry
         run: bash tools/check-identity-launcher.sh
+      - name: Verify offline IPDict crypto and independent oracle
+        run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-crypto.sh

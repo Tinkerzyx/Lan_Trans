@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前独立任务：任务 6，IPDict 签名与加密离线实现。** [完整派发说明](tasks/task-006-ipdict-crypto.md)。Windows 所需输入已交齐：四组双向真实方法参考、七组 CTR 向量、十七组拒绝样本、公开测试密钥、独立验证器和 Windows ExternalVectors 反向接收入口。同步本派发提交后直接开展，先读 `tests/protocol/crypto-reference.md`；无需等待、重复发现测试或安排用户操作。沿用 CLT/系统 SDK，先核实最小系统密码学支持。
+**当前任务 6：Mac 离线实现及本机检查已完成，正在完成双平台 CI 回传。** [完整任务与回执](tasks/task-006-ipdict-crypto.md)，[接口及算法合同](ipdict-crypto.md)。新增共享签名/验签/封装/解封装和系统密码学适配，Mac 反向合成样本已备齐；用户本轮无需操作。尚未进入网络聊天或公钥持久化。
 
 **任务 5 已由 Windows 派发端接收通过并归档。** 已审阅 `03e1ece`，两次用户辅助真实身份启动配对通过；[接收依据及限制](tasks/task-005-macos-identity.md) 见文末。原值留本机，报告与用户观察分别保存，未伪装 UI 自动读取。任务 5 无需重复，后续执行上方已交齐输入的任务 6。
 

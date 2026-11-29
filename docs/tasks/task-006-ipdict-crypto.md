@@ -1,6 +1,6 @@
 # 任务 6：IPDict 签名与加密的 Mac 离线实现
 
-状态：**已派发。** Windows 已交付现有引擎生成的正负参考、独立验证器及反向验收入口，本项输入齐备，无需等待派发端继续准备。请同步本任务所在提交，先读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 `tests/protocol/crypto-reference.md`。
+状态：**Mac 实现与本机离线检查完成，待本次双平台 CI 和 Windows 派发端接收。** 接单基线 `main` / `a715ec5`。Windows 已交付现有引擎生成的正负参考、独立验证器及反向验收入口，本项输入齐备，无需等待派发端继续准备。请同步本任务所在提交，先读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 `tests/protocol/crypto-reference.md`。
 
 派发端最终验证：实现 `b52c981`、测试关联修复 `5ecfcde`，本机 Windows/独立 Python 双向检查通过，[双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部 success，新增真实引擎参考步骤已实际执行通过。后续仅记录结果的文档提交不重复触发 CI。
 
@@ -40,3 +40,7 @@
 先完成本机代码/测试和双平台 CI，再回传提交号、命令/退出码、依赖增量、算法/API/资源边界、日志位置及未覆盖项。原始日志放忽略的 build/。不预填 Windows 本机结果，不宣告网络聊天成功；用户本轮无需手动操作。
 
 Windows 派发端收到后直接运行固定回归与 ExternalVectors 反向验收，再接续聊天会话/公钥交换/回执/可参与入口，不让 Mac 等待未交付的本项输入。
+
+## Mac 回传（2026-11-28，America/Los_Angeles）
+
+本机普通与 ASan/UBSan、四组真实 Windows 参考、七组 CTR、十七组坏包、真正 C11 和独立 Python 验证均通过。实现合同见 `docs/ipdict-crypto.md`，实际命令/依赖/修复/日志位置见 `docs/handoff.md` 的任务 6 节。新增 `tests/protocol/mac-crypto-reference.txt` 供原 ExternalVectors 入口直接接收；Windows 固定输入未修改。双平台 CI 结果随后补录；Windows 本机接收和网络聊天未预填成功。

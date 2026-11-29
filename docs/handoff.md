@@ -270,3 +270,32 @@ Windows 接续验证（2026-11-29）：已读取并整合 Mac 提交 `3e1037d`�
 Windows 派发记录（2026-11-29）：本轮远程新增仅涉及三份交接/开发文档，未修改产品源码。验收 Mac 实机执行记录为工具链阶段通过，未宣告产品部署或跨机通信通过。新增 `tests/export-ipdict.ps1` / `protocol-reference.vcxproj` / `protocol/ExportIPDict.cpp`，直接调用当前上游 TLib，生成八个序列化参考样本并进行上游解包/重包逐字节回环。首次有意生成后再次以默认只读核对模式执行成功；样本说明见 `tests/protocol/ipdict-reference.md`。这些是上游序列化器的测试构造输入输出，不是抓包，不包含签名或加密。Mac 当前即可基于它们开始任务 2，不新增依赖。产品版本仍为 VERSION.txt 的值。
 
 记录工作分支/提交、完成的具体行为、真实执行的检查及结果、失败或尚未验证的范围和唯一明确的下一步。日志/临时产物放在 `build/`，结论写入本文件。切换机器前提交并推送；另一端先处理自身未提交修改再拉取。
+
+## 任务 6 Mac 离线密码学交付（2026-11-28，America/Los_Angeles）
+
+接单基线 `main` / `a715ec5`，先读开发/协议/交接及 Windows 的参考合同。交付共享 Sign/Verify/Seal/Open C ABI 和 macOS Security/CommonCrypto backend，具体算法、系统接口、内存所有权、失败语义、128 位 CTR 进位修正及资源限制见 `docs/ipdict-crypto.md`。输入密钥/Windows 参考/负样本保持原值，版本仍为 0.3.4，未改 Windows 产品引擎和发现能力。
+
+### 本机实际检查
+
+以下命令均退出 **0**，日志位于忽略目录 `build/macos-task6-a715ec5/`：
+
+- `bash tools/check-macos.sh --swift`。
+- `bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh`、`bash tools/check-identity-launcher.sh`。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-crypto.sh`：四组 Windows 真实方法参考逐字节签名/covered 一致且全部 Mac Open 成功；七组 CTR 一次/逐字节分片一致；十七组坏包全部失败且输出清零；真正 C11 调用通过；独立 Python 同时验证新生成 Mac 样本与固定 Windows/负样本。
+- 上述 portable、固定 launcher、identity launcher、crypto 各加 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序执行，均退出 **0**、无 sanitizer 报错。
+
+补充检查包括 NULL/短缓冲、DER 类型/尾字节/截断/错误指数、随机源失败、非末尾 SIGN、额外外层字段、CTR 原地处理/累计 60000 字节预算，以及 signed 帧本身可容纳但加外层后超限时拒绝。编译同一输出目录的检查严格串行，没有普通和 sanitizer 相互覆盖运行。
+
+### 依赖、实际修复和材料
+
+系统为 macOS 27.0 arm64、CLT/Clang 21、SDK 27.2。只用系统 Security/CoreFoundation/CommonCrypto；无完整 Xcode、Homebrew、OpenSSL 或用户运行依赖安装。初次检查发现缺少显式 CoreFoundation 链接及 CommonCrypto 的低 64 位 CTR 进位差异，均已修正并重跑全部相关检查。C11 编译最低版本也统一为 12.0，消除链接版本警告。
+
+独立 oracle 开发环境创建于忽略的 `build/crypto-python`。实际命令 `python3 -m venv build/crypto-python` 后，系统 Python 3.9 无法满足 Windows/CI 的 `cffi==2.1.1`，原 requirements 不改；使用 `build/crypto-python/bin/python -m pip install cryptography==50.0.2` 安装兼容组合 cffi 2.0.0、pycparser 2.23、typing_extensions 4.16.0。该 Python 仅用于开发核对，CI 保持 Python 3.13/锁定 requirements。一次回归编排误将 venv 可执行路径解析成系统 Python，导致 oracle 缺模块；已修正为保留 venv 路径并重跑通过，无待解决运行失败。原始安装与检查日志均留 build，不上传实际设备身份或正文。
+
+`tests/protocol/mac-crypto-reference.txt` 是本机实际 Seal/System RNG 生成、实际 Open 回验并通过独立 Python 的公开合成快照，四组所有字段及七组 CTR 齐全。其 envelope/session_key/iv 新生成，不复制 Windows 密文。生产 ABI 没有随机覆盖入口或默认测试密钥。
+
+### 交接范围
+
+CI 新增 Mac 密码学/C11/oracle，以及 Windows 共享编排严格编译、真实旧引擎读取 Mac 快照的 ExternalVectors 检查；云端结果在本项末尾回填。Windows 本机 ExternalVectors、真实跨机聊天、公钥交换/持久化、消息回执/重传和 GUI 尚未执行或实现。本项为离线算法兼容，不宣告网络聊天完成。用户本轮无需操作。
+
+交回 Windows 派发端：同步本回传后执行 `tests/export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt` 及既有固定回归，记录其本机验收，再由派发端接续会话层任务；Mac 本项输入没有缺项。

@@ -50,6 +50,10 @@ Mac 端开发会话选择这个本地仓库根目录作为工作目录，先读�
 
 把 `git rev-parse --short HEAD`、检查结果和需要解决的报错带回当前开发会话即可。代码、协作约定和进度记录随仓库交换。
 
+## 离线 IPDict 密码学检查
+
+Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-macos-crypto.sh`，支持既有 sanitizer 参数。系统 Security/CommonCrypto 是唯一用户运行依赖；Python cryptography 只用于独立开发 oracle，CI 使用 Python 3.13 和 tests/requirements.txt。接口、计数进位、失败输出与公开 Mac 反向样本见 [密码学实现合同](ipdict-crypto.md)。
+
 ## CI 与发布
 
 共享协议实现可单独检查：Windows 使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-portable.ps1`，Mac 使用 `bash tools/check-portable.sh`。Windows 入口以 MSVC `/W4 /WX` 编译 v1、IPDict 和真正的 C11 调用程序；Mac 入口支持已有 sanitizer 参数。二者均读取同一组固定参考样本。

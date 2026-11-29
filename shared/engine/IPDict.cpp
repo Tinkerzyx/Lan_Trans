@@ -7,7 +7,24 @@
 #include <vector>
 
 namespace {
-struct Entry { std::string key; std::vector<uint8_t> value; uint32_t height = 0; };
+// Wipe values and serialization temporaries on deallocation, including error
+// paths and vector reallocations. Container types remain opaque across C ABI.
+template<class T> struct WipingAllocator {
+    using value_type = T;
+    WipingAllocator() noexcept = default;
+    template<class U> WipingAllocator(const WipingAllocator<U> &) noexcept {}
+    template<class U> struct rebind { using other = WipingAllocator<U>; };
+    T *allocate(size_t n) { return std::allocator<T>{}.allocate(n); }
+    void deallocate(T *p, size_t n) noexcept {
+        volatile unsigned char *bytes = reinterpret_cast<volatile unsigned char *>(p);
+        for (size_t i = 0; i < n * sizeof(T); ++i) bytes[i] = 0;
+        std::allocator<T>{}.deallocate(p, n);
+    }
+};
+template<class T, class U> bool operator==(const WipingAllocator<T> &, const WipingAllocator<U> &) { return true; }
+template<class T, class U> bool operator!=(const WipingAllocator<T> &, const WipingAllocator<U> &) { return false; }
+using ByteVector = std::vector<uint8_t, WipingAllocator<uint8_t>>;
+struct Entry { std::string key; ByteVector value; uint32_t height = 0; };
 }
 struct LT_IPContainer {
     uint32_t kind = LT_IP_DICT;
@@ -62,8 +79,8 @@ uint32_t height(const LT_IPContainer &c) {
     for (const auto &e : c.entries) h = std::max(h, e.height);
     return h;
 }
-std::vector<uint8_t> serialize(const LT_IPContainer &c, uint32_t f) {
-    std::vector<uint8_t> result;
+ByteVector serialize(const LT_IPContainer &c, uint32_t f) {
+    ByteVector result;
     result.reserve(static_cast<size_t>(totalSize(contentSize(c), f)));
     auto append = [&](const std::string &s) { result.insert(result.end(), s.begin(), s.end()); };
     if (f == LT_IP_FRAME) append("IP2:" + hex(contentSize(c)) + ":");
