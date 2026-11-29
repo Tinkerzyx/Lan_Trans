@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 10：原生 LanTrans.app 已实现，本机自动/原生窗口观察完成，待双平台 CI 回传及 Windows 接收。** [任务与回执](tasks/task-010-macos-gui.md)，[原生应用/操作卡/截图](macos-app.md)。产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，GUI 与 CLI 共用后台 C session/身份/密钥，不依赖 Terminal。合成对端真实加密聊天已在原生窗口观察，实体 Windows GUI 试聊留派发端组织。
+**当前任务 10：原生 LanTrans.app 已实现，本机自动/原生窗口观察完成，源码 `7aa7e76` 的双平台 CI 全部通过，待 Windows 接收。** [任务与回执](tasks/task-010-macos-gui.md)，[原生应用/操作卡/截图](macos-app.md)。产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，GUI 与 CLI 共用后台 C session/身份/密钥，不依赖 Terminal。合成对端真实加密聊天已在原生窗口观察，实体 Windows GUI 试聊留派发端组织。
 
 **任务 9 已由 Windows 接收通过并归档。** 实现 `5d0ebe1` / 回执 `845e877` 的原 CI 已独立核实 success，本机 MSVC/C11 和真实 Windows 现代聊天对照通过，诊断/存储/兼容接口已审阅，见 [接收依据](tasks/task-009-chat-diagnostics.md)。Mac sanitizer 依据回执，实体睡眠/换网/长期恢复仍未验收。
 

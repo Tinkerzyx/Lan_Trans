@@ -480,3 +480,11 @@ PackageTests 初次把 otool 输出首行的被检验文件路径误当成依赖
 ### 云端与接收范围
 
 Mac CI 新增原生 app/Swift 桥接模型/生命周期/打包检查及普通 zip artifact；Windows 原产品/共享/C11、真实现代聊天/指纹、文件元数据参考保持。源码与本轮 CI 结果在末尾回填。派发端收到先接收界面/桥接/包和未测边界，再组织用户直接窗口试聊；文件/图片后续接同一个 app，本轮不冒称文件体或实体 GUI 聊天已完成。
+
+### 任务 10 最终云端回执
+
+源码提交 `7aa7e7693e53a3d86072f246c2ae7a6a27a1f263` 的 [双平台 CI 46274536470](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46274536470) **completed/success**；独立读取 JSON 核对精确 headSha、两项 job 和全部步骤均 success，原始结果保存在 `build/macos-task10-9609273/ci-result.json`。Windows 原客户端及真实加密/现代聊天/指纹/MSVC/C11 回归全通过；Mac 旧回归以及本次新增 Swift 实际桥接、模型、生命周期、正常 app/包检查全通过。无待解决自动检查失败。
+
+[Mac 应用 artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46274536470/artifacts/15315199709) 名为 `LanTrans-macOS-7aa7e7693e53a3d86072f246c2ae7a6a27a1f263`，已核对上传且未过期（CI 保留七天）；下载解开内层 `LanTrans-macOS.zip` 可得 `.app`。本机普通产物继续为 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`。本次接收物是原生聊天开发版，未做 Release/公证/升版。
+
+实体 Windows 与 Mac GUI 聊天、真实输入法组合和权限现场尚未验收，已明确留给派发端接收与组织；本轮不需要用户再跑终端。最后这次仅补齐回执，使用 skip ci，不重复触发已通过源码的构建。
