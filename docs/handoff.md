@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**最终接收/当前派发（2026-11-29）：任务 6 已通过并归档，任务 7 可直接执行。** 已独立核实 `aff2cb6c5d9b72b050efd7ce28e8bbd4ab0333de` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) completed/success，两平台全部检查 success。覆盖 EC 完整能力的 Mac Verify/Open 及范围/篡改检查、Windows 真实引擎对各参考的验收、实际现代聊天协商/双向加密文本/去重/重试/回执，原有产品及共享/身份/启动器回归保持通过。摘要 build/task6-ci-final.json，本机最终 build/task6-windows-final.log、task6-windows-portable-final.log、task7-windows-chat-reference.log 均成功。Mac 原 sanitizer 依据回执，新小改由普通 CI 验证，不冒称派发端执行 Mac 本机检查。
+
+执行入口：`docs/macos-agent-task.md` → `docs/tasks/task-007-chat-dev.md`。任务 7 输入齐备，无需等 Windows 补材料；先实现独立 CHAT DEV 会话与用户终端入口并回传审阅，之后再邀请用户做一次真实双向聊天。当前用户无需操作。本条为最新状态，下方“修正 CI 待确认”等为历史记录；本次仅状态/文档澄清，skip ci，无版本变动。
+
 **最新 Windows 审阅与派发（2026-11-29）：任务 6 回执 `fa8cb33` 已接收审阅，下一独立任务 7 的输入已备齐。** 本机实际 Windows 方法接受 Mac 快照、独立 Python 验证通过，MSVC/C11 共享回归通过；原实现 `b3d99b5` 的双平台 CI 46225331151 已经 API 独立核实 success。Mac 本机/sanitizer 依据回执，不冒称 Windows 实机运行。
 
 审阅发现 EC 固定值误拒绝真实 Windows 完整能力，已修正为认证后的 uint32 声明，EF 严格套件/可信公钥/签名要求保持。新生成四组完整 Windows 能力参考（原输入未改），加入 Mac Verify/Open 与 EC 篡改/范围检查，最终修正 CI 待本提交触发并接续记录。日志见 build/task6-windows-external.log、task6-windows-portable.log、task6-windows-fixed.log。

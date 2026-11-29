@@ -1,4 +1,4 @@
-"""Actual Windows engine <-> independent IPDict peer, loopback/temporary ports only."""
+"""Actual Windows engine <-> independent IPDict peer using loopback/temp endpoints."""
 import os
 import hashlib
 from pathlib import Path

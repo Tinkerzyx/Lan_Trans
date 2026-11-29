@@ -4,6 +4,8 @@
 
 Windows 已运行 `python tests/ipdict_chat_pair.py`：实际原生引擎与独立 Python 对端在自有回环/临时端口完成公钥协商、双向 IPDict 加密签名文本、重复接收去重、同包重传及回执关联。不是纯编解码器自测，也不是实体 Windows/Mac 跨机证明。脚本仅打印 PASS/失败位置，实际 Windows 公钥和 token 不写入公开源码。它已加入 Windows CI；Mac 可读该脚本作为行为参考，不需在 Mac 加载 Windows DLL。
 
+这里的回环范围指测试对端的显式收发地址；原生引擎仍走既有初始化/发现流程，可能按临时监听端口发出发现广播。本测试没有添加网络隔离或改产品启动行为，不将其描述为整进程的网络沙箱。
+
 ## 协商与能力
 
 1. 先与显式目标进行 v1 发现，保留真实 source IP/port、对端 LT3 token；同一设备 ID 为联系人主键。Mac 独立 CHAT DEV 入口就绪后才宣告 UTF8/CAPUTF8、ENCRYPTOPT=0x00400000、CAPIPDICTOPT=0x02000000，原固定/真实身份发现探针不改能力。

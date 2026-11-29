@@ -1,6 +1,6 @@
 # 任务 6：IPDict 签名与加密的 Mac 离线实现
 
-状态：**Windows 已审阅原实现及回执，并完成本机反向验收；EC 兼容修正及补充回归见文末，最终 CI 记录接续更新。** 原实现 `b3d99b5` / 回执 `fa8cb33`，接单基线 `a715ec5`。下一独立任务为任务 7，本任务不扩大为跨机聊天通过。
+状态：**Windows 派发端接收通过并归档（2026-11-29）。** 原实现 `b3d99b5` / 回执 `fa8cb33` 已完成本机反向验收；EC 兼容问题已修正，补充回归和最终双平台 CI 通过，见文末。下一独立任务为任务 7，本任务不扩大为跨机聊天通过。
 
 派发端最终验证：实现 `b52c981`、测试关联修复 `5ecfcde`，本机 Windows/独立 Python 双向检查通过，[双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部 success，新增真实引擎参考步骤已实际执行通过。后续仅记录结果的文档提交不重复触发 CI。
 
@@ -54,3 +54,5 @@ Windows 派发端收到后直接运行固定回归与 ExternalVectors 反向验�
 发现并由派发端修正一个进入真实会话前的兼容问题：Verify 把 EC 锁为 0x40500004，而真实 Windows GetCapa 会合并旧算法/编码/文件位（常见完整组合 0x65920006）。现在 EF 仍严格限定本包套件，EC 以受签名保护的 uint32 声明处理，不据它启用别的算法。新增 `crypto-capability-reference.txt` 四组真实方法参考、Mac Verify/Open 成功检查及 EC 篡改/负数/越界拒绝检查，原固定样本和 Mac 快照未改。修正后的 Mac 执行由本轮 CI 验证，最终结果另记。
 
 下一任务输入也已完成：`tests/ipdict_chat_pair.py` 在本机真实 Windows 引擎与独立对端间通过公钥交换、双向 IPDict 加密文本/签名、去重、重传和 v1 回执关联，已接入 CI。见任务 7 与 `docs/ipdict-chat-contract.md`，Mac 无需等待本项输入。
+
+最终修正验证：运行提交 `aff2cb6c5d9b72b050efd7ce28e8bbd4ab0333de` 的 [CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) completed/success，Windows 与 Mac 两任务/检查全部 success，已通过 API 独立核实。Mac 新检查实际加载完整 EC 四组输入并验证 Verify/Open、EC 篡改和范围拒绝；Windows 实际引擎固定/Mac/完整能力参考、现代聊天协商/去重/重试/回执和原产品回归均通过。记录为 build/task6-ci-final.json；本机最终固定/完整能力检查与修正后的 MSVC/C11 为 build/task6-windows-final.log、task6-windows-portable-final.log，退出 0。原 Mac sanitizer 依据回执，派发端 EC 小改后的 Mac 验证为本轮普通 CI，不冒称新跑了 sanitizer。后续纯记录提交 skip ci；任务 6 按此范围接收归档。

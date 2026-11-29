@@ -2,7 +2,7 @@
 
 **当前独立任务：任务 7，可参与的双向加密文本聊天开发入口。** 同步本派发提交后执行 [任务 7](tasks/task-007-chat-dev.md)，先读 `docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。Windows 已验证实际引擎的协商/双向消息/去重/重试/回执；任务 6 的 EC 能力兼容修正和完整 Windows 能力参考也已提供。不需等待协议输入或用户操作，先完成代码与自动检查回传，再由派发端安排真机聊天。
 
-**任务 6 Windows 接收：** 实现 `b3d99b5` / 回执 `fa8cb33` 的原 CI 已独立核实通过；本机 ExternalVectors 与 MSVC/C11 通过。审阅发现 EC 固定值误拒绝真实 Windows 完整能力组合，派发端已修正并补四组真实方法参考/回归；最终修正 CI 以交接顶部记录为准。[接收记录](tasks/task-006-ipdict-crypto.md)，[接口合同](ipdict-crypto.md)。尚不宣称网络聊天或正式产品完成。
+**任务 6 已由 Windows 接收通过并归档。** 实现 `b3d99b5` / 回执 `fa8cb33` 本机反向验收通过；EC 固定值兼容问题由派发端修正，四组完整能力参考及回归已补齐。最终运行提交 `aff2cb6` 的双平台 CI 46227820881 全部 success，含真实 Windows 现代聊天对照。见 [接收记录](tasks/task-006-ipdict-crypto.md) 和 [接口合同](ipdict-crypto.md)。这证明离线兼容及 Windows 对照，实体跨机聊天由任务 7 接续。
 
 **任务 5 已由 Windows 派发端接收通过并归档。** 已审阅 `03e1ece`，两次用户辅助真实身份启动配对通过；[接收依据及限制](tasks/task-005-macos-identity.md) 见文末。原值留本机，报告与用户观察分别保存，未伪装 UI 自动读取。任务 5 无需重复，后续执行上方已交齐输入的任务 6。
 

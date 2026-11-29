@@ -2,6 +2,8 @@
 
 状态：**已派发；协议输入和 Windows 对照已准备。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
 
+派发基线验证：`aff2cb6` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) 已全部通过，含 EC 兼容修正与实际 Windows 现代聊天对照。同步 main 的最终记录提交后直接开始本任务，先交实现再安排用户真机操作。
+
 ## 交付目标
 
 将真实 Mac 身份、密码学和 UDP 发现接成单目标 CHAT DEV 会话，让用户双击新 `.command` 后，输入 Windows IP，即可在 Mac 终端与现有 Windows 联系人窗口双向收发加密文本。先交代码/自动检查给派发端，审阅后再组织用户真机聊天。保留旧两个发现入口及语义，不交付正式 GUI/附件/打印/安装包，不替换 Windows 核心或改能力协商规避协议。
