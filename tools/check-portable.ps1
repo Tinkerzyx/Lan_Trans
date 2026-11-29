@@ -51,6 +51,12 @@ if errorlevel 1 exit /b 1
 cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\FileWire.cpp build\portable-windows\FileC11.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\file-c11.exe
 if errorlevel 1 exit /b 1
 build\portable-windows\file-c11.exe
+if errorlevel 1 exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\files\GrantScopeTests.c /Fo:build\portable-windows\GrantScopeTests.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\FileWire.cpp build\portable-windows\GrantScopeTests.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\grant-scope.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\grant-scope.exe
 exit /b %errorlevel%
 '@
 $path = Join-Path $output 'check.cmd'

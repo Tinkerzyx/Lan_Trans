@@ -10,7 +10,7 @@
 #include <vector>
 namespace lt_session {
 struct Command {
- enum Kind { Send, Accept, Reject, Note, FileOffer, FileSave, FileCancel, FileReject } kind;
+ enum Kind { Send, Accept, Reject, Note, FileOffer, FileSave, FileCancel, FileReject, ImageOffer } kind;
  uint64_t request=0;uint32_t note=0;std::vector<uint8_t> bytes;
  ~Command(){if(!bytes.empty())lt_crypto::wipe(bytes.data(),static_cast<uint32_t>(bytes.size()));}
  Command(Kind k):kind(k){} Command(Command &&)=default;
@@ -34,7 +34,7 @@ struct Worker {
  uint8_t peer[68]={},name[256]={};uint32_t nameLength=0;
  explicit Worker(const Options &o):options(o){}
  bool emit(uint32_t kind,const uint8_t *p=nullptr,uint32_t n=0,uint32_t packet=0,uint64_t request=0,int32_t code=0);
- bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t length,int32_t code=0);
+ bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t length,int32_t code=0,uint32_t attribute=0);
  void sync(const lt_chat::ChatReport &);
  bool take(Command &);
  void loop();

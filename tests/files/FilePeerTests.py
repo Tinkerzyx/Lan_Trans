@@ -5,7 +5,7 @@ from pathlib import Path
 import base64,hashlib,os,socket,subprocess,sys,tempfile,time,threading,json
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'chat'))
 from ChatPeerTests import Harness,REMOTE,LOCAL,pack,parse,open_envelope,Cipher,algorithms,modes,rsa,padding,hashes
-from cryptography.hazmat.primitives import padding as blocks
+from cryptography.hazmat.primitives import padding as blocks, serialization
 CAPS=0x41d00004
 
 def seal(peer,entries):
@@ -35,8 +35,8 @@ def cbc(peer,packet,body,identity=REMOTE,wrong_signature=False):
  if wrong_signature:sig=bytes([sig[0]^1])+sig[1:]
  fields=[b'41900004',base64.b64encode(peer.public.encrypt(key,padding.PKCS1v15())),base64.b64encode(c.update(padded)+c.finalize()),base64.b64encode(sig)]
  return f'1:{packet}:{identity}:Oracle:{0xc00862}:'.encode()+b':'.join(fields)+b'\0'
-def metadata(offer,name,size):
- f=pack([(b'FI',b'42'),(b'FN',name.encode()),(b'FS',f'{size:x}'.encode()),(b'MT',b'123'),(b'FA',b'1')]);bare=f[f.index(b':',4)+1:-2]
+def metadata(offer,name,size,attribute=1):
+ f=pack([(b'FI',b'42'),(b'FN',name.encode()),(b'FS',f'{size:x}'.encode()),(b'MT',b'123'),(b'FA',f'{attribute:x}'.encode())]);bare=f[f.index(b':',4)+1:-2]
  return inner(offer,0x20,b'',0xe00100)+[(b'FILE',f'{len(bare):x}:'.encode()+bare)]
 def header(name,size):
  h=f'0000:{name}:0{size:08x}:1:14=123:'.encode();return f'{len(h):04x}'.encode()+h[4:]
@@ -46,6 +46,8 @@ def main(binary):
   root=Path(tmp).resolve();hashes_out=[]
   for i,n in enumerate([0,17,65537,64*1024*1024]):
    data=(bytes(range(256))*(n//256+1))[:n];(root/f'Mac 资料 👋 {i}.bin').write_bytes(data);hashes_out.append(hashlib.sha256(data).hexdigest())
+  for repeat in range(20):(root/f'repeat-{repeat}.bin').write_bytes(b'' if repeat%3==0 else bytes(range(17)))
+  (root/'restart.bin').write_bytes(bytes(range(17)));(root/'after-cancel.bin').write_bytes(bytes(range(17)))
   (root/'ipdict.bin').write_bytes((root/'Mac 资料 👋 1.bin').read_bytes())
   (root/'source-link').symlink_to(root/'Mac 资料 👋 1.bin');(root/'source-directory').mkdir();(root/'changed.bin').write_bytes(b'original data')
   with (root/'oversize.bin').open('wb') as f:f.truncate(64*1024**3+1)
@@ -77,14 +79,21 @@ def main(binary):
     if d is not None:return d
     if p.poll() is not None:raise AssertionError(p.stdout.read().decode())
    raise AssertionError('offer timeout')
-  seq=1000
-  def outgoing(index,changed=False,ipdict=False):
-   nonlocal seq
+  seq=1000;previous_request=None;used_offers=set();next_incoming_offer=20000
+  def outgoing(index,changed=False,ipdict=False,fixed_packet=None):
+   nonlocal seq,previous_request
    d=wait_offer();offer=int(d[b'PKT'],16);raw=d[b'FILE'];colon=raw.index(b':');f=dict(parse(b'IP2:'+raw[:colon]+b':'+raw[colon+1:]+b':Z'));name=f[b'FN'].decode();size=int(f[b'FS'],16);fi=int(f[b'FI'],16)
+   assert offer not in used_offers,'outgoing offer ID reused';used_offers.add(offer)
+   if previous_request is not None:
+    with socket.create_connection(peer.target,timeout=5) as old:
+     old.sendall(previous_request)
+     try:assert old.recv(1)==b'','old offer read a new source'
+     except ConnectionResetError:pass
+   if fixed_packet is not None:seq=fixed_packet-1
    if changed:(root/'changed.bin').write_bytes(b'changed')
    key=os.urandom(32)
    def body(file_id=fi):return f'{offer:x}:{file_id:x}:900000:{key.hex()}:{seq:x}'.encode()
-   if index==1 and not ipdict:
+   if index==1 and not ipdict and fixed_packet is None:
     for bad in ['fi','identity','signature','padding','offset','plain','unknown-key','suite','truncated']:
      seq+=1
      b=body(fi+1 if bad=='fi' else fi)
@@ -102,7 +111,7 @@ def main(binary):
       if bad=='truncated':c.shutdown(socket.SHUT_WR)
       try:assert c.recv(1)==b'',bad+' leaked bytes'
       except ConnectionResetError:pass
-   seq+=1;request=seal(peer,inner(seq,0x60,f'{offer:x}:{fi:x}:0:900000:{key.hex()}:{seq:x}'.encode())) if ipdict else cbc(peer,seq,body());decoder=cryptor(key,seq)
+   seq+=1;request=seal(peer,inner(seq,0x60,f'{offer:x}:{fi:x}:0:900000:{key.hex()}:{seq:x}'.encode())) if ipdict else cbc(peer,seq,body());decoder=cryptor(key,seq);previous_request=request
    with socket.create_connection(peer.target,timeout=10) as c:
     c.sendall(request[:17]);time.sleep(.01);c.sendall(request[17:])
     if changed:
@@ -123,8 +132,9 @@ def main(binary):
    peer.v1(0x21,str(offer).encode())
    print('PASS Mac -> independent Windows-style v1 CBC 0x62, continuous header/body CTR',size,actual.hexdigest(),flush=True)
   def incoming(name,size,index=None,case='normal'):
+   nonlocal next_incoming_offer
    print('TEST incoming',case,name,flush=True)
-   offer=20000+(index if index is not None else ['oversize-in','existing','symlink','race','truncated','header-bad','cancel','timeout','reject','disconnect'].index(case)+10)
+   offer=next_incoming_offer;next_incoming_offer+=1
    wire=seal(peer,metadata(offer,name,size));peer.sock.sendto(wire,peer.target)
    # Retry offer while the previous transfer reaches its terminal state.
    end=time.monotonic()+8
@@ -157,22 +167,34 @@ def main(binary):
      return
     for at in range(0,len(data),32749):conn.sendall(encoder.update(data[at:at+32749]))
    if index is not None:
-    dest=root/f'saved-{index}.bin';end=time.monotonic()+5
+    dest=root/(name.replace('repeat-in-','repeat-saved-') if name.startswith('repeat-in-') else f'saved-{index}.bin');end=time.monotonic()+5
     while not dest.exists() and time.monotonic()<end:time.sleep(.01)
     assert hashlib.sha256(dest.read_bytes()).hexdigest()==hashes_out[index]
     print('PASS independent -> Mac signed IPDict request and fragmented CTR',size,hashes_out[index],flush=True)
   try:
+   for repeat in range(20):
+    index=0 if repeat%3==0 else 1
+    outgoing(index,fixed_packet=900000-repeat if repeat%2==0 else 100+repeat)
+    incoming(f'repeat-in-{repeat}.bin',0 if index==0 else 17,index)
+   # Restart the independent endpoint with the same persisted key and addresses.
+   address=peer.sock.getsockname();peer.sock.close();server.close()
+   encoded=peer.key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.PKCS8,serialization.NoEncryption())
+   peer.key=serialization.load_pem_private_key(encoded,password=None)
+   peer.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);peer.sock.bind(address);peer.sock.settimeout(.1)
+   server=socket.socket();server.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);server.bind(address);server.listen(4);server.settimeout(20)
+   outgoing(1,fixed_packet=3)
    for i,n in enumerate([0,17,65537,64*1024*1024]):outgoing(i);incoming(f'Windows 资料 👋 {i}.bin',n,i)
    outgoing(1,ipdict=True)
    outgoing(0,changed=True)
    for case in ['oversize-in','existing','symlink','race','truncated','header-bad','cancel','timeout','reject','disconnect']:
     incoming(case+'.bin',64*1024**3+1 if case=='oversize-in' else 0 if case=='header-bad' else 1024*1024 if case=='cancel' else 17,case=case)
+    if case=='cancel':outgoing(1,fixed_packet=2)
    code=p.wait(timeout=15);output=p.stdout.read().decode();assert code==0,output
    assert (root/'existing.bin').read_bytes()==b'preserve existing'
    assert (root/'race-saved.bin').read_bytes()==b'created during transfer'
    assert not list(root.glob('*.part')) and not list(root.glob('.LanTrans-*'))
    for name in ['truncated','header-bad','cancel','timeout','disconnect']:assert not (root/(name+'-saved.bin')).exists()
-   print(output.strip());print('PASS wrong FI/identity/signature/CBC/plaintext/key/offset/replay denied; owned .part cleanup; existing target preserved')
+   print(output.strip());print('PASS 20 alternating pairs, descending new-offer requests, old-offer isolation, peer restart, reconnect/cancel then resend; wrong FI/identity/signature/CBC/plaintext/key/offset/replay denied; owned .part cleanup; existing target preserved')
   finally:
    if p.poll() is None:p.terminate();p.wait(timeout=5)
    print(p.stdout.read().decode(),flush=True)

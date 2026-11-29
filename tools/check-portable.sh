@@ -33,3 +33,7 @@ mkdir -p "$output"
 "${CC:-cc}" -std=c11 -pedantic-errors -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} -c "$root/tests/files/FileC11.c" -o "$output/file-c11.o"
 "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} "$root/shared/engine/FileWire.cpp" "$output/file-c11.o" -o "$output/file-c11"
 "$output/file-c11"
+
+"${CC:-cc}" -std=c11 -pedantic-errors -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} -c "$root/tests/files/GrantScopeTests.c" -o "$output/grant-scope.o"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} "$root/shared/engine/FileWire.cpp" "$output/grant-scope.o" -o "$output/grant-scope"
+"$output/grant-scope"

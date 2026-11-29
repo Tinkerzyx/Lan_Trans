@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-任务 10 图形聊天已接收，任务 11 单文件选择/保存/进度/取消的实现与自动基线有条件接收；实体 GUI 两机和 IME/权限现场仍待测。当前任务 12 先修连续传输的跨 offer 序号隐患，再补图片消息/安全预览，同时组织纯界面真机验收。Windows GUI 测试构建/入口/样本已准备。通俗进度见 mac-status.md，开发执行见 macos-agent-task.md。
+任务 10 图形聊天已接收，任务 11 单文件选择/保存/进度/取消的实现与自动基线有条件接收；实体 GUI 两机和 IME/权限现场仍待测。任务 12 已在 Mac 完成跨 offer 序号修正、图片消息/受限预览与本地检查，交 Windows 审阅；真实接收 JSON 闪退未解决，GUI 两机验收未通过。Windows GUI 测试构建/入口/样本已准备。通俗进度见 mac-status.md，开发执行见 macos-agent-task.md。
 
 Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
 
@@ -58,7 +58,7 @@ Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-
 
 ## 原生 Mac 聊天应用
 
-任务 10 原生入口与交付合同见 [LanTrans.app](macos-app.md)。构建 `bash tools/build-macos-app.sh`，产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`；用户运行不需终端或开发依赖。自动检查为 check-macos-app.sh，GUI 与 CLI 复用后台 C session 和相同密钥/信任，单文件已接入同一窗口；独立检查 check-macos-files.sh 和 C++/Swift 联动 sanitizer 入口 check-macos-file-sanitizers.sh，目录/图片专用功能后续接续。
+任务 10 原生入口与交付合同见 [LanTrans.app](macos-app.md)。构建 `bash tools/build-macos-app.sh`，产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`；用户运行不需终端或开发依赖。自动检查为 check-macos-app.sh，GUI 与 CLI 复用后台 C session 和相同密钥/信任，单文件已接入同一窗口；独立检查 check-macos-files.sh 和 C++/Swift 联动 sanitizer 入口 check-macos-file-sanitizers.sh，图片专用功能与受限系统预览已接入，独立检查 check-macos-images.sh；目录后续接续。
 
 ## CHAT DEV 文本入口
 

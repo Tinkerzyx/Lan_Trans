@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor final class Lifecycle: NSObject, NSApplicationDelegate {
     weak var model: ChatModel?
@@ -84,8 +85,13 @@ struct ChatWindow: View {
                             }
                                 ForEach(model.files) { file in
                                     VStack(alignment: .leading, spacing: 8) {
-                                        Label(file.name, systemImage: "doc").font(.headline).textSelection(.enabled)
-                                        Text("\(file.outgoing ? "发送" : "接收") · \(file.total) 字节 · \(file.label)").font(.caption).foregroundColor(.secondary)
+                                        Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).textSelection(.enabled)
+                                        Text("\(file.image ? "图片 · " : "")\(file.outgoing ? "发送" : "接收") · \(file.total) 字节 · \(file.label)").font(.caption).foregroundColor(.secondary)
+                                        if let preview = model.previews[file.previewKey] {
+                                            Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit().frame(maxWidth: 240, maxHeight: 180).accessibilityLabel("图片缩略图")
+                                            Button("查看预览") { model.expandedPreview = preview }
+                                        }
+                                        if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.secondary) }
                                         if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))); Text("\(file.completed) / \(file.total) 字节").font(.caption2) }
                                         HStack {
                                             if file.state == 2 && model.ready { Button("保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, id: file.id) } }
@@ -100,17 +106,30 @@ struct ChatWindow: View {
                 Divider()
                 VStack(spacing: 10) {
                     TextEditor(text: $model.draft).font(.body).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
-                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
-                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? "对端未协商加密文件能力" : model.fileBusy ? "每次传输一份文件；可继续文字聊天" : "普通文件 · 首版上限 64 GiB · 不覆盖现存文件").font(.caption2).foregroundColor(.secondary)
+                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferFile); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? "对端未协商加密文件能力" : model.fileBusy ? "每次传输一份文件；可继续文字聊天" : "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件").font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
         }
         .sheet(item: $model.trustOffer) { offer in TrustDialog(offer: offer) { accept in model.confirm(offer, accept: accept) }.onDisappear { model.confirm(offer, accept: false) } }
+        .sheet(item: $model.expandedPreview) { preview in
+            VStack(spacing: 16) {
+                Text("图片预览（GIF 为首帧）").font(.headline)
+                Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit().frame(maxWidth: 512, maxHeight: 512)
+                Text("原始尺寸 \(preview.thumbnail.width) × \(preview.thumbnail.height) · 预览最长边 512").font(.caption).foregroundColor(.secondary)
+                Button("关闭") { model.expandedPreview = nil }
+            }.padding(24).frame(width: 560)
+        }
         .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("仅包含阶段和计数，不含身份、公钥或消息正文。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
     }
     private func chooseFile() {
         let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.fileAction(1, path: url.path) }
+    }
+    private func chooseImage() {
+        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.png, .jpeg, .gif, .bmp]
+        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.sendImage(url) }
     }
     private func saveFile(_ file: FileCard) {
         let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
@@ -128,7 +147,7 @@ struct TrustDialog: View {
         VStack(alignment: .leading, spacing: 18) {
             Label("核对首次连接的公钥", systemImage: "lock.shield").font(.title2.bold())
             Text("设备：\(offer.peer)")
-            Text("在 Windows 运行 Start-Windows-Chat-Test.cmd，将完整 64 字符指纹与下面逐一比对。一致后才接受；首次使用信任不等于已认证硬件身份。").foregroundColor(.secondary)
+            Text("在 Windows 双击 Start-Windows-Gui-Test.cmd，将完整 64 字符指纹与下面逐一比对。一致后才接受；首次使用信任不等于已认证硬件身份。").foregroundColor(.secondary)
             Text(offer.fingerprint).font(.system(.body, design: .monospaced)).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(nsColor: .controlBackgroundColor)).cornerRadius(8)
             HStack { Button("复制指纹") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(offer.fingerprint, forType: .string) }; Spacer(); Button("拒绝") { answer(false) }.keyboardShortcut(.cancelAction); Button("核对一致并接受") { answer(true) }.accessibilityIdentifier("accept-trust") }
         }.padding(26).frame(width: 560).fixedSize(horizontal: false, vertical: true)

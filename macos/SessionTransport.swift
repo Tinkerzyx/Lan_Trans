@@ -15,6 +15,7 @@ struct SessionEvent {
     var completed: UInt64 = 0
     var fileState: UInt32 = 0
     var direction: UInt32 = 0
+    var attribute: UInt32 = 0
 }
 protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
@@ -104,7 +105,7 @@ final class SessionTransport: SessionClient {
             guard code == 0 else { break }
             let peer = withUnsafeBytes(of: meta.peer_id) { String(decoding: $0.prefix(Int(meta.peer_id_length)), as: UTF8.self) }
             let name = withUnsafeBytes(of: meta.name) { String(decoding: $0.prefix(Int(meta.name_length)), as: UTF8.self) }
-            let event = SessionEvent(generation: meta.generation, kind: meta.kind, packet: meta.packet, request: meta.request, phase: meta.phase, exitCode: meta.exit_code, text: String(decoding: bytes.prefix(Int(length)), as: UTF8.self), peerID: peer, name: name, transfer: meta.transfer, total: meta.total, completed: meta.completed, fileState: meta.file_state, direction: meta.direction)
+            let event = SessionEvent(generation: meta.generation, kind: meta.kind, packet: meta.packet, request: meta.request, phase: meta.phase, exitCode: meta.exit_code, text: String(decoding: bytes.prefix(Int(length)), as: UTF8.self), peerID: peer, name: name, transfer: meta.transfer, total: meta.total, completed: meta.completed, fileState: meta.file_state, direction: meta.direction, attribute: meta.file_attribute)
             LT_MSConsume(h, meta.sequence)
             DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
         }

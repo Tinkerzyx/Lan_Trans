@@ -46,12 +46,62 @@ std::pair<std::string,std::string> pathParts(const std::string &p){auto i=p.rfin
 Bytes base64(const std::string &s){need(!s.empty()&&s.size()%4==0&&s.size()<=12000);const std::string alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";Bytes out;for(size_t i=0;i<s.size();i+=4){uint32_t v=0;unsigned pads=0;for(unsigned j=0;j<4;++j){char c=s[i+j];if(c=='='){need(i+4==s.size()&&j>=2);++pads;v<<=6;}else{need(!pads);auto n=alphabet.find(c);need(n<64);v=(v<<6)|static_cast<uint32_t>(n);}}need(pads<=2);if(pads==2)need((v&0xffff)==0);if(pads==1)need((v&255)==0);out.push_back(static_cast<uint8_t>(v>>16));if(pads<2)out.push_back(static_cast<uint8_t>(v>>8));if(!pads)out.push_back(static_cast<uint8_t>(v));}return out;}
 uint64_t number(const std::string &s,unsigned base){need(!s.empty()&&s.size()<=16);uint64_t n=0;for(auto c:s){unsigned a=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:99;need(a<base&&n<=(UINT64_MAX-a)/base);n=n*base+a;}return n;}
 std::vector<std::string> split(const std::string &s){std::vector<std::string> a;size_t start=0;for(size_t i=0;i<s.size();++i)if(s[i]==':'){a.push_back(s.substr(start,i-start));start=i+1;}a.push_back(s.substr(start));return a;}
-LT_FRequest request(const uint8_t *p,uint32_t n,const LT_CKey *own,const LT_CKey *trusted,const std::string &peer){LT_FRequest out={};if(n>=4&&!std::memcmp(p,"IP2:",4)){auto plain=open(own,trusted,p,n);auto d=parse(plain.b.data(),static_cast<uint32_t>(plain.b.size()));identity(d.get(),peer);auto flags=integer(d.get(),"FLG");need((flags&0xc00800)==0xc00800&&!(flags&0x4000000));auto b=field(d.get(),"BODY");ok(LT_FRequestParse(b.data,b.length,static_cast<uint32_t>(integer(d.get(),"CMD")),static_cast<uint32_t>(integer(d.get(),"PKT")),&out));return out;}
- LT_WirePacket w={};ok(LT_WireParseV1(p,n,&w));need(!w.extension.length&&w.sequence&&w.sequence<=INT32_MAX);need(std::string(reinterpret_cast<const char *>(p+w.sequence_text.offset),w.sequence_text.length)==std::to_string(w.sequence));need(w.user.length==peer.size()&&!std::memcmp(p+w.user.offset,peer.data(),peer.size()));need((w.command&0xc00800)==0xc00800&&!(w.command&0x4000000));auto a=split(std::string(reinterpret_cast<const char *>(p+w.body.offset),w.body.length));need(a.size()==4);auto caps=number(a[0],16);need(caps==0x41900004);auto wrapped=base64(a[1]),cipher=base64(a[2]),signature=base64(a[3]);need(wrapped.size()==256&&signature.size()==256&&!cipher.empty()&&cipher.size()%16==0&&cipher.size()<=1024);std::array<uint8_t,32> key={};need(lt_crypto::backend::unwrap(own,wrapped.data(),key.data()));std::array<uint8_t,16> iv={};auto packet=std::to_string(w.sequence);std::memcpy(iv.data(),packet.data(),packet.size());Secret body;body.b.resize(cipher.size());size_t used=0;auto code=CCCrypt(kCCDecrypt,kCCAlgorithmAES,kCCOptionPKCS7Padding,key.data(),32,iv.data(),cipher.data(),cipher.size(),body.b.data(),body.b.size(),&used);lt_crypto::wipe(key.data(),32);need(code==kCCSuccess&&used&&used<=257);body.b.resize(used);need(body.b.back()==0&&lt_crypto::backend::verify(trusted,body.b.data(),static_cast<uint32_t>(used),signature.data()));ok(LT_FRequestParse(body.b.data(),static_cast<uint32_t>(used-1),w.command&255,w.sequence,&out));return out;
+struct RequestKey {
+    std::array<uint8_t,32> bytes={};
+    ~RequestKey(){lt_crypto::wipe(bytes.data(),32);}
+};
+LT_FRequest parseModernRequest(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
+                              const LT_CKey *trusted,const std::string &peer) {
+    auto plain=open(own,trusted,bytes,length);
+    auto message=parse(plain.b.data(),static_cast<uint32_t>(plain.b.size()));
+    identity(message.get(),peer);
+    const auto flags=integer(message.get(),"FLG");
+    const auto command=integer(message.get(),"CMD");
+    need(flags<=UINT32_MAX&&(flags&0xc00800)==0xc00800&&!(flags&0x4000000));
+    need(command==0x60||command==0x62);
+    const auto body=field(message.get(),"BODY");
+    LT_FRequest result={};
+    ok(LT_FRequestParse(body.data,body.length,static_cast<uint32_t>(command),
+                       static_cast<uint32_t>(integer(message.get(),"PKT")),&result));
+    return result;
+}
+LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
+                              const LT_CKey *trusted,const std::string &peer) {
+    LT_WirePacket wire={};
+    ok(LT_WireParseV1(bytes,length,&wire));
+    need(!wire.extension.length&&wire.sequence&&wire.sequence<=INT32_MAX);
+    const auto packetText=std::to_string(wire.sequence);
+    need(std::string(reinterpret_cast<const char *>(bytes+wire.sequence_text.offset),wire.sequence_text.length)==packetText);
+    need(wire.user.length==peer.size()&&!std::memcmp(bytes+wire.user.offset,peer.data(),peer.size()));
+    need((wire.command&0xc00800)==0xc00800&&!(wire.command&0x4000000));
+    const auto fields=split(std::string(reinterpret_cast<const char *>(bytes+wire.body.offset),wire.body.length));
+    need(fields.size()==4&&number(fields[0],16)==0x41900004);
+    const auto wrapped=base64(fields[1]),ciphertext=base64(fields[2]),signature=base64(fields[3]);
+    need(wrapped.size()==256&&signature.size()==256&&!ciphertext.empty()&&ciphertext.size()%16==0&&ciphertext.size()<=1024);
+    RequestKey session;
+    need(lt_crypto::backend::unwrap(own,wrapped.data(),session.bytes.data()));
+    std::array<uint8_t,16> iv={};
+    std::memcpy(iv.data(),packetText.data(),packetText.size());
+    Secret body;
+    body.b.resize(ciphertext.size());
+    size_t used=0;
+    const auto status=CCCrypt(kCCDecrypt,kCCAlgorithmAES,kCCOptionPKCS7Padding,
+        session.bytes.data(),32,iv.data(),ciphertext.data(),ciphertext.size(),body.b.data(),body.b.size(),&used);
+    need(status==kCCSuccess&&used&&used<=257);
+    body.b.resize(used);
+    need(body.b.back()==0&&lt_crypto::backend::verify(trusted,body.b.data(),static_cast<uint32_t>(used),signature.data()));
+    LT_FRequest result={};
+    ok(LT_FRequestParse(body.b.data(),static_cast<uint32_t>(used-1),wire.command&255,wire.sequence,&result));
+    return result;
+}
+LT_FRequest request(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
+                    const LT_CKey *trusted,const std::string &peer) {
+    if(length>=4&&!std::memcmp(bytes,"IP2:",4))return parseModernRequest(bytes,length,own,trusted,peer);
+    return parseLegacyRequest(bytes,length,own,trusted,peer);
 }
 }
 struct Engine::State {
- lt_session::Worker &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0;LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
+ lt_session::Worker &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
  State(lt_session::Worker &h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool caps):host(h),local(l),peer(p),own(o),trusted(t),supported(caps){udp=udpSocket;remote.sin_family=AF_INET;remote.sin_addr.s_addr=address;remote.sin_port=htons(port);if(!supported)return;listener=socket(AF_INET,SOCK_STREAM,0);if(listener<0){supported=false;return;}int reuse=1;setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse));sockaddr_in localAddress={};localAddress.sin_family=AF_INET;localAddress.sin_port=htons(bindPort);
 #ifdef LANTRANS_CHAT_TEST
  if(host.options.testing)localAddress.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
@@ -59,7 +109,7 @@ struct Engine::State {
  if(bind(listener,reinterpret_cast<sockaddr *>(&localAddress),sizeof(localAddress))||listen(listener,4)){closeFD(listener);supported=false;return;}nonblock(listener);
  }
  ~State(){try{if(id)event(6,0);}catch(...){host.stop=2;}reset();closeFD(listener);}
- void event(uint32_t status,int code){if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code))host.stop=2;}
+ void event(uint32_t status,int code){if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.stop=2;}
  void cleanupPart(){if(dir>=0&&!tempName.empty()){struct stat a={},b={};if(file>=0&&!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino)unlinkat(dir,tempName.c_str(),0);}tempName.clear();}
  void closeConnection(){closeFD(tcp);connecting=streaming=false;input.clear();output.clear();outputAt=0;outputPayload=0;header.clear();headerLength=0;if(ctr){LT_MacCtrFree(ctr);ctr=nullptr;}}
  void reset(){LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
@@ -68,12 +118,154 @@ struct Engine::State {
  bool sendtoUDP(const Bytes &b){auto n=sendto(udp,b.data(),b.size(),0,reinterpret_cast<sockaddr *>(&remote),sizeof(remote));return n==static_cast<ssize_t>(b.size());}
  void cipher(const uint8_t key[32],uint32_t packet){uint8_t iv[16]={};auto text=std::to_string(packet);std::memcpy(iv,text.data(),text.size());ok(LT_MacFileCtrCreate(key,iv,&ctr));}
  Bytes crypt(const uint8_t *p,uint32_t n){Bytes b(n);uint32_t used=0;ok(LT_MacCtrUpdate(ctr,p,n,b.data(),n,&used));need(used==n);return b;}
- void offerSource(const lt_session::Command &c,uint64_t now){if(id){uint64_t old=id;id=c.request;host.fileEvent(id,7,1,0,0,nullptr,0,8);id=old;return;}id=c.request;receiving=false;created=lastIO=now;try{need(supported,7);std::string path(c.bytes.begin(),c.bytes.end());auto parts=pathParts(path);need(!LT_FName(reinterpret_cast<const uint8_t *>(parts.second.data()),static_cast<uint32_t>(parts.second.size())),1);dir=directory(parts.first);file=openat(dir,parts.second.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);need(file>=0,1);need(!fstat(file,&source)&&S_ISREG(source.st_mode)&&source.st_size>=0,1);need(static_cast<uint64_t>(source.st_size)<=64ULL*1024*1024*1024,9);meta.size=static_cast<uint64_t>(source.st_size);meta.mtime=static_cast<uint64_t>(std::max<time_t>(0,source.st_mtime));meta.file_id=randomPacket();meta.name_length=static_cast<uint32_t>(parts.second.size());std::memcpy(meta.name,parts.second.data(),meta.name_length);offer=randomPacket();ok(LT_FGrantBegin(&grant,host.generation,id,offer,meta.file_id,now));auto d=inner(local,offer,0x20,0xe00100,"");auto f=make();num(f.get(),"FI",meta.file_id);put(f.get(),"FN",meta.name,meta.name_length);num(f.get(),"FS",static_cast<int64_t>(meta.size));num(f.get(),"MT",static_cast<int64_t>(meta.mtime));num(f.get(),"FA",1);auto list=make(LT_IP_LIST);ok(LT_IPPutContainer(list.get(),nullptr,0,f.get(),LT_IP_DICT));ok(LT_IPPutContainer(d.get(),reinterpret_cast<const uint8_t *>("FILE"),4,list.get(),LT_IP_LIST));offerWire=seal(own,trusted,pack(d.get()));event(1,0);sendUDP(offerWire);attempt=1;}catch(const Error &e){terminal(7,e.code==4?1:e.code);} }
- void save(const lt_session::Command &c,uint64_t now){if(!id||!receiving||file>=0||c.request!=id)return;try{auto parts=pathParts(std::string(c.bytes.begin(),c.bytes.end()));dir=directory(parts.first);struct stat exists={};need(fstatat(dir,parts.second.c_str(),&exists,AT_SYMLINK_NOFOLLOW)<0&&errno==ENOENT,4);finalName=parts.second;tempName=".LanTrans-"+hex(randomPacket())+"-"+hex(randomPacket())+".part";file=openat(dir,tempName.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);need(file>=0,4);tcp=socket(AF_INET,SOCK_STREAM,0);need(tcp>=0,2);nonblock(tcp);int result=connect(tcp,reinterpret_cast<sockaddr *>(&remote),sizeof(remote));need(!result||errno==EINPROGRESS,2);connecting=result!=0;std::array<uint8_t,32> key={};need(lt_crypto::backend::random(key.data(),32));requestPacket=randomPacket();std::string keyText;for(auto b:key){keyText+="0123456789abcdef"[b>>4];keyText+="0123456789abcdef"[b&15];}uint32_t mode=meta.size?0x60:0x62;auto body=hex(offer)+":"+hex(meta.file_id)+":"+(mode==0x60?"0:":"")+"900000:"+keyText+":"+hex(requestPacket);auto d=inner(local,requestPacket,mode,0xc00800,body);output=seal(own,trusted,pack(d.get()));cipher(key.data(),requestPacket);lt_crypto::wipe(key.data(),32);lt_crypto::wipe(keyText.data(),static_cast<uint32_t>(keyText.size()));lt_crypto::wipe(body.data(),static_cast<uint32_t>(body.size()));headerLength=mode==0x62?4:0;created=lastIO=now;streaming=true;event(3,0);}catch(const Error &e){terminal(7,e.code);} }
- bool receive(const uint8_t *p,uint32_t n,uint64_t now){if(!supported)return false;try{auto plain=open(own,trusted,p,n);auto d=parse(plain.b.data(),static_cast<uint32_t>(plain.b.size()));uint32_t idx=0;if(LT_IPFind(d.get(),reinterpret_cast<const uint8_t *>("FILE"),4,&idx))return false;identity(d.get(),peer);need(integer(d.get(),"CMD")==0x20&&(integer(d.get(),"FLG")&0xe00000)==0xe00000);uint32_t pkt=static_cast<uint32_t>(integer(d.get(),"PKT"));if(id){if(receiving&&offer==pkt)ack(pkt);return true;}if(std::find(recent.begin(),recent.end(),pkt)!=recent.end()){ack(pkt);return true;}LT_IPContainer *raw=nullptr;ok(LT_IPReadContainer(d.get(),idx,LT_IP_LIST,&raw));Dict list(raw,LT_IPFree);uint32_t count=0;ok(LT_IPCount(list.get(),&count));need(count==1);raw=nullptr;ok(LT_IPReadContainer(list.get(),0,LT_IP_DICT,&raw));Dict item(raw,LT_IPFree);LT_FMeta m={};auto name=field(item.get(),"FN");need(!LT_FName(name.data,name.length));auto fi=integer(item.get(),"FI");need(fi<=UINT32_MAX&&(integer(item.get(),"FA")&255)==1);m.file_id=static_cast<uint32_t>(fi);auto fs=field(item.get(),"FS"),mt=field(item.get(),"MT");m.size=number(std::string(reinterpret_cast<const char *>(fs.data),fs.length),16);m.mtime=number(std::string(reinterpret_cast<const char *>(mt.data),mt.length),16);m.name_length=name.length;std::memcpy(m.name,name.data,name.length);meta=m;receiving=true;id=(uint64_t(1)<<63)|host.nextTransfer++;offer=pkt;created=lastIO=now;recent.push_back(pkt);if(recent.size()>512)recent.erase(recent.begin());ack(pkt);if(meta.size>64ULL*1024*1024*1024)terminal(7,9);else event(2,0);return true;}catch(...){return false;}}
+ void offerSource(const lt_session::Command &command, uint64_t now) {
+    if (id) {
+        host.fileEvent(command.request,7,1,0,0,nullptr,0,8);
+        return;
+    }
+    id=command.request;
+    receiving=false;
+    created=lastIO=now;
+    try {
+        need(supported,7);
+        const std::string path(command.bytes.begin(),command.bytes.end());
+        const auto parts=pathParts(path);
+        need(!LT_FName(reinterpret_cast<const uint8_t *>(parts.second.data()),static_cast<uint32_t>(parts.second.size())),1);
+        dir=directory(parts.first);
+        file=openat(dir,parts.second.c_str(),O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+        need(file>=0,1);
+        need(!fstat(file,&source)&&S_ISREG(source.st_mode)&&source.st_size>=0,1);
+        need(static_cast<uint64_t>(source.st_size)<=64ULL*1024*1024*1024,9);
+        meta.size=static_cast<uint64_t>(source.st_size);
+        meta.mtime=static_cast<uint64_t>(std::max<time_t>(0,source.st_mtime));
+        meta.file_id=randomPacket();
+        meta.name_length=static_cast<uint32_t>(parts.second.size());
+        std::memcpy(meta.name,parts.second.data(),meta.name_length);
+        meta.attribute=1|(command.kind==lt_session::Command::ImageOffer?LT_F_IMAGE:0);
+        if(meta.attribute&LT_F_IMAGE)need(!LT_FImageValid(&meta),10);
+        need(grant.used_count<LT_F_OFFERS&&nextOffer&&nextOffer<=INT32_MAX,12);
+        offer=nextOffer++;
+        ok(LT_FGrantBegin(&grant,host.generation,id,offer,meta.file_id,now));
+        auto message=inner(local,offer,0x20,0xe00100,"");
+        auto fileInfo=make();
+        num(fileInfo.get(),"FI",meta.file_id);
+        put(fileInfo.get(),"FN",meta.name,meta.name_length);
+        num(fileInfo.get(),"FS",static_cast<int64_t>(meta.size));
+        num(fileInfo.get(),"MT",static_cast<int64_t>(meta.mtime));
+        num(fileInfo.get(),"FA",meta.attribute);
+        auto list=make(LT_IP_LIST);
+        ok(LT_IPPutContainer(list.get(),nullptr,0,fileInfo.get(),LT_IP_DICT));
+        ok(LT_IPPutContainer(message.get(),reinterpret_cast<const uint8_t *>("FILE"),4,list.get(),LT_IP_LIST));
+        offerWire=seal(own,trusted,pack(message.get()));
+        event(1,0);
+        sendUDP(offerWire);
+        attempt=1;
+    }catch(const Error &error){terminal(7,error.code==4?1:error.code);}
+ }
+ void save(const lt_session::Command &command,uint64_t now) {
+    if(!id||!receiving||file>=0||command.request!=id)return;
+    try {
+        const auto parts=pathParts(std::string(command.bytes.begin(),command.bytes.end()));
+        dir=directory(parts.first);
+        struct stat exists={};
+        need(fstatat(dir,parts.second.c_str(),&exists,AT_SYMLINK_NOFOLLOW)<0&&errno==ENOENT,4);
+        finalName=parts.second;
+        tempName=".LanTrans-"+hex(randomPacket())+"-"+hex(randomPacket())+".part";
+        file=openat(dir,tempName.c_str(),O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        need(file>=0,4);
+        tcp=socket(AF_INET,SOCK_STREAM,0);
+        need(tcp>=0,2);
+        nonblock(tcp);
+        const int connected=connect(tcp,reinterpret_cast<sockaddr *>(&remote),sizeof(remote));
+        need(!connected||errno==EINPROGRESS,2);
+        connecting=connected!=0;
+        RequestKey key;
+        need(lt_crypto::backend::random(key.bytes.data(),32));
+        requestPacket=randomPacket(); // A fresh offer has its own request-number scope.
+        std::string keyText;
+        for(const auto byte:key.bytes){keyText+="0123456789abcdef"[byte>>4];keyText+="0123456789abcdef"[byte&15];}
+        const uint32_t mode=meta.size?0x60:0x62;
+        auto body=hex(offer)+":"+hex(meta.file_id)+":"+(mode==0x60?"0:":"")+"900000:"+keyText+":"+hex(requestPacket);
+        auto message=inner(local,requestPacket,mode,0xc00800,body);
+        output=seal(own,trusted,pack(message.get()));
+        cipher(key.bytes.data(),requestPacket);
+        lt_crypto::wipe(keyText.data(),static_cast<uint32_t>(keyText.size()));
+        lt_crypto::wipe(body.data(),static_cast<uint32_t>(body.size()));
+        headerLength=mode==0x62?4:0;
+        created=lastIO=now;
+        streaming=true;
+        event(3,0);
+    }catch(const Error &error){terminal(7,error.code);}
+ }
+ bool receive(const uint8_t *bytes,uint32_t length,uint64_t now) {
+    if(!supported)return false;
+    try {
+        auto plain=open(own,trusted,bytes,length);
+        auto message=parse(plain.b.data(),static_cast<uint32_t>(plain.b.size()));
+        uint32_t fileIndex=0;
+        if(LT_IPFind(message.get(),reinterpret_cast<const uint8_t *>("FILE"),4,&fileIndex))return false;
+        identity(message.get(),peer);
+        need(integer(message.get(),"CMD")==0x20&&(integer(message.get(),"FLG")&0xe00000)==0xe00000);
+        const auto packet=static_cast<uint32_t>(integer(message.get(),"PKT"));
+        if(id){if(receiving&&offer==packet)ack(packet);return true;}
+        if(std::find(recent.begin(),recent.end(),packet)!=recent.end()){ack(packet);return true;}
+        LT_IPContainer *raw=nullptr;
+        ok(LT_IPReadContainer(message.get(),fileIndex,LT_IP_LIST,&raw));
+        Dict list(raw,LT_IPFree);
+        uint32_t count=0;
+        ok(LT_IPCount(list.get(),&count));
+        need(count==1);
+        raw=nullptr;
+        ok(LT_IPReadContainer(list.get(),0,LT_IP_DICT,&raw));
+        Dict item(raw,LT_IPFree);
+        LT_FMeta incoming={};
+        const auto name=field(item.get(),"FN");
+        need(!LT_FName(name.data,name.length));
+        const auto fileId=integer(item.get(),"FI"),attribute=integer(item.get(),"FA");
+        need(fileId<=UINT32_MAX&&attribute<=UINT32_MAX&&(attribute&255)==1);
+        incoming.file_id=static_cast<uint32_t>(fileId);
+        incoming.attribute=static_cast<uint32_t>(attribute);
+        const auto size=field(item.get(),"FS"),mtime=field(item.get(),"MT");
+        incoming.size=number(std::string(reinterpret_cast<const char *>(size.data),size.length),16);
+        incoming.mtime=number(std::string(reinterpret_cast<const char *>(mtime.data),mtime.length),16);
+        incoming.name_length=name.length;
+        std::memcpy(incoming.name,name.data,name.length);
+        meta=incoming;
+        receiving=true;
+        id=(uint64_t(1)<<63)|host.nextTransfer++;
+        offer=packet;
+        created=lastIO=now;
+        if(recent.size()>=LT_F_OFFERS){terminal(7,12);return true;}
+        recent.push_back(packet); // Never evict and reuse a finished ID in this generation.
+        ack(packet);
+        if(meta.size>64ULL*1024*1024*1024)terminal(7,9);
+        else if((meta.attribute&LT_F_IMAGE)&&LT_FImageValid(&meta))terminal(7,10);
+        else event(2,0);
+        return true;
+    }catch(...){return false;}
+ }
  std::vector<uint32_t> recent;
  void ack(uint32_t pkt){auto s="1:"+std::to_string(randomPacket())+":"+local+":LanTrans-Mac:33:"+std::to_string(pkt);Bytes b(s.begin(),s.end());b.push_back(0);sendUDP(b);}
- void authorize(uint64_t now){auto r=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer);need(id&&!receiving&&file>=0&&!streaming&&r.offer==offer&&r.file_id==meta.file_id );ok(LT_FGrantAuthorize(&grant,&r,host.generation,id,now));cipher(r.key,r.packet);lt_crypto::wipe(r.key,32);input.clear();streaming=true;lastIO=now;offerWire.clear();if(r.mode==0x62){std::string h="0000:"+std::string(reinterpret_cast<const char *>(meta.name),meta.name_length)+":"+hex(meta.size)+":1:14="+hex(meta.mtime)+":";auto size=hex(h.size());need(size.size()<=4);h.replace(0,4,std::string(4-size.size(),'0')+size);output=crypt(reinterpret_cast<const uint8_t *>(h.data()),static_cast<uint32_t>(h.size()));}event(3,0);}
+ void authorize(uint64_t now) {
+    auto authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer);
+    need(id&&!receiving&&file>=0&&!streaming);
+    ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation,id,now));
+    cipher(authenticated.key,authenticated.packet);
+    lt_crypto::wipe(authenticated.key,32);
+    input.clear();
+    streaming=true;
+    lastIO=now;
+    offerWire.clear();
+    if(authenticated.mode==0x62){
+        std::string headerText="0000:"+std::string(reinterpret_cast<const char *>(meta.name),meta.name_length)+":"+
+            hex(meta.size)+":"+hex(meta.attribute)+":14="+hex(meta.mtime)+":";
+        const auto size=hex(headerText.size());
+        need(size.size()<=4);
+        headerText.replace(0,4,std::string(4-size.size(),'0')+size);
+        output=crypt(reinterpret_cast<const uint8_t *>(headerText.data()),static_cast<uint32_t>(headerText.size()));
+    }
+    event(3,0);
+ }
  bool requestComplete(){if(input.size()>=4&&!std::memcmp(input.data(),"IP2:",4)){auto colon=std::find(input.begin()+4,input.end(),':');if(colon==input.end())return false;auto size=number(std::string(input.begin()+4,colon),16);need(size<=60000);auto prefix=static_cast<size_t>(colon-input.begin()+1);need(size+prefix+2<=60000);return input.size()>=prefix+size+2;}return !input.empty()&&input.back()==0;}
  void progress(uint64_t now){if(now>=lastProgress+100){event(3,0);lastProgress=now;}}
  void commit(){need(fsync(file)==0,4);struct stat a={},b={};need(!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&S_ISREG(b.st_mode)&&a.st_ino==b.st_ino&&a.st_dev==b.st_dev,4);need(!linkat(dir,tempName.c_str(),dir,finalName.c_str(),0),4);cleanupPart();terminal(5);}
@@ -114,7 +306,7 @@ struct Engine::Runner {
    const auto time=now+static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-epoch).count());
    try{
     for(auto &item:work){auto &c=item.command;using C=lt_session::Command;if(!item.packet.empty())s.receive(item.packet.data(),static_cast<uint32_t>(item.packet.size()),time);
-     else if(c.kind==C::FileOffer)s.offerSource(c,time);
+     else if(c.kind==C::FileOffer||c.kind==C::ImageOffer)s.offerSource(c,time);
      else if(c.request==s.id){if(c.kind==C::FileSave)s.save(c,time);else if(c.kind==C::FileCancel)s.terminal(6);else if(c.kind==C::FileReject)s.terminal(8);}}
     s.tick(time);active=s.id!=0;
    }catch(...){if(s.id){try{s.terminal(7,2);}catch(...){s.host.stop=2;}}}

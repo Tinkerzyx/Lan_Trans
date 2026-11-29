@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 12：连续文件传输修复与图片消息/安全预览，已派发，直接执行。** 先拉最新 main，读取 [独立任务说明](tasks/task-012-macos-images-and-reliability.md)。先修跨 offer 序号错误关联的确定性问题，再补同一窗口图片发送/接收及受限缩略图。Windows 真机 GUI 构建/入口/样本已准备，无需等待额外 Windows 输入；实体用户测试未发生时保留待测，继续独立开发。
+**当前任务 12：Mac 实现与本地验证完成，交 Windows Agent 审阅验收，尚未归档。** 连续授权修正、图片消息/受限预览、实际 Swift/TCP、C11、sanitizer 与原生合成窗口见 [任务说明](tasks/task-012-macos-images-and-reliability.md) 和 handoff 文末。用户报告 Mac 发送约 0.9 KB JSON 导致 Windows 接收端闪退；实际 DLL 针对性探针通过，但真实 WPF 崩溃未复现/解决。Windows Agent 负责核对运行构建、取得崩溃栈并完成实体 GUI 两机验收；不得以合成结果覆盖该失败。
 
 **任务 11 有条件接收：单文件图形实现、原 CI、Windows 共享/C11 与实际文件基线通过。** 原生合成窗口与 64 MiB 测试依据回执；真实 Windows/Mac GUI 文件及连续传输修正尚未验收。见 [接收与发现](tasks/task-011-macos-single-file.md)、[操作卡](macos-app.md) 和 handoff 文末，不能扩大为完整文件产品验收。执行基线为 bcda1ac/19ad7fe 加本轮最新任务文档。
 

@@ -10,6 +10,18 @@ import Foundation
   let client=SessionTransport(),model=ChatModel(client:client);model.ip="127.0.0.1"
   client.onEvent = { e in model.apply(e); if e.kind == 11 && e.fileState != 3 { print("FILE",e.transfer,e.fileState,e.text,e.exitCode); fflush(stdout) } }
   model.connect();spin({model.trustOffer != nil});model.confirm(model.trustOffer!,accept:true);spin({model.ready});precondition(model.canOfferFile)
+  for index in 0..<20 {
+   let source=root.appendingPathComponent("repeat-\(index).bin")
+   model.fileAction(1,path:source.path)
+   spin({model.files.contains{$0.outgoing && $0.name==source.lastPathComponent && $0.state==4}})
+   spin({model.files.contains{$0.name=="repeat-in-\(index).bin" && $0.state==2}})
+   let card=model.files.first{$0.name=="repeat-in-\(index).bin" && $0.state==2}!
+   model.fileAction(2,id:card.id,path:root.appendingPathComponent("repeat-saved-\(index).bin").path)
+   spin({model.files.contains{$0.id==card.id && $0.state==5}})
+  }
+  model.disconnect();spin({!model.active});model.connect();spin({model.ready})
+  model.fileAction(1,path:root.appendingPathComponent("restart.bin").path)
+  spin({model.files.contains{$0.name=="restart.bin" && $0.state==4}})
   for (index,size) in [0,17,65537,64*1024*1024].enumerated() {
    let source=root.appendingPathComponent("Mac 资料 👋 \(index).bin")
    model.fileAction(1,path:source.path)
@@ -40,6 +52,8 @@ import Foundation
     spin({model.files.contains{$0.id==card.id && $0.completed>0}})
     model.draft="文件期间文字 👋";model.send();spin({model.messages.last?.delivery=="送达"})
     model.fileAction(3,id:card.id);spin({model.files.contains{$0.id==card.id && $0.state==6}})
+    model.fileAction(1,path:root.appendingPathComponent("after-cancel.bin").path)
+    spin({model.files.contains{$0.name=="after-cancel.bin" && $0.state==4}})
    } else if name=="disconnect" {spin({model.files.last?.state==3});model.disconnect();spin({!model.active});precondition(model.files.last?.state==6)}
    else {spin({model.files.contains{$0.id==card.id && $0.state==7}},seconds:20)}
   }

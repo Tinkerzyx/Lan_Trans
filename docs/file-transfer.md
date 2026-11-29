@@ -1,6 +1,6 @@
 # 单文件传输合同与 Windows 实际对照
 
-本合同供任务 11 使用，补充 `tests/protocol/file-offer-reference.md` 的六组真实元数据。`tests/ipdict_file_pair.py` 调用实际 Windows DLL，与独立 Python 密码学对端在临时回环端口双向传输合成文件；不是手写协议自测或实体 Mac 验收。运行依赖已有 tests/requirements.txt，用户 app 无 Python 依赖。
+本合同供任务 11/12 使用，补充 `tests/protocol/file-offer-reference.md` 的六组真实元数据。`tests/ipdict_file_pair.py` 调用实际 Windows DLL，与独立 Python 密码学对端在临时回环端口双向传输合成文件；不是手写协议自测或实体 Mac 验收。运行依赖已有 tests/requirements.txt，用户 app 无 Python 依赖。
 
 ## 已执行的两条链路
 
@@ -28,7 +28,7 @@ TCP 与 UDP 使用发送端同一数字端口，属于两个套接字。TCP 源�
 - 0x60：`offerPacket:fileID:offset:900000:aesKeyHex:replayPacket`
 - 0x62：`offerPacket:fileID:900000:aesKeyHex:replayPacket`
 
-本轮 offset 仅支持 0；不支持断点续传时必须明确拒绝非零 offset。0x900000 = AES256 | PACKETNO_IV，FLG 必须带 ENCFILEOPT=0x800；不得悄悄选择 NOENC_FILEBODY=0x04000000。重放序列使用本次 TCP 请求 packet，必须随请求递增；同一授权不能给其他身份或其他 FI 使用。
+本轮 offset 仅支持 0；不支持断点续传时必须明确拒绝非零 offset。0x900000 = AES256 | PACKETNO_IV，FLG 必须带 ENCFILEOPT=0x800；不得悄悄选择 NOENC_FILEBODY=0x04000000。重放序列使用本次 TCP 请求 packet，仅在所属 offer 内检查；不同 offer 的随机请求号无需全局递增。每份授权只能消费一次，不能给其他身份或 FI 使用。当前 generation 的已结束 offer 标识不得复用；共享状态保留至多 4096 个标识，满后明确要求重连，新 generation 清空历史。Mac 本地 offer 单调分配且不回绕；入站去重同样有界且不淘汰后重新接受旧标识。
 
 **Windows 接收普通文件时仍发送 0x62。** 原 recvdlg.cpp 的协议分支就是如此，不能看到 GETDIRFILES 就拒绝普通文件，或因此提前扩展成目录树产品功能。Mac 需要支持实际 Windows v1 TCP 请求，不能只实现 IPDict 请求后宣称双向互通。
 
@@ -58,4 +58,12 @@ v1 请求以 NUL 结尾，前五个冒号字段为 version、**十进制** packe
 
 ## Mac 任务 11 实现对应
 
-Mac 已接入同一个原生 app，操作卡、严格子集/资源限制及原生合成观察见 [macos-app.md](macos-app.md)。共享 FileWire 和 C session 文件 API 使用显式 UTF-8 长度/uint64 元数据；MacFiles 独立串行线程流式处理 TCP/磁盘，实际 Swift 桥接的独立密码学对端双向测试覆盖至 64 MiB。文件体沿既有连续 CTR，无新增 MAC，不声称文件内容已验签；目录树、拖放、图片预览和真实两机由后续/派发端接收验证。
+Mac 已接入同一个原生 app，操作卡、严格子集/资源限制及原生合成观察见 [macos-app.md](macos-app.md)。共享 FileWire 和 C session 文件 API 使用显式 UTF-8 长度/uint64 元数据；MacFiles 独立串行线程流式处理 TCP/磁盘，实际 Swift 桥接的独立密码学对端双向测试覆盖至 64 MiB。文件体沿既有连续 CTR，无新增 MAC，不声称文件内容已验签；任务 12 已补图片专用消息与受限本地预览；目录树、拖放和真实两机仍由后续/派发端接收验证。
+
+## 任务 12 图片与连续授权验证
+
+图片意图来自验签内层 FILE 的 FA：普通文件低位 1 加 `0x01000000`，不是 CMD/EC 的同值位或 clipboard 类型。PNG/JPEG/GIF/BMP，大小大于 0 且不超过 50 MiB；普通 `.png` 的 FA=1 仍不生成预览。发送 0x62 文件头携带同一属性。接收先由用户保存，随后只对本地文件做系统 ImageIO 受限缩略图；内容类型须与原 offer 扩展名一致，解码失败保留已保存原字节，不声称内容已验签。资源边界见 macos-app.md。
+
+确定性 C11 回归在旧共享实现上首先断言失败（新 offer 101/request 12 小于旧 offer 100/request 900000），修复后通过；旧 offer 请求不能取新文件，同 offer 重放、错 FI/身份、过期仍拒绝。实际 Swift session/TCP 独立密码学对端覆盖 20 组交替双向（40 份）、空文件、下降请求号、取消重发、对端 TCP 重启及断开重连；不是实体两机验收。
+
+用户报告 Mac 发约 0.9 KB JSON 时 Windows 接收端闪退。实际 Windows DLL 合成 900 字节 JSON/空 BODY/短 0x62 头探针已在 CI 46288446290 通过，但不经过 WPF 接收界面，没有复现或解决该真实闪退。精确运行构建与 Windows 崩溃栈仍待 Windows Agent 调查，不能以协议探针通过关闭问题。

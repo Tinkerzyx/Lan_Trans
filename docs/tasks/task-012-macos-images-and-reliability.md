@@ -1,6 +1,6 @@
 # 任务 12：连续文件传输收口与图片消息
 
-状态：**已派发，直接执行**。先拉最新 main，读取 AGENTS.md、handoff.md 文末、macos-app.md、file-transfer.md 和本任务。任务 11 的原实现 bcda1ac / 回执 19ad7fe 已完成 Windows 源码审阅、原 CI 独立查验、MSVC/C11 和真实 Windows 加密文件基线检查；图形单文件功能有条件接收，下面的连续传输问题及实体双机仍未验收。不要把已有合成对端测试写成真实 Windows/Mac GUI 已通过。
+状态：**Mac 实现与本地验证完成，交 Windows 审阅；未归档，真实 JSON 接收闪退与两机 GUI 验收仍待解决。** 原始派发要求如下。先拉最新 main，读取 AGENTS.md、handoff.md 文末、macos-app.md、file-transfer.md 和本任务。任务 11 的原实现 bcda1ac / 回执 19ad7fe 已完成 Windows 源码审阅、原 CI 独立查验、MSVC/C11 和真实 Windows 加密文件基线检查；图形单文件功能有条件接收，下面的连续传输问题及实体双机仍未验收。不要把已有合成对端测试写成真实 Windows/Mac GUI 已通过。
 
 ## 先修：授权序号不能错误地跨文件绑定
 

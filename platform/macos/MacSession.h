@@ -12,7 +12,7 @@ enum { LT_MS_DISCONNECT=0,LT_MS_CANCEL=1,LT_MS_INPUT_CLOSED=2 };
 typedef struct LT_MSEvent {
  uint64_t sequence,generation,request;
  uint64_t transfer,total,completed;
- uint32_t file_state,direction;
+ uint32_t file_state,direction,file_attribute;
  uint32_t kind,packet,length,phase;
  int32_t exit_code;
  uint32_t peer_id_length,name_length;
@@ -47,8 +47,8 @@ int32_t LT_MSDisconnect(LT_MSession *,uint64_t generation,uint32_t reason);
 int32_t LT_MSStatus(const LT_MSession *,LT_MSSnapshot *out);
 int32_t LT_MSPeek(const LT_MSession *,LT_MSEvent *out,uint8_t *bytes,uint32_t capacity,uint32_t *written);
 int32_t LT_MSConsume(LT_MSession *,uint64_t sequence);
-/* File operations: 1 offer source, 2 save incoming, 3 cancel, 4 reject.
-   Absolute UTF-8 path copied for 1/2; nil/0 for 3/4. No overwrite supported.
+/* File operations: 1 offer source, 2 save incoming, 3 cancel, 4 reject, 5 offer image.
+   Absolute UTF-8 path copied for 1/2/5; nil/0 for 3/4. No overwrite supported.
    At most one active transfer, max 64 GiB, 32KiB streaming blocks.
    File event states: 1 offered-out,2 offered-in,3 transferring,4 sent (no
    remote-disk acknowledgement),5 saved locally,6 cancelled,7 failed,8 rejected.

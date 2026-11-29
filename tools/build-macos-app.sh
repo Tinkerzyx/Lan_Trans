@@ -19,7 +19,7 @@ for source in "${sources[@]}"; do
 done
 ar rcs "$output/libLanTransSession.a" "${objects[@]}"
 swift_sanitizer=; if [[ -n "${LANTRANS_SANITIZER_FLAGS:-}" ]]; then swift_sanitizer=-sanitize=address; fi
-swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library ${swift_define:+$swift_define} ${swift_sanitizer:+$swift_sanitizer} -import-objc-header "$header" "$root/macos/SessionTransport.swift" "$root/macos/ChatModel.swift" "$root/macos/LanTransApp.swift" "$output/libLanTransSession.a" -lc++ -framework Security -framework CoreFoundation -framework IOKit -framework SwiftUI -framework AppKit -o "$app/Contents/MacOS/LanTrans"
+swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library ${swift_define:+$swift_define} ${swift_sanitizer:+$swift_sanitizer} -import-objc-header "$header" "$root/macos/SessionTransport.swift" "$root/macos/ImagePreview.swift" "$root/macos/ChatModel.swift" "$root/macos/LanTransApp.swift" "$output/libLanTransSession.a" -lc++ -framework Security -framework CoreFoundation -framework IOKit -framework ImageIO -framework CoreGraphics -framework SwiftUI -framework AppKit -o "$app/Contents/MacOS/LanTrans"
 version="$(tr -d '\r\n' < "$root/VERSION.txt")"
 python3 - "$app/Contents/Info.plist" "$version" "$identifier" <<'PY'
 import plistlib,sys

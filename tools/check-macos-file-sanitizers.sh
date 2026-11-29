@@ -11,3 +11,5 @@ for source in "${sources[@]}"; do
 done
 ar rcs "$output/libFileSession.a" "${objects[@]}"
 LANTRANS_FILE_LIBRARY="$output/libFileSession.a" LANTRANS_SWIFT_ASAN=1 bash "$root/tools/check-macos-files.sh"
+
+LANTRANS_FILE_LIBRARY="$output/libFileSession.a" LANTRANS_SWIFT_ASAN=1 bash "$root/tools/check-macos-images.sh"

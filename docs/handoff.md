@@ -589,3 +589,53 @@ Windows 自身准备已完成：tools/Prepare-Gui-Acceptance.ps1 在独立 build
 Mac 端已增加 Windows 实际 DLL 的针对性探针：tests/ipdict_file_pair.py 追加 900 字节合成 JSON 及空文件，使用 Mac 的空 BODY、未补零尺寸、仅 MT 的短 0x62 头和原连续 CTR 流，对照原测试非空 BODY/完整头。只用合成内容，无用户文件。该探针等待云端 Windows 执行，Mac 本机不能运行 Windows DLL；源码语法检查已通过。若不能复现，真实 WPF/实例版本/Windows 崩溃记录仍需 Windows 派发端核对，不宣称用户问题已修。
 
 与此同时任务12的共享连续授权修复和图片功能在本机继续进行，尚未作为本节交付完成。后续实现/检查和本次探针云端结果另行回填。
+
+## Mac 任务 12 交付：连续授权与图片消息（2026-11-29，America/Los_Angeles）
+
+执行输入 main/5823aae，期间只读拉取确认无其他新派发；先前针对 JSON 的探针单独提交为 27d34f2da16583b7732c19bef73f461f26147016。Mac 本轮实现、本地检查与原生合成观察完成，交 Windows Agent 审阅；**没有关闭用户报告的 Windows 接收闪退，也没有通过实体 GUI 两机验收**。不将本机独立密码学对端写成 Windows DLL 或 WPF。
+
+### 授权修正与实现
+
+先新增真正 C11 GrantScopeTests，在旧实现上确定性断言失败，exit 134（grant-before.log）：A offer=100/request=900000，B offer=101/request=12 被错误拒绝。修正后共享与实际 Swift/TCP 均通过。LT_FGrantEnd 清当前授权及请求号，保留当前 generation 用过的 offer 标识；新 offer 不要求请求号全局递增，旧 offer 不可复用。同 peer/key、generation/transfer/FI、120 秒时限、有效模式、签名、公钥/pin、一次消费继续检查。出站 offer 单调且不回绕；入站/出站各最多 4096 个历史标识、不淘汰后重收，达到上限明确要求断开重连。解析/授权拆为命名多行函数，修正旧测试和当前协议合同。
+
+新增 Mac 同窗口“发送图片…”：FILE/FA=1|0x01000000（不混用 CMD/EC/clipboard），PNG/JPEG/GIF/BMP，非空≤50 MiB；普通 FA=1 的 PNG 仍无预览。C ABI 用固定宽度 attribute 和操作5，经后台文件线程沿原签名/加密通知、CBC 请求及连续 CTR 文件体。接收先明确保存，再从本地文件后台预览；损坏内容仍显示已保存并说明预览失败。所有原始字节、防覆盖、路径固定、自有 .part 清理继续保持。CTR 无 MAC/内容签名的事实未变。
+
+ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O_NOFOLLOW、真实类型匹配扩展名；边长16384、总像素4000万、帧数512；缩略图最大512边、独立RGBA≤1MiB。一个串行后台解码、最多8个待处理，缓存16张/16MiB；淘汰同步清放大视图引用。数据提供器单读64KiB/累计128MiB、五秒读取软时限与取消检查；不能硬中断已进入的系统解码调用，不作绝对CPU时限承诺。取消/断开/关窗/新generation丢弃迟到结果，断开清预览。无远端URL、自动下载、外部应用或磁盘图片缓存。
+
+### 实际命令、退出码与证据
+
+环境 macOS27.0 arm64、独立CLT Clang21/Swift6.4.2、SDK27.2，编译最低macOS12；无新安装、无完整Xcode/第三方用户运行库。开发oracle复用已有 build/crypto-python。日志统一 build/macos-task12-5823aae/，以下均实际退出0：
+
+- `bash tools/check-macos.sh --swift`、`bash tools/check-discovery.sh`；toolchain-swift.log/discovery.log。
+- `bash tools/check-portable.sh`；含共享codec/图片位/4096授权边界、真正C11及新下降请求号回归；grant-after.log/portable.log。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python"` 下依次 check-macos.sh、check-lan-launcher.sh、check-identity-launcher.sh、check-macos-identity.sh、check-macos-crypto.sh、check-macos-chat.sh（均 bash tools/…）；regression.log。原密码学参考/完整能力/真实系统密钥/严格存储/两Mac进程/诊断恢复/CLI入口通过。
+- 同Python环境 `bash tools/check-macos-app.sh`；app.log。普通/test app、旧Swift模型与实际桥接、C11、文件和图片链路、正常包/签名/系统依赖/官方七帧图标/中文空格路径复制/生命周期通过。
+- 同Python环境 `bash tools/check-macos-files.sh` 与 `bash tools/check-macos-images.sh`；files.log/images.log，分别也被完整app入口纳入。
+- `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh` 和同flags check-session-lifecycle.sh；shared-lifecycle-sanitizers.log。
+- 同Python环境 `bash tools/check-swift-model-sanitizers.sh`；swift-model-sanitizers.log；`bash tools/check-macos-file-sanitizers.sh`；files-images-sanitizers.log。后者实际C++session用ASan/UBSan、Swift模型/Transport用ASan，文件与图片双链路无sanitizer报错。普通app未链接这些运行库。
+
+文件实传包含20组交替双向（40份，含空/17字节）、固定高低请求号、A旧请求无法读取B、取消后新offer、同身份对端TCP关闭重启及断开重连；原0/17/65537/64MiB内容与hash、v1 CBC/现代请求、错身份/FI/签名/钥/套件/填充/offset/明文/重放拒绝、EOF/坏头/源变化/重名竞态/超时/拒绝/聊天并发均保持。大于64MiB内容未测，64GiB是运行边界而非实传结论。
+
+图片实际系统生成PNG/JPEG/双帧GIF/BMP双向字节核对，FA与普通PNG区分；2048×1536 PNG缩到512、恰好50MiB有效图、零/超过50MiB、513帧、伪装扩展名、损坏、超边长/4000万像素、符号链接、网络URL、队列8上限与取消。模型故意投递断开/重连/关窗后迟到结果，缓存16张/16MiB与放大引用淘汰通过。接收损坏图保留原始文件且不生成预览，取消图无最终/.part残留。
+
+开发过程中曾用错CGDataProvider的Swift构造标签，改用directInfo后编译/全部测试通过；初始负例测试资源编码/队列时序已收口，不隐藏为用户故障归因。唯一预期失败为修复前确定性回归；最终无未解决自动检查失败。
+
+### 原生窗口与普通产物
+
+通过原生UI工具实际操作独立测试app/隔离密钥/回环合成对端：图片选择、发送、查看预览；入站卡明确保存后预览；损坏12字节文件保存后提示类型不符而不崩；1MiB图片在32768字节时点取消，状态已取消、对端TCP关闭；断开后预览按钮全部清除，最后关窗并由应用清单确认测试进程退出。没有操作真实Windows窗口或接管系统权限。
+
+发送与保存PNG的SHA-256均为70784cec87a89e1977746ba3223ed52442446a717bbca1ceb6b0844bce8b8f96，磁盘损坏图12字节，取消目标及.part不存在。证据ui/result.json、window-preview.png/window-images.png；仅合成截图 docs/images/task12-native-images-synthetic.png 入Git。异步预览出现后有时需向下滚动，此次未改自动滚动；不是冻结或传输失败。
+
+正常产物 build/macos-app/LanTrans.app 与 LanTrans-macOS.zip（本地ad-hoc，非正式签名/公证发布），唯一VERSION仍0.3.4，无升版。app不需终端/Python/Node/开发依赖，未替换或强关用户正在运行的旧普通app。Mac操作卡已更新为Windows GUI启动器与图片入口。
+
+### Windows JSON 闪退：检查结果与明确交接
+
+用户实际失败：Mac发送很小、约0.9KB的JSON，Windows接收端闪退。精确文件名/内容未取得，未上传用户文件；失败时点（通知/点保存/写盘）、实际运行EXE/版本、启动入口和崩溃栈仍未知。此问题**未修复、未实机复现**，不能归因于已修的跨offer序号，也不能用图片功能成功抹掉。
+
+针对性实现27d34f2的原 [CI 46288446290](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46288446290) 已核对精确head与两项job/所有步骤completed/success。新增tests/ipdict_file_pair.py实际Windows DLL用900字节合成JSON、Mac式空BODY和未补零尺寸/仅MT短0x62头、空文件均通过；不是WPF文件保存界面，无法证明用户崩溃消失。JSON探针与任务12代码提交的CI分别记录。
+
+**交给Windows Agent的本步后续职责**：拉本轮实现及回执，审共享/C11/MSVC与图片位；核对用户实际运行路径/版本是否为Start-Windows-Gui-Test.cmd对应的新EXE，保留旧实例不强杀；在Windows本机取对应时段Application事件1000/1001/1026或转储/调试栈，先定位原生引擎还是WPF异常，再修并补针对性回归。原始路径/身份/用户内容仅留本机，仓库只记脱敏原因、命令及结果。不是要求用户跑Mac终端或重复编译。
+
+真实GUI两机文字/17字节/空文件/中文名/1MiB/连续三次/取消/双方新offer/图片往返，均无本轮完整成功记录；先调查已报告失败再组织验收。旧任务8 CLI双方文本送达/指纹一致的历史证据不扩为当前GUI验收。目录/拖放/多选/自动联系人/磁盘历史/睡眠换网长期/全部系统/正式分发仍后续独立项，打印最后。
+
+本轮精确实现SHA、原双平台CI与artifact索引在最终云端回执补齐。
