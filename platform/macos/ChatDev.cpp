@@ -72,7 +72,7 @@ int run(int argc,char **argv){
    fd_set readers;FD_ZERO(&readers);FD_SET(socket.fd,&readers);if(stdinOpen)FD_SET(STDIN_FILENO,&readers);timeval wait={0,50000};const auto selected=select(socket.fd+1,&readers,nullptr,nullptr,&wait);if(selected<0){if(errno==EINTR)continue;throw std::runtime_error("socket select 失败");}
    if(stdinOpen&&FD_ISSET(STDIN_FILENO,&readers)){
     char buffer[1024];const auto count=read(STDIN_FILENO,buffer,sizeof(buffer));if(count<=0){stdinOpen=false;report.reason="input_closed";report.exit=130;break;}
-    for(ssize_t i=0;i<count;++i){if(buffer[i]!='\n'){require(input.size()<LT_CHAT_BODY,"输入超过 16 KiB");input+=buffer[i];continue;}if(!input.empty()&&input.back()=='\r')input.pop_back();if(input=="/quit"){report.reason="quit";report.exit=0;cancelled=1;break;}
+    for(ssize_t i=0;i<count;++i){if(buffer[i]!='\n'){require(input.size()<LT_CHAT_BODY,"输入超过 16 KiB");input+=buffer[i];continue;}if(!input.empty()&&input.back()=='\r')input.pop_back();if(input=="/quit"){report.reason=chat?"quit":"quit_before_ready";report.exit=chat?0:3;cancelled=1;break;}
      if(asking){if(input!="yes"){report.reason="trust_declined";report.exit=130;cancelled=1;break;}store.accept(peer,lt_chat::exportPublic(offered.get()));trusted=std::move(offered);ready();}
      else if(chat){uint32_t id=0;const auto status=LT_ChatSend(chat.get(),reinterpret_cast<const uint8_t *>(input.data()),static_cast<uint32_t>(input.size()),clockMs()-start,&id);if(status)std::cout<<"发送被拒绝（格式、队列或包号限制），代码 "<<status<<std::endl;}
      else std::cout<<"等待目标发现/密钥交换，尚未发送。"<<std::endl;input.clear();}

@@ -12,7 +12,7 @@
 2. 在 Mac 双击 `tools/Start-Mac-Chat-Test.command`，填写 Windows Wi-Fi/以太网的 IPv4。启动器自动构建，只使用 CLT/系统框架，不要求用户安装 Python、额外密码学库或输入编译命令。
 3. 首次显示对端公钥 SHA-256 指纹和首次使用信任说明。核对后明确输入 `yes` 才保存并允许聊天；其他输入、EOF 或 Ctrl+C 均不会伪造接受。公钥交换未签名，首次使用信任不等于已认证硬件身份。
 4. 出现 READY 后输入一行中文/表情文本，观察待发和送达。在 Windows 联系人中向 `LanTrans Mac CHAT DEV` 发送一条，核对 Mac 收到文本。送达是未签名 v1 传输回执，不代表已读或密码学收件证明。
-5. `/quit` 正常退出，Ctrl+C 取消，默认最多 10 分钟，程序硬上限 15 分钟。保存 `build/chat-test-*/report.txt` 和 `launcher.txt`，由 Windows Agent 分别记录两端 UI 的用户观察；自动计数不能代替 Windows 窗口观察。
+5. READY 后 `/quit` 正常退出；READY 前退出记 quit_before_ready/3（未完成），Ctrl+C 取消为 130。默认最多 10 分钟，程序硬上限 15 分钟。保存 `build/chat-test-*/report.txt` 和 `launcher.txt`，由 Windows Agent 分别记录两端 UI 的用户观察；自动计数不能代替 Windows 窗口观察。
 
 端口占用、密钥损坏、权限错误、同 ID 换钥会明确失败；不会自动降级为明文，不会自动覆盖开发密钥。此类错误先交给 Agent 审查，不能靠删除存储或反复接受新指纹冒充连续身份验收。
 

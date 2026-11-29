@@ -6,7 +6,7 @@
 
 `upstream/ipmsg-master/src/msgmng.cpp` 的 `ResolveMsg` 首先尝试 IPDict，之后才走冒号分隔 v1 路径。`sendmsg.cpp` 的 `MakeMsgPacket` 在对端宣告 `IPMSG_CAPIPDICTOPT` 且 `cfg->IPDictEnabled()` 为真时选择 IPDict；否则选择 v1。`cfg.h` 将 IPDict 可用性关联到 SHA-256 签名能力。不能把 v1 测试成功当作全部现代 Windows 双端协议已覆盖。
 
-IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。任务 2 已实现下述无加密基础序列化，并对照八个 Windows 上游参考向量；Windows 现已交付签名覆盖/加密封装的真实方法参考，见 `tests/protocol/crypto-reference.md`。对应共享密码学实现由任务 6 接续，生产消息语义尚未交付，不宣告现代跨机聊天互通。
+IPDict 入口为 `InitIPDict`、`EncIPDict`、`DecIPDict`、`ResolveDictMsg` 和 `SignIPDict`。已确认字典字段包括 `VER`、`PKT`、`UID`、`HID`、`CMD`、`FLG`、`STAT`、`BODY`、`NCK`、`GRP`、`FILE`；加密/签名字段包括 `EF`、`EI`、`EK`、`EB`、`PUBE`、`PUBN`、`EC`、`SIGN`。任务 2/6 已交付共享基础编解码、签名/加密封装及系统适配，真实 Windows 参考见 `tests/protocol/crypto-reference.md`。任务 7 交付 CHAT DEV 会话，任务 8 已验收一次用户辅助的真实双向加密文本往返；语义/证据分别见 ipdict-chat-contract.md 和任务 8，尚非正式 Mac 产品或完整附件协议。
 
 ## IPDict 无加密基础格式（任务 2）
 
@@ -112,4 +112,4 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 
 `tests/protocol/v1-packets.txt` 为从现有编码规则和独立对端测试构造的七个固定 hex 样本，**不是 Windows 抓包**：发现、多 NUL 元数据、中文表情/冒号/换行、回执、图片 offer、文件请求、目录请求、uint32 边界。C++ 测试还验证逐字节截断、坏数字、溢出、空字段、空指针和失败输出清零。检查不依赖完整 Xcode。
 
-同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。共享实现目前完成无加密基础编解码与发现；签名/加密封装的 Windows 参考已通过 `tests/export-crypto.ps1` 交付，Mac 实现按任务 6 接续，附件目录流向量后续独立安排。任务 4/5 的真实双机定向发现与重复启动身份已验收，广播、加密消息和真实文件互传仍未验收；不宣告协议合同已全部完成。
+同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。共享实现已有基础编解码、发现、密码学与文本会话；Windows 参考和 Mac 反向输入由 tests/export-crypto.ps1 验证，附件目录流向量后续独立安排。任务 4/5 的真实双机定向发现/重复启动身份及任务 8 一次真实双向加密文本已验收；广播、长期恢复和真实文件互传仍未验收，不宣告协议合同已全部完成。

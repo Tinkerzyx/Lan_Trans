@@ -104,7 +104,15 @@ class Harness:
 
 def main(binary):
     with tempfile.TemporaryDirectory(prefix='lantrans-chat-') as tmp:
-        base=Path(tmp).resolve();h=Harness(binary,base/'dev')
+        base=Path(tmp).resolve()
+        unready=Harness(binary,base/'quit-unready')
+        try:
+            report=unready.stop(expected=3)
+            assert report['reason']=='quit_before_ready' and report['trust']=='0'
+            assert report['verified_incoming']=='0' and report['correct_receipts']=='0'
+            print('PASS quit before READY returns incomplete status without success evidence')
+        finally:unready.close()
+        h=Harness(binary,base/'dev')
         try:
             h.handshake();private=hashlib.sha256((h.root/'private.der').read_bytes()).digest()
             assert h.root.stat().st_mode&0o777==0o700
