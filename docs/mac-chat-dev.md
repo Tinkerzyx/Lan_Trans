@@ -6,6 +6,8 @@
 
 此操作卡供 Windows Agent 接收代码后安排真机验证；自动回环通过不等于实体双机成功。
 
+任务 7 代码已由派发端接收；当前真实测试按 [任务 8 操作卡](tasks/task-008-real-chat.md) 执行。Windows 双击 `tools/Start-Windows-Chat-Test.cmd`，会显示本机 IPv4 和正在运行客户端的公钥指纹；与 Mac 的 64 字符 SHA-256（PKCS#1 DER）逐一核对后再输入 yes。指纹工具仅读取公开公钥，不读取私钥/配置。若首次确认尚未操作，保持未观察状态。
+
 1. 两台机器同步同一提交。保持 Windows LanTrans 正常运行，先结束此前 Mac 发现探针以释放 2425；工具不会关闭其他程序或改防火墙。
 2. 在 Mac 双击 `tools/Start-Mac-Chat-Test.command`，填写 Windows Wi-Fi/以太网的 IPv4。启动器自动构建，只使用 CLT/系统框架，不要求用户安装 Python、额外密码学库或输入编译命令。
 3. 首次显示对端公钥 SHA-256 指纹和首次使用信任说明。核对后明确输入 `yes` 才保存并允许聊天；其他输入、EOF 或 Ctrl+C 均不会伪造接受。公钥交换未签名，首次使用信任不等于已认证硬件身份。

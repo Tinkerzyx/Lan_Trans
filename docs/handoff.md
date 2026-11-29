@@ -10,6 +10,12 @@
 
 ## 当前工作
 
+**最新接收/派发（Windows，2026-11-29）：任务 7 代码与自动检查通过；当前执行任务 8，真实双机聊天验收，尚未操作。** 已同步并审阅 `b842a87` / `b5a6aff`，API 独立核实 CI 46231840247 精确实现 SHA、completed/success、两平台成功。本机 portable 运行回归/Chat MSVC C++17/C11 编译及实际 Windows `ipdict_chat_pair.py` 均退出 0，日志为 build/task7-windows-portable.log、task7-windows-chat-acceptance.log。Mac 本机/sanitizer 依据回执，不冒称 Windows 执行 Mac 交互。
+
+Windows 侧补齐首次信任的实际核对工具：`Start-Windows-Chat-Test.cmd` 复用原启动器的 Chat 分支，列出 IPv4、打开/提示客户端，再由 `Get-Local-Chat-Fingerprint.ps1` 向本机监听端口请求公开公钥（AUTORETOPT、回环临时 socket、限时），计算与 Mac 相同 PKCS#1 DER SHA256。不读私钥、不改配置、不关其他进程；原发现入口默认语义保留。`tests/local_key_fingerprint.py` 已用真实 Windows 引擎与独立 DER/SHA256 检查一致，沉默/错来源/坏公钥无输出，日志 build/task8-windows-fingerprint-final.log；新检查已加入 Windows CI，本提交的最终 CI 另行接续记录。
+
+任务 8 入口为 `docs/tasks/task-008-real-chat.md`：Mac Agent 先同步/只读准备，用户分别双击 Windows/Mac 入口，实际核对指纹并确认、各发一条文本，保存本机报告和两端观察；未执行时不写为成功。没有待补的协议/依赖输入，无需安装新环境、打印/附件或正式 GUI。真实身份/公钥/IP/正文/截图留本机，公开回执仅摘要。下方历史派发以本条最新状态为准。
+
 **最终接收/当前派发（2026-11-29）：任务 6 已通过并归档，任务 7 可直接执行。** 已独立核实 `aff2cb6c5d9b72b050efd7ce28e8bbd4ab0333de` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) completed/success，两平台全部检查 success。覆盖 EC 完整能力的 Mac Verify/Open 及范围/篡改检查、Windows 真实引擎对各参考的验收、实际现代聊天协商/双向加密文本/去重/重试/回执，原有产品及共享/身份/启动器回归保持通过。摘要 build/task6-ci-final.json，本机最终 build/task6-windows-final.log、task6-windows-portable-final.log、task7-windows-chat-reference.log 均成功。Mac 原 sanitizer 依据回执，新小改由普通 CI 验证，不冒称派发端执行 Mac 本机检查。
 
 执行入口：`docs/macos-agent-task.md` → `docs/tasks/task-007-chat-dev.md`。任务 7 输入齐备，无需等 Windows 补材料；先实现独立 CHAT DEV 会话与用户终端入口并回传审阅，之后再邀请用户做一次真实双向聊天。当前用户无需操作。本条为最新状态，下方“修正 CI 待确认”等为历史记录；本次仅状态/文档澄清，skip ci，无版本变动。

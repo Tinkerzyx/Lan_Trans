@@ -1,6 +1,6 @@
 # 任务 7：可参与的双向加密文本聊天开发入口
 
-状态：**Mac 实现、本机全量普通/sanitizer 与双平台 CI 全部通过，已回传待 Windows 派发端接收。** 先同步本提交，读取 AGENTS.md、development.md、handoff.md、ipdict-crypto.md、`docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。任务 6 的 EC 兼容修正和补充参考随本派发提交提供，不需等待 Windows 再准备输入。
+状态：**Windows 派发端代码/自动检查接收通过（2026-11-29）；实体双机聊天按任务 8 执行，尚未验收。** 原实现 `b842a87` / 回执 `b5a6aff`，接收依据见文末。先同步并读取仓库规定文档，不将代码接收扩大为真实双机聊天通过。
 
 派发基线验证：`aff2cb6` 的 [双平台 CI 46227820881](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46227820881) 已全部通过，含 EC 兼容修正与实际 Windows 现代聊天对照。同步 main 的最终记录提交后直接开始本任务，先交实现再安排用户真机操作。
 
@@ -40,3 +40,11 @@
 ## Mac 实现回传（2026-11-28，America/Los_Angeles）
 
 已实现共享 Chat C ABI、系统 RSA 生成/导出、严格隔离存储/固定公钥、单目标 CHAT DEV UDP 会话和双击启动器。普通/ASan/UBSan、假时钟/C11/独立 Python 对端/两个 Mac 进程/存储与启动器检查均通过；本轮不连接用户 Windows 或要求用户先手动测试。详见 `docs/mac-chat-dev.md` 操作卡与合同、`docs/handoff.md` 任务 7 的实际命令/日志/范围。运行提交 `b842a87` 的 [双平台 CI 46231840247](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46231840247) 已全部 success，含新 Mac 检查、Windows 实际引擎聊天对照及 Chat 的 MSVC/C11 编译。原始证据为 `build/macos-task7-1f5ee23/ci-result.json`，最终回执见 handoff 同节末尾。Windows 派发端本机/实体聊天结果留给派发端，不预填成功。
+
+## Windows 代码接收（2026-11-29）
+
+已快进至 `b5a6aff`，审阅共享 Chat 的先认证再投递、字段/UTF-8 限制、固定端点/身份/原包号回执关联、缓存重试、去重冲突与有界队列/时间；检查 Mac 密钥生成/导出、no-follow/权限/原子不覆盖/损坏拒绝、首次明确确认/换钥阻断、socket 来源/截断/限频和终端退出报告。未发现阻止进入用户辅助试聊的代码问题。
+
+本机 `tools/check-portable.ps1` 退出 0，既有共享运行回归与 Chat C++17 `/W4 /WX`、真正 C11 编译通过；`python tests/ipdict_chat_pair.py` 退出 0，实际 Windows 引擎公钥协商、双向加密签名/完整 EC、重复抑制、同包重试和回执关联保持通过。日志为 build/task7-windows-portable.log、task7-windows-chat-acceptance.log。通过 GitHub API 独立核实 `b842a876dd4709cabd51226a02d6cadf8621a099` 的 CI 46231840247 completed/success，两平台全部通过。Mac 本机/sanitizer 按回执接收，未冒称此 Windows 执行了 Mac API/交互。
+
+为首次信任提供可操作的核对依据，派发端新增 Windows 聊天启动入口与本机公钥指纹工具：实际监听客户端只读 GETPUBKEY，独立 DER/SHA256 验证一致；沉默、错误来源和畸形公钥均不返回指纹。工具及本轮 CI 结果接续记录。用户测试任务见 `task-008-real-chat.md`，不需继续开发新协议即可开始准备。

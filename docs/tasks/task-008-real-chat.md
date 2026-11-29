@@ -1,0 +1,33 @@
+# 任务 8：用户辅助真实 Windows/Mac 加密聊天验收
+
+状态：**已派发，进入用户辅助真机阶段，尚未执行。** 同步本任务及 Windows 指纹工具，读取 AGENTS.md、handoff.md、`docs/mac-chat-dev.md`。任务 7 接收依据见其文末；不能预填实体聊天通过。
+
+## 目标与现有输入
+
+用户在真实局域网中，用现有 Windows 客户端与 Mac CHAT DEV 各发一条测试文本，核对联系人、首次公钥指纹、内容与传输回执。无需新协议、文件功能、正式 GUI、完整 Xcode 或重复创建环境。两个 Mac 回环/CI 不能代替实体观察。
+
+Mac 入口：`tools/Start-Mac-Chat-Test.command`。Windows 新入口：`tools/Start-Windows-Chat-Test.cmd`，列出 IPv4、打开/提示现有客户端并显示本机公钥指纹。指纹工具仅向 127.0.0.1:2425 发 GETPUBKEY/AUTORETOPT，计算 PKCS#1 DER 公钥 SHA-256；不读取私钥、发送聊天或修改客户端配置，已经真实 Windows 引擎与独立 DER/SHA256 对照验证。
+
+## Mac Agent 的准备
+
+保留修改并同步，确认提交号、入口执行权限/LF/语法和构建可用，不安装已具备的依赖，不提前连接此前用户的 Windows IP。旧 TEST/REAL DEV 探针需结束，CHAT DEV 独占 Mac UDP 2425；如占用，指导用户在旧窗口退出，不杀无关进程、不启用端口共享掩盖。首次信任必须用户核对后输入 yes；继续遵守 Terminal 工具限制，不能自动接受或绕过拒绝。
+
+准备完成后协助用户按下卡执行、读取本机报告。未发生的步骤明确待执行，不能把未观察原生 UI 写成已经成功或失败。
+
+## 用户操作卡
+
+1. 两台电脑同一普通 LAN、保持唤醒。Windows 双击 **tools/Start-Windows-Chat-Test.cmd**，保持 LanTrans 运行，记下 Wi-Fi/以太网 IPv4 和窗口的 64 位公钥 SHA-256 指纹。不要选 WSL/虚拟网卡。工具报错时保留错误交回 Windows Agent，无需自行编译或改防火墙。
+2. Mac 双击 **tools/Start-Mac-Chat-Test.command**，填写上述 Windows IP。初次出现公钥指纹时，与 Windows 的 64 字符完整比对，相同才由用户输入 **yes**。不同时停止，不删除密钥或盲目接受新指纹。已固定同一公钥会直接 READY，记录是否首次确认。
+3. Mac **READY** 后，Windows 找到 **LanTrans Mac CHAT DEV**（不是旧 TEST/REAL DEV 条目），发送 `WIN->MAC 任务8：你好 👋`。确认 Mac 显示同样内容，Windows 显示送达。
+4. Mac 输入 `MAC->WIN 任务8：收到 👋`、回车。确认 Windows 同一联系人/会话收到同样文本，Mac 显示 **送达 #包号**；待发或超时不算送达。
+5. 保存 Windows 会话截图或如实文字观察，以及 Mac 接收/送达观察和时间。Mac 输入 **/quit** 正常结束；保留本轮 `build/chat-test-*` 中 `launcher.txt`、`report.txt`、`build.log`。默认最多 10 分钟，未完成则如实记录。
+
+无需用户编译或安装 Python。Mac report 的 windows_ui=not_observed 保持原样，用户反馈另存本机 user-observation.json，不伪装成自动视觉证据。
+
+## 判定与回传
+
+报告应 discovery/key_exchange/trust=1、verified_incoming>=1、correct_receipts>=1、exit=0、reason=quit；再结合用户确认双方内容正确且均送达，才能接收一次真实双向加密聊天。只有 READY/退出 0 不算成功。真实身份、公钥/指纹、目标 IP、正文和截图留本机；公开交接仅提交比较布尔值、计数/阶段、源提交、路径及观察来源。
+
+超时、换钥、端口占用、权限、路由或取消时保留原错误/已有报告交派发端，不自动改防火墙/网络、覆盖删除存储、重置 Windows 密钥或降级明文“通过”。退出 130 与成功/失败分开记录。
+
+Mac Agent 提交准备/运行步骤、用户观察原话摘要、两侧收到/送达、指纹匹配或已固定情况、报告计数、源提交和未覆盖范围。如果用户未操作，完成准备并明确交回等待用户，不声称测试执行过。本项只证明当前 LAN/当前两设备的一次文本往返，不扩展到系统重启/换网/睡眠、长期在线、完整身份认证、附件或正式产品。派发端接收后再推进下一任务。

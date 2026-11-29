@@ -60,6 +60,8 @@ Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-
 
 ## CI 与发布
 
+真实双机聊天的准备/操作见 `docs/tasks/task-008-real-chat.md`。Windows 新入口 `tools/Start-Windows-Chat-Test.cmd` 会显示正在运行客户端的公钥指纹，Mac 使用 `tools/Start-Mac-Chat-Test.command` 核对并确认后聊天。Windows 指纹工具的独立检查为 `python tests/local_key_fingerprint.py`，仅开发测试需 Python，用户双击入口不需 Python。此项不等于已经完成实体互通。
+
 共享协议实现可单独检查：Windows 使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-portable.ps1`，Mac 使用 `bash tools/check-portable.sh`。Windows 入口以 MSVC `/W4 /WX` 编译 v1、IPDict 和真正的 C11 调用程序；Mac 入口支持已有 sanitizer 参数。二者均读取同一组固定参考样本。
 
 IPDict 密码学参考使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tests/export-crypto.ps1`，依赖已有 Windows 构建产物和 tests/requirements.txt。它调用实际 Windows 签名/封装/解封装方法并由独立 Python 双向验证，固定输入说明及 Mac 回传验收方式见 `tests/protocol/crypto-reference.md`；工具与公开合成测试密钥不进入正式客户端。
