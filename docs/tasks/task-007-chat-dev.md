@@ -48,3 +48,5 @@
 本机 `tools/check-portable.ps1` 退出 0，既有共享运行回归与 Chat C++17 `/W4 /WX`、真正 C11 编译通过；`python tests/ipdict_chat_pair.py` 退出 0，实际 Windows 引擎公钥协商、双向加密签名/完整 EC、重复抑制、同包重试和回执关联保持通过。日志为 build/task7-windows-portable.log、task7-windows-chat-acceptance.log。通过 GitHub API 独立核实 `b842a876dd4709cabd51226a02d6cadf8621a099` 的 CI 46231840247 completed/success，两平台全部通过。Mac 本机/sanitizer 按回执接收，未冒称此 Windows 执行了 Mac API/交互。
 
 为首次信任提供可操作的核对依据，派发端新增 Windows 聊天启动入口与本机公钥指纹工具：实际监听客户端只读 GETPUBKEY，独立 DER/SHA256 验证一致；沉默、错误来源和畸形公钥均不返回指纹。工具及本轮 CI 结果接续记录。用户测试任务见 `task-008-real-chat.md`，不需继续开发新协议即可开始准备。
+
+最终派发基线 `c48823e6f0a0c3779101befda70f9e66db005cab` 的 [双平台 CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) completed/success，两平台全部检查通过，新增指纹步骤实际 success；原 Chat/存储/启动器、Windows 产品/现代聊天/参考/MSVC/C11 也保持通过。证据为 build/task8-ci-final.json。本轮没有改变 Mac 会话实现、Windows 产品源码/版本或实际替用户接受信任；代码接收完成，实体聊天仍按任务 8 待执行。

@@ -2,6 +2,8 @@
 
 状态：**已派发，进入用户辅助真机阶段，尚未执行。** 同步本任务及 Windows 指纹工具，读取 AGENTS.md、handoff.md、`docs/mac-chat-dev.md`。任务 7 接收依据见其文末；不能预填实体聊天通过。
 
+派发工具基线 `c48823e` 的 [双平台 CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) 已全部通过，新增真实 Windows 公钥指纹检查 success；已由派发端通过 API 独立核实。无需等待补工具/协议或安装依赖，Mac 先准备并协助用户操作。
+
 ## 目标与现有输入
 
 用户在真实局域网中，用现有 Windows 客户端与 Mac CHAT DEV 各发一条测试文本，核对联系人、首次公钥指纹、内容与传输回执。无需新协议、文件功能、正式 GUI、完整 Xcode 或重复创建环境。两个 Mac 回环/CI 不能代替实体观察。
@@ -26,7 +28,7 @@ Mac 入口：`tools/Start-Mac-Chat-Test.command`。Windows 新入口：`tools/St
 
 ## 判定与回传
 
-报告应 discovery/key_exchange/trust=1、verified_incoming>=1、correct_receipts>=1、exit=0、reason=quit；再结合用户确认双方内容正确且均送达，才能接收一次真实双向加密聊天。只有 READY/退出 0 不算成功。真实身份、公钥/指纹、目标 IP、正文和截图留本机；公开交接仅提交比较布尔值、计数/阶段、源提交、路径及观察来源。
+报告应 discovery/key_exchange/trust=1、verified_incoming>=1、correct_receipts>=1、exit=0，正常 /quit 结束（或文本往返已完成后的自然 deadline）；再结合用户确认双方内容正确且均送达，才能接收一次真实双向加密聊天。只有 READY/退出 0 不算成功。真实身份、公钥/指纹、目标 IP、正文和截图留本机；公开交接仅提交比较布尔值、计数/阶段、源提交、路径及观察来源。
 
 超时、换钥、端口占用、权限、路由或取消时保留原错误/已有报告交派发端，不自动改防火墙/网络、覆盖删除存储、重置 Windows 密钥或降级明文“通过”。退出 130 与成功/失败分开记录。
 

@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**最终代码接收与派发工具验证完成（2026-11-29）：任务 7 代码通过，任务 8 真实双机聊天可执行、尚未实际运行。** 已 API 独立核实 `c48823e6f0a0c3779101befda70f9e66db005cab` 的 [CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) completed/success，两平台全部检查成功，新增本机指纹检查实际 success，证据 build/task8-ci-final.json。原 Chat/存储/启动器、Windows 全产品及真实现代聊天/参考/MSVC/C11 保持通过。
+
+本机指纹正反例检查日志 build/task8-windows-fingerprint-final.log、旧/新启动器 InfoOnly 检查 build/task8-start-discovery-info.log、task8-start-chat-info.log 均成功；本轮不改 app/core/win7/upstream、图标或 VERSION.txt，不升版。用户接续按任务 8 双击 Windows/Mac 入口、核对指纹、双方各发一条文本、保存报告；Mac Agent 协助记录真实观察，不预填结果。本次接续提交只补证据/判定说明，skip ci，不代表再次运行代码测试。
+
 **最新接收/派发（Windows，2026-11-29）：任务 7 代码与自动检查通过；当前执行任务 8，真实双机聊天验收，尚未操作。** 已同步并审阅 `b842a87` / `b5a6aff`，API 独立核实 CI 46231840247 精确实现 SHA、completed/success、两平台成功。本机 portable 运行回归/Chat MSVC C++17/C11 编译及实际 Windows `ipdict_chat_pair.py` 均退出 0，日志为 build/task7-windows-portable.log、task7-windows-chat-acceptance.log。Mac 本机/sanitizer 依据回执，不冒称 Windows 执行 Mac 交互。
 
 Windows 侧补齐首次信任的实际核对工具：`Start-Windows-Chat-Test.cmd` 复用原启动器的 Chat 分支，列出 IPv4、打开/提示客户端，再由 `Get-Local-Chat-Fingerprint.ps1` 向本机监听端口请求公开公钥（AUTORETOPT、回环临时 socket、限时），计算与 Mac 相同 PKCS#1 DER SHA256。不读私钥、不改配置、不关其他进程；原发现入口默认语义保留。`tests/local_key_fingerprint.py` 已用真实 Windows 引擎与独立 DER/SHA256 检查一致，沉默/错来源/坏公钥无输出，日志 build/task8-windows-fingerprint-final.log；新检查已加入 Windows CI，本提交的最终 CI 另行接续记录。
