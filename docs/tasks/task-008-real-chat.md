@@ -1,6 +1,6 @@
 # 任务 8：用户辅助真实 Windows/Mac 加密聊天验收
 
-状态：**已派发，进入用户辅助真机阶段，尚未执行。** 同步本任务及 Windows 指纹工具，读取 AGENTS.md、handoff.md、`docs/mac-chat-dev.md`。任务 7 接收依据见其文末；不能预填实体聊天通过。
+状态：**Mac 准备完成，等待用户辅助真机操作；尚未执行聊天验收。** 同步本任务及 Windows 指纹工具，读取 AGENTS.md、handoff.md、`docs/mac-chat-dev.md`。任务 7 接收依据见其文末；不能预填实体聊天通过。
 
 派发工具基线 `c48823e` 的 [双平台 CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) 已全部通过，新增真实 Windows 公钥指纹检查 success；已由派发端通过 API 独立核实。无需等待补工具/协议或安装依赖，Mac 先准备并协助用户操作。
 
@@ -31,5 +31,11 @@ Mac 入口：`tools/Start-Mac-Chat-Test.command`。Windows 新入口：`tools/St
 报告应 discovery/key_exchange/trust=1、verified_incoming>=1、correct_receipts>=1、exit=0，正常 /quit 结束（或文本往返已完成后的自然 deadline）；再结合用户确认双方内容正确且均送达，才能接收一次真实双向加密聊天。只有 READY/退出 0 不算成功。真实身份、公钥/指纹、目标 IP、正文和截图留本机；公开交接仅提交比较布尔值、计数/阶段、源提交、路径及观察来源。
 
 超时、换钥、端口占用、权限、路由或取消时保留原错误/已有报告交派发端，不自动改防火墙/网络、覆盖删除存储、重置 Windows 密钥或降级明文“通过”。退出 130 与成功/失败分开记录。
+
+## Mac 准备回执（2026-11-29，America/Los_Angeles）
+
+从 `b5a6aff` 快进同步到 `43a725b`，工作区原先干净，规定开发/交接/操作卡已读取。`bash -n tools/Start-Mac-Chat-Test.command tools/build-macos-chat.sh` 退出 0；启动器执行权限和 LF 检查通过；`bash tools/build-macos-chat.sh production` 退出 0。`lsof -nP -iUDP:2425` 检查时无监听者（退出 1 表示无匹配），无需终止进程。原始记录留忽略目录 `build/macos-task8-43a725b/` 的 preparation.json、build.log、port-2425.txt。
+
+未安装依赖、运行真实聊天、连接旧 Windows IP、创建/改变真实密钥或接受公钥。用户尚未反馈本轮两侧启动、完整指纹比较、READY、双方收到/送达，均待执行；没有本轮运行报告或用户观察可作成功证据。准备已完成，等待用户按上卡操作后读取新报告，用户观察另存本机 user-observation.json，不冒充自动 UI 证据。
 
 Mac Agent 提交准备/运行步骤、用户观察原话摘要、两侧收到/送达、指纹匹配或已固定情况、报告计数、源提交和未覆盖范围。如果用户未操作，完成准备并明确交回等待用户，不声称测试执行过。本项只证明当前 LAN/当前两设备的一次文本往返，不扩展到系统重启/换网/睡眠、长期在线、完整身份认证、附件或正式产品。派发端接收后再推进下一任务。

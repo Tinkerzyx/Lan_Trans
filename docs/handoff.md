@@ -10,6 +10,8 @@
 
 ## 当前工作
 
+**任务 8 Mac 准备回传（2026-11-29，America/Los_Angeles）：同步至 `43a725b`，准备完成，等待用户辅助真实聊天。** 启动器执行权限/LF、bash 语法和 production 构建通过（退出 0）；UDP 2425 检查无监听者，未终止进程。证据留 `build/macos-task8-43a725b/`，详见任务 8 准备回执。未连接旧目标、接受公钥或创建真实密钥；两侧启动/指纹比较/READY/收到与送达未观察，不预填成功。用户按任务卡操作后再读取报告并另存用户观察，由派发端接收。本次仅文档回传，无运行代码修改，不重复触发 CI。
+
 **最终代码接收与派发工具验证完成（2026-11-29）：任务 7 代码通过，任务 8 真实双机聊天可执行、尚未实际运行。** 已 API 独立核实 `c48823e6f0a0c3779101befda70f9e66db005cab` 的 [CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) completed/success，两平台全部检查成功，新增本机指纹检查实际 success，证据 build/task8-ci-final.json。原 Chat/存储/启动器、Windows 全产品及真实现代聊天/参考/MSVC/C11 保持通过。
 
 本机指纹正反例检查日志 build/task8-windows-fingerprint-final.log、旧/新启动器 InfoOnly 检查 build/task8-start-discovery-info.log、task8-start-chat-info.log 均成功；本轮不改 app/core/win7/upstream、图标或 VERSION.txt，不升版。用户接续按任务 8 双击 Windows/Mac 入口、核对指纹、双方各发一条文本、保存报告；Mac Agent 协助记录真实观察，不预填结果。本次接续提交只补证据/判定说明，skip ci，不代表再次运行代码测试。
