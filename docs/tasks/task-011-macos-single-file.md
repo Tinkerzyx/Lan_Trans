@@ -1,6 +1,6 @@
 # 任务 11：在现有 Mac 窗口完成双向加密单文件收发
 
-状态：**已派发，Mac 可直接执行**。先拉取包含本任务的最新 main，读取 docs/file-transfer.md、docs/macos-app.md、docs/ipdict-crypto.md 及任务 10 接收结论。Windows 实际双向对照和兼容修复已随任务交付，不等待额外 Windows 协议输入。
+状态：**Mac 已实现并完成本机自动/原生合成窗口检查，待最终 CI 回传及 Windows 接收**。先拉取包含本任务的最新 main，读取 docs/file-transfer.md、docs/macos-app.md、docs/ipdict-crypto.md 及任务 10 接收结论。Windows 实际双向对照和兼容修复已随任务交付，不等待额外 Windows 协议输入。
 
 **执行基线至少 `d840bab` 加最新文档。** [最终双平台 CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 已独立核实两项 job 全部 success，含新增真实 Windows 双向加密文件对照。不要停在早期 a08c9d3/5948cde/b27385d；后续已补齐普通空文件头消费和目录 EOF 兼容修复。完整失败/修正及未测记录在 handoff 文末，不重复做已通过的 Windows 基线任务。
 
@@ -34,3 +34,7 @@
 5. 更新 docs/macos-app.md 的**纯界面操作卡**：用户双击 app、输入 Windows IP、信任、文字往返、双方各发一个文件、选保存位置、对照内容、取消、关窗；给出窗口按钮名称和预期结果，不让用户先跑开发终端命令。
 
 Windows 派发端负责本机核心修复/回归、审阅及最终真实双机组织；Mac Agent 本轮直接实现上述同一窗口文件功能。完成提交推送后回填本任务回执，未完成项明确列出，不擅自宣称已发布或全功能验收。
+
+## Mac 实现回传
+
+已在同一 LanTrans.app 接入选择/保存/进度/取消/失败，CLI 无新增用户入口，版本不升。实际桥接独立对端双向 0/17/65537/64 MiB hash、Windows-style CBC 0x62 与 IPDict 0x60、连续 CTR/空文件头、安全保存与失败清理及 C++/Swift sanitizer 已通过。原生合成窗口已观察真实选择/保存/取消/失败并保存截图；操作卡及未测范围见 macos-app.md，原始命令/退出码与最终 CI 见 handoff 任务 11 节。未把独立对端当 Windows DLL 或实体两机验收。

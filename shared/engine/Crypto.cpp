@@ -39,9 +39,9 @@ Dict copy(const LT_IPContainer *source,bool stripSignature){
     for(uint32_t i=0;i<n;++i){LT_IPBytes k={};const auto v=entry(source,i,&k);if(is(k,"SIGN")){require(i==n-1);if(stripSignature)continue;}ip(LT_IPPutBytes(d.get(),k.data,k.length,v.data,v.length));}
     return d;
 }
-Buffer signFrame(const LT_CKey *key,const uint8_t *p,uint32_t n){
+Buffer signFrame(const LT_CKey *key,const uint8_t *p,uint32_t n,uint32_t advertised=0x40500004){
     auto source=parse(p,n);auto d=copy(source.get(),true);uint8_t modulus[256]={};require(backend::keyInfo(key,modulus),LT_C_CRYPTO);
-    putInt(d.get(),"PUBE",65537);put(d.get(),"PUBN",modulus,256);putInt(d.get(),"EF",0x40000000);putInt(d.get(),"EC",0x40500004);
+    putInt(d.get(),"PUBE",65537);put(d.get(),"PUBN",modulus,256);putInt(d.get(),"EF",0x40000000);putInt(d.get(),"EC",advertised);
     auto covered=pack(d.get());uint8_t signature[256]={};require(backend::sign(key,covered.data(),covered.size(),signature),LT_C_CRYPTO);put(d.get(),"SIGN",signature,256);return pack(d.get());
 }
 Buffer verifyFrame(const LT_CKey *trusted,const uint8_t *p,uint32_t n){
@@ -66,9 +66,9 @@ template<class F>int32_t boundary(uint8_t *out,uint32_t cap,uint32_t *n,F work){
     try{return work();}catch(const Error &e){return e.status;}catch(const std::bad_alloc &){return LT_C_MEMORY;}catch(...){return LT_C_CRYPTO;}
 }
 }
-int32_t sealWithRandom(const LT_CKey *sender,const LT_CKey *recipient,const uint8_t *p,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written,Random rng){
+int32_t sealCapabilities(const LT_CKey *sender,const LT_CKey *recipient,const uint8_t *p,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written,Random rng,uint32_t advertised){
     return boundary(out,cap,written,[&](){
-        require(sender && recipient && rng,LT_C_ARGUMENT);auto signedFrame=signFrame(sender,p,n);uint8_t publicModulus[256]={};require(backend::keyInfo(recipient,publicModulus),LT_C_CRYPTO);
+        require(sender && recipient && rng,LT_C_ARGUMENT);auto signedFrame=signFrame(sender,p,n,advertised);uint8_t publicModulus[256]={};require(backend::keyInfo(recipient,publicModulus),LT_C_CRYPTO);
         auto envelope=make();Buffer zeroIv(16),zeroEk(256),zeroEb(signedFrame.size());
         putInt(envelope.get(),"EF",0x500004);put(envelope.get(),"EI",zeroIv.data(),16);put(envelope.get(),"EK",zeroEk.data(),256);put(envelope.get(),"EB",zeroEb.data(),zeroEb.size());
         auto dummy=pack(envelope.get());
@@ -79,6 +79,7 @@ int32_t sealWithRandom(const LT_CKey *sender,const LT_CKey *recipient,const uint
         put(envelope.get(),"EI",secrets.data()+32,16);put(envelope.get(),"EK",wrapped,256);put(envelope.get(),"EB",encrypted.data(),encrypted.size());auto result=pack(envelope.get());return deliver(result,out,cap,written);
     });
 }
+int32_t sealWithRandom(const LT_CKey *sender,const LT_CKey *recipient,const uint8_t *p,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written,Random rng){return sealCapabilities(sender,recipient,p,n,out,cap,written,rng,0x40500004);}
 }
 extern "C" int32_t LT_CSign(const LT_CKey *key,const uint8_t *p,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written){
     return lt_crypto::boundary(out,cap,written,[&](){lt_crypto::require(key,LT_C_ARGUMENT);auto result=lt_crypto::signFrame(key,p,n);return lt_crypto::deliver(result,out,cap,written);});
@@ -103,3 +104,5 @@ extern "C" int32_t LT_COpen(const LT_CKey *recipient,const LT_CKey *trusted,cons
         return lt_crypto::deliver(plain,out,cap,written);
     });
 }
+
+extern "C" int32_t LT_CSealFile(const LT_CKey *sender,const LT_CKey *recipient,const uint8_t *p,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written){return lt_crypto::sealCapabilities(sender,recipient,p,n,out,cap,written,lt_crypto::backend::random,0x41d00004);}

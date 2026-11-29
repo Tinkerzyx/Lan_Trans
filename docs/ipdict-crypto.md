@@ -57,3 +57,5 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 ```
 
 CI 保留原有回归，Mac 加入新检查及 Python 3.13 oracle，Windows 加入共享 Crypto 编排/C11 的严格编译和真实引擎对 Mac 快照的反向验收。Windows 仍无需实现新共享 backend，本轮不替换既有产品密码学。
+
+任务 11 追加兼容入口 `LT_CSealFile`：套件、封装和验证行为与 Seal 相同，仅 signed EC 声明 0x41d00004（运行时可处理 CBC/base64 文件请求）。旧 Seal/Sign 默认及所有固定输入字节不变。`LT_MacFileCtrCreate` 为文件专用有界长流；普通 Create 的 60000 累计限制保持。CBC 只用于 MacFiles 中严格验签的 Windows v1 请求解封装，不作为聊天降级。

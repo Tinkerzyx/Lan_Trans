@@ -10,7 +10,7 @@ esac
 if [[ -n "${LANTRANS_SANITIZER_FLAGS:-}" ]]; then output="$root/build/macos-app-sanitizers"; fi
 app="$output/$bundle"
 mkdir -p "$output/objects" "$app/Contents/MacOS" "$app/Contents/Resources"
-sources=(shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp)
+sources=(shared/engine/FileWire.cpp shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp platform/macos/MacFiles.cpp)
 objects=()
 for source in "${sources[@]}"; do
  object="$output/objects/$(basename "$source" .cpp).o"
@@ -23,7 +23,7 @@ swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library ${swift
 version="$(tr -d '\r\n' < "$root/VERSION.txt")"
 python3 - "$app/Contents/Info.plist" "$version" "$identifier" <<'PY'
 import plistlib,sys
-p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans connects to the local network device you select for encrypted chat.'}
+p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans connects to the local network device you select for encrypted chat and file transfer.'}
 with open(sys.argv[1],'wb') as f:plistlib.dump(p,f)
 PY
 swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans.ico" "$output/LanTrans.iconset"

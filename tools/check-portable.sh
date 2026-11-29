@@ -28,3 +28,8 @@ mkdir -p "$output"
     "$root/shared/engine/WirePacket.cpp" "$root/shared/engine/IPDict.cpp" \
     "$output/discovery-c11.o" -o "$output/discovery-c11"
 "$output/discovery-c11"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} "$root/shared/engine/FileWire.cpp" "$root/tests/files/WireTests.cpp" -o "$output/file-wire-tests"
+"$output/file-wire-tests"
+"${CC:-cc}" -std=c11 -pedantic-errors -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} -c "$root/tests/files/FileC11.c" -o "$output/file-c11.o"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror ${LANTRANS_SANITIZER_FLAGS:-} "$root/shared/engine/FileWire.cpp" "$output/file-c11.o" -o "$output/file-c11"
+"$output/file-c11"

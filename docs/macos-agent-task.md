@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 11：同一个原生窗口内的双向加密单文件收发，已派发，可直接执行。** 先拉最新 main，按 [独立任务说明](tasks/task-011-macos-single-file.md) 实现选择/保存/进度/取消/失败；[文件传输合同](file-transfer.md) 与真实 Windows 双向对照、Windows 身份/签名授权兼容修复已随任务交付，无需等待额外协议输入。必须兼容实际 Windows v1 CBC 0x62 请求和连续 CTR 文件头/内容，不能只有 IPDict 元数据或只通单向。
+**当前任务 11：同一原生窗口的双向加密单文件已实现，本机实际桥接/合成窗口与 sanitizer 已通过，待最终 CI 回传及 Windows 接收。** [任务与回执](tasks/task-011-macos-single-file.md)、[纯界面操作卡/实现边界/截图](macos-app.md)、[文件合同](file-transfer.md)。可运行产物仍为 build/macos-app/LanTrans.app / LanTrans-macOS.zip，实际实体双机留派发端组织。
 
 执行基线至少 `d840bab` 加最新文档，[CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 双平台全部 success，含新加密文件对照和普通空文件/目录兼容修正；先拉取再执行，不停在中间提交。
 

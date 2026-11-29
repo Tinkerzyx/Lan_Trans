@@ -514,3 +514,48 @@ b27385d 的 CI 46279014507 暴露目录树回归（integration.py 读取目录�
 最终本机完整 tools/check-windows.ps1 -SkipBuild 退出 0（build/task11-windows-final-regression.log）；独立输出目录完整构建、加密单文件对照及实际多附件/混合目录/空文件/锁定/重试均通过。目录收尾行为已恢复，普通空文件两端按头消费完成；首次发现回归异常尚未归因，保留上述原记录，后续复现应使用已启用的 faulthandler/退出码继续定位，不能以最终成功抹去它。
 
 Mac 当前执行任务 11，先拉取至少 d840bab 及本节文档更新，直接按 docs/tasks/task-011-macos-single-file.md 实现；无需等待更多 Windows 输入。任务 10 已归档接收。实体 GUI 两机聊天/文件、IME/本地网络权限和正式分发仍未宣称通过，用户参与节点见 Mac 操作卡。此最终回填仅文档、使用 skip ci，不重跑已核实的源码 CI。
+
+## 任务 11 Mac 双向加密单文件回传（2026-11-29，America/Los_Angeles）
+
+接单 main / d74292b，已包含最终 Windows 基线 d840bab，已读 AGENTS、development、handoff、task-011、file-transfer、macos-app、ipdict-crypto、任务10接收和 roadmap。保留派发端 Windows 修复，未改 app/core/win7/upstream、版本或官方 ICO。当前0.3.4，不发布/公证/升版。
+
+### 交付和实现边界
+
+普通产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，构建仍为 bash tools/build-macos-app.sh。同一个 SwiftUI 窗口新增“选择文件…”、“保存文件…”/“拒绝”、实际字节进度、“取消传输”和错误；发送只称“已发送（无对方落盘确认）”，本机提交后才“已保存”。文字聊天可继续，CLI 没有新增用户入口。纯界面操作卡、截图、协议/资源/磁盘约束见 macos-app.md。
+
+共享 FileWire C ABI 提供 basename/uint64/header/request 严格子集和单一授权状态，核对 generation/transfer/offer/FI/120秒时限、递增重放高水位、一次消费。MacFiles 在独立线程验签/校验 v1 CBC 或现代 IPDict 请求，然后连续 CTR 文件头和内容，禁止明文回退。新增 SealFile 只为文件报文声明完整能力，原 Seal/Sign 和固定参考字节不变。普通 CTR 累计60000限制保留，文件专用流有界。
+
+文件线程独占TCP/文件/CTR，join在借用密钥和UDP销毁之前，不阻塞Swift主线程或文字心跳。每会话一份、32KiB块、64GiB容量上限、10秒流空闲/120秒总时限、64/1MiB文件工作队列、512近期offer、100文件卡；进度100ms合并并带代号/transfer。正式app无身份/密钥/存储测试覆盖。源为O_NOFOLLOW打开的普通文件，逐块核对size/mtime/ctime；目的路径逐段固定目录，独占0600同目录.part，fsync后linkat不覆盖提交，错误仅清理自有临时项。报告只加脱敏阶段/原因/计数，不含路径、名称、正文、地址、密钥。旧CTR文件体无MAC，测试hash不等于线上内容认证。
+
+### 命令、环境与实际结果
+
+环境沿用 macOS27.0 arm64、独立CLT Clang21/Swift6.4.2、SDK27.2，最低构建12.0；无新安装或用户第三方运行库，开发对端复用已有忽略venv。日志主目录 `build/macos-task11-d74292b/`。以下均实际退出0：
+
+- bash tools/check-macos.sh --swift；check-portable.sh；check-lan-launcher.sh；check-identity-launcher.sh，保持原工具链、共享/C11、发现/身份/启动器回归。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-crypto.sh`；同环境 check-macos-chat.sh，原密码学/完整能力/C11、严格存储、诊断恢复和CLI全套通过，能力分离后重跑 chat-final.log。
+- 同Python环境 check-macos-app.sh：普通/test bundle、Swift模型、真正C11、新旧实际Swift Transport→C session、独立TCP密码学对端、生命周期、正常包/依赖/签名/图标/中文空格路径复制通过（app-final.log）。
+- `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' bash tools/check-portable.sh` 和 check-session-lifecycle.sh 均0；同Python环境 check-swift-model-sanitizers.sh 0。
+- 同Python环境 check-macos-file-sanitizers.sh：整个实际C++文件session用ASan/UBSan，Swift模型/Transport用ASan，同一双向/异常TCP联动通过，无sanitizer报错（files-sanitizers-final.log）。产物独立 macos-file-sanitizers / macos-model-sanitizers，普通app/zip无这些运行库。
+
+实际双向内容0、17、65537、67108864字节，Mac发送按Windows-style v1 RSA/CBC/base64/SHA256 0x62取回，另测IPDict 0x60；Mac接收自己发签名加密0x60/空文件0x62。请求拆17字节、接收头3字节、内容32749非块边界分片，共用同一CTR流。双方SHA-256如下：
+
+| 字节 | SHA-256 |
+| --- | --- |
+| 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 |
+| 17 | 3e5718fea51a8f3f5baca61c77afab473c1810f8b9db330273b4011ce92c787e |
+| 65537 | 2deb0bd2129a9d3aed91e3cff58b3993752be549642890a3e853ec1065f9b617 |
+| 67108864 | 281e519df3077b557c6b03f5da83c4e8d397219259615dd7c3308f89cae8f2a6 |
+
+还测错FI/身份/签名/钥/套件/CBC填充、明文、非零offset、截断请求、消耗后重放无文件字节；源符号链接/目录/变化/超容量、入站64GiB+1明确失败、头错名、EOF、重名/符号链接/传输中新建目标竞态、传输中真实文字送达后取消、10秒超时、拒绝、断开。共享/C11假时钟测代号/ID/重放/超时/一次消费和4GiB元数据，不当4GiB内容通过。Swift模型测保存取消无操作、进度/失败/断开和旧代号文件事件。
+
+### 原生窗口观察与未测项
+
+实际用允许的原生工具打开独立test app，隔离存储和合成loopback对端，明确接受测试钥；点击文件选择/取消/重新选择中文文件发送，独立对端解密17字节hash正确，窗口已发送。收到合成文件后实际开/取消保存面板（保留待收），再选新名保存，窗口已保存且磁盘hash相同。1MiB用例看到32768/1048576进度，点取消后已取消、对端TCP关闭；17字节流只送5字节后显示连接中断或文件流不完整。取消/失败目标及.part残留为0，窗口有响应。最后关窗，原生应用清单确认测试进程退出。未用Terminal UI/代授系统网络权限。
+
+证据：window-files-saved.png、window-files-cancel-failure.png 和 ui/result.json；仅合成窗口截图放Git的 docs/images/task11-native-files-synthetic.png，无真实用户内容/私钥/指纹上传。zoom操作已执行但窗口仍最大化，不新增最小尺寸实测声明。观察后共享授权收口由同一实际Swift/TCP联动重验，界面行为保持。
+
+开发曾遇测试对端缺PUBE/PUBN/EF/EC、等待“最后卡片”被下一offer覆盖，已补齐签名字段并按transfer/具体项等待；真实进度在对端停止发包时刷新不及时，改为定时刷新，取消测试保持连接并处理文字ACK后取消，避免过快完成假测取消。相关普通/ASan/UBSan已通过，不把开发修正归因于旧用户报告。
+
+Mac对端是独立Python oracle，**不是在Mac上运行真实Windows DLL**。Windows本机交叉接收、实体GUI两机、真实IME/系统权限、全部系统/睡眠/换网/长期、大于64MiB内容、磁盘满/断电/强杀清理、恶意同用户本地进程未验收。拖放/目录/图片预览/打印不在本轮。正式app不用Python/开发终端，交派发端接收代码与包并组织纯界面两机验收，本轮用户无需重搭环境。
+
+源码SHA、最终双平台CI与普通zip artifact待末尾回填。

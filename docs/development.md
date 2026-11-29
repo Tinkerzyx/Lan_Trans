@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-任务 10 原生 Mac 聊天 `.app` 已接收，复用既有内核/信任存储；实体 GUI 两机和 IME/权限现场仍待测。Windows 已交齐真实双向加密文件对照与合同，当前任务 11 直接把单文件选择/保存/进度/取消接入同一界面，随后补目录/图片等功能。见 docs/product-roadmap.md、docs/file-transfer.md 和 docs/macos-agent-task.md。
+任务 10 原生 Mac 聊天 `.app` 已接收，复用既有内核/信任存储；实体 GUI 两机和 IME/权限现场仍待测。Windows 已交齐真实双向加密文件对照与合同，任务 11 已把单文件选择/保存/进度/取消接入同一界面，正在回传检查和派发端接收，随后补目录/图片等功能。见 docs/product-roadmap.md、docs/file-transfer.md 和 docs/macos-agent-task.md。
 
 Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Win7 客户端保留。Mac 首个目标为 Apple Silicon arm64，首版产品功能是发现、聊天、文件/文件夹与图片互传，打印后续补齐。
 
@@ -58,7 +58,7 @@ Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-
 
 ## 原生 Mac 聊天应用
 
-任务 10 原生入口与交付合同见 [LanTrans.app](macos-app.md)。构建 `bash tools/build-macos-app.sh`，产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`；用户运行不需终端或开发依赖。自动检查为 check-macos-app.sh，GUI 与 CLI 复用后台 C session 和相同密钥/信任，文件后续接入同一窗口。
+任务 10 原生入口与交付合同见 [LanTrans.app](macos-app.md)。构建 `bash tools/build-macos-app.sh`，产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`；用户运行不需终端或开发依赖。自动检查为 check-macos-app.sh，GUI 与 CLI 复用后台 C session 和相同密钥/信任，单文件已接入同一窗口；独立检查 check-macos-files.sh 和 C++/Swift 联动 sanitizer 入口 check-macos-file-sanitizers.sh，目录/图片专用功能后续接续。
 
 ## CHAT DEV 文本入口
 

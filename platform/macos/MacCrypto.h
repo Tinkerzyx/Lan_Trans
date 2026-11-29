@@ -21,6 +21,8 @@ void LT_MacCryptoKeyFree(LT_CKey *key);
    sets written=0 (BUFFER reports needed size). A crypto failure poisons stream. */
 int32_t LT_MacCtrCreate(const uint8_t *key,uint32_t key_length,const uint8_t *iv,uint32_t iv_length,LT_MacCtr **output);
 int32_t LT_MacCtrUpdate(LT_MacCtr *,const uint8_t *input,uint32_t length,uint8_t *output,uint32_t capacity,uint32_t *written);
+/* File-only stream, capped at 64GiB + bounded header; ordinary CTR remains 60000. */
+int32_t LT_MacFileCtrCreate(const uint8_t *key,const uint8_t *iv,LT_MacCtr **out);
 void LT_MacCtrFree(LT_MacCtr *stream);
 #ifdef __cplusplus
 }

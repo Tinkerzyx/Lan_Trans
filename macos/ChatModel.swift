@@ -17,7 +17,34 @@ struct TrustOffer: Identifiable {
     let peer: String
     var id: UInt64 { generation }
 }
+struct FileCard: Identifiable {
+    let id: UInt64
+    let generation: UInt64
+    var name: String
+    var total: UInt64
+    var completed: UInt64
+    var state: UInt32
+    let outgoing: Bool
+    var failure: Int32
+    var active: Bool { state <= 3 }
+    var label: String {
+        switch state {
+        case 1: return "等待对方接收"
+        case 2: return "待选择保存位置"
+        case 3: return "传输中"
+        case 4: return "已发送（无对方落盘确认）"
+        case 5: return "已保存"
+        case 6: return "已取消"
+        case 8: return "已拒绝"
+        default:
+            return [1:"源文件不可用，需选择普通文件",2:"连接中断或文件流不完整",3:"文件授权或格式校验失败",4:"保存失败：请选择可写位置和未存在的文件名",5:"等待或传输超时，请重新发送",6:"源文件已变化，请重新选择",7:"未协商加密文件能力或本机文件端口不可用",8:"已有文件传输，请先完成或取消",9:"超过首版 64 GiB 上限"][failure] ?? "文件传输失败，请重新选择"
+        }
+    }
+}
 @MainActor final class ChatModel: ObservableObject {
+    @Published var files: [FileCard] = []
+    @Published var fileSupported = false
+    @Published var fileSubmitting = false
     @Published var ip = ""
     @Published var draft = ""
     @Published var contact: Contact?
@@ -44,7 +71,7 @@ struct TrustOffer: Identifiable {
     var canSend: Bool { ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     func connect() {
         guard !active, !closed else { return }
-        generation = 0; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
+        generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
         let ip = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         client.connect(ip) { [weak self] gen, result in
             guard let self, !self.closed else { return }
@@ -77,10 +104,10 @@ struct TrustOffer: Identifiable {
         case 1:
             status = ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"].indices.contains(Int(e.phase)) ? ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"][Int(e.phase)] : "正在连接…"
         case 2:
-            if let previous = contact, previous.id != e.peerID { messages.removeAll(); pendingRequests.removeAll() }
+            if let previous = contact, previous.id != e.peerID { messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
         case 3: ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备"); outstandingTrust = trustOffer
-        case 4: ready = true; status = "已连接"; error = nil
+        case 4: fileSupported = e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
         case 5:
             append(ChatMessage(id: "\(e.generation)-out-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: true, text: e.text, date: Date(), delivery: "待发"))
             if draft == pendingRequests[e.request] { draft = "" }
@@ -89,7 +116,13 @@ struct TrustOffer: Identifiable {
         case 7, 8:
             if let index = messages.firstIndex(where: { $0.generation == e.generation && $0.packet == e.packet && $0.outgoing }) { messages[index].delivery = e.kind == 7 ? "送达" : "超时未送达"; if e.kind == 8 && draft.isEmpty { draft = messages[index].text } }
         case 9: error = "消息未发送，请稍后重试。草稿已保留。"; pendingRequests[e.request] = nil
+        case 11:
+            fileSubmitting = false
+            if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].completed = e.completed; files[i].failure = e.exitCode }
+            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, failure: e.exitCode)); if files.count > 100 { files.removeFirst() } }
         case 10:
+            fileSubmitting = false; fileSupported = false
+            for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
             active = false; ready = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
             for i in messages.indices where messages[i].generation == e.generation && messages[i].delivery == "待发" { messages[i].delivery = "未确认送达" }
             pendingRequests.removeAll()
@@ -111,6 +144,18 @@ struct TrustOffer: Identifiable {
         if code == "report_write_failed" { return "无法保存诊断，请检查用户缓存目录是否可写。" }
         if code == "input_ipv4_invalid" { return "请输入 Windows Wi-Fi／以太网的有效 IPv4 地址。" }
         return "连接未能继续，请检查对端是否运行、网络是否相同，再查看诊断详情。"
+    }
+    var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
+    var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
+    func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil) {
+        guard ready, !disconnecting, !closed else { return }
+        if operation == 1 { guard canOfferFile else { return }; fileSubmitting = true }
+        else { guard files.contains(where: { $0.id == id && $0.generation == generation && $0.active }) else { return } }
+        let gen = generation
+        client.file(operation, transfer: id, path: path, generation: gen) { [weak self] _, code in
+            guard let self, !self.closed, self.generation == gen else { return }
+            if code != 0 { self.fileSubmitting = false; self.error = "文件操作未开始，请检查连接后重试。" }
+        }
     }
     func loadDiagnostics() { client.report { [weak self] text in self?.diagnostics = text } }
     func prepareToQuit(_ completion: @escaping () -> Void) {

@@ -6,7 +6,7 @@
 #include <cstring>
 #include <new>
 struct LT_CKey {SecKeyRef key=nullptr,pub=nullptr;bool privateKey=false;uint8_t modulus[256]={};};
-struct LT_MacCtr {CCCryptorRef ref=nullptr;uint32_t processed=0,offset=0;bool failed=false;uint8_t key[32]={},counter[16]={};};
+struct LT_MacCtr {CCCryptorRef ref=nullptr;uint64_t processed=0,limit=LT_C_MAX_FRAME;uint32_t offset=0;bool failed=false;uint8_t key[32]={},counter[16]={};};
 namespace {
 struct Data {const uint8_t *p=nullptr;uint32_t n=0;};
 struct Der {
@@ -70,12 +70,13 @@ extern "C" int32_t LT_MacCtrCreate(const uint8_t *key,uint32_t kn,const uint8_t 
     if(CCCryptorCreateWithMode(kCCEncrypt,kCCModeCTR,kCCAlgorithmAES,ccNoPadding,iv,key,32,nullptr,0,0,kCCModeOptionCTR_BE,&c->ref)!=kCCSuccess){delete c;return LT_C_CRYPTO;}
     std::memcpy(c->key,key,32);std::memcpy(c->counter,iv,16);*out=c;return LT_C_OK;
 }
+extern "C" int32_t LT_MacFileCtrCreate(const uint8_t *key,const uint8_t *iv,LT_MacCtr **out){auto status=LT_MacCtrCreate(key,32,iv,16,out);if(!status)(*out)->limit=64ULL*1024*1024*1024+8192;return status;}
 extern "C" int32_t LT_MacCtrUpdate(LT_MacCtr *c,const uint8_t *input,uint32_t n,uint8_t *out,uint32_t cap,uint32_t *written){
     if(written)*written=0;
     // Permit exact in-place CTR; no clearing before success may destroy its input.
     if(!c || !written || (!input && n) || (!out && cap)){clear(out,cap,written);return LT_C_ARGUMENT;}
     if(c->failed){clear(out,cap,written);return LT_C_CRYPTO;}
-    if(n>LT_C_MAX_FRAME-c->processed){clear(out,cap,written);return LT_C_LIMIT;}
+    if(n>c->limit-c->processed){clear(out,cap,written);return LT_C_LIMIT;}
     if(cap<n || (!out && n)){clear(out,cap,written);*written=n;return LT_C_BUFFER;}
     if(!n)return LT_C_OK;
     uint32_t done=0;

@@ -10,6 +10,8 @@ int main(int argc,char **argv){
  uint64_t generation=0,second=99;if(LT_MSConnect(s,(const uint8_t *)"127.0.0.1",9,&generation))return 3;
  if(LT_MSConnect(s,(const uint8_t *)"127.0.0.1",9,&second)!=LT_MS_BUSY||second)return 4;
  if(LT_MSTrust(s,generation+1,1)!=LT_MS_BUSY)return 5;
+ uint64_t request=99;if(LT_MSFile(s,generation+1,3,1,NULL,0,&request)!=LT_MS_BUSY||request)return 10;
+ if(LT_MSFile(s,generation,1,(uint64_t)0,(const uint8_t *)"relative",8,&request)!=LT_MS_ARGUMENT||request)return 11;
  if(LT_MSDisconnect(s,generation,0))return 6;
  for(unsigned i=0;i<800;++i){LT_MSEvent e;uint32_t n=0;
   if(!LT_MSPeek(s,&e,NULL,0,&n)){uint8_t bytes[512];if(n>512||LT_MSPeek(s,&e,bytes,512,&n)||LT_MSConsume(s,e.sequence))return 7;if(e.kind==LT_MS_CLOSED){if(e.exit_code!=3)return 8;LT_MSFree(s);puts("PASS true C11 session handles, copied events, repeated connect, stale trust and bounded cancellation");return 0;}}

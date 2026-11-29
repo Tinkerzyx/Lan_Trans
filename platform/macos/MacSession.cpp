@@ -22,6 +22,15 @@ namespace lt_session {
 bool Worker::emit(uint32_t kind,const uint8_t *p,uint32_t n,uint32_t packet,uint64_t request,int32_t code){
  std::lock_guard<std::mutex> lock(mutex);return append(*this,kind,p,n,packet,request,code);
 }
+bool Worker::fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t length,int32_t code){
+ std::lock_guard<std::mutex> lock(mutex);
+ snapshot.file_state=state;snapshot.file_error=code;
+ if(state==4)++snapshot.file_sent;if(state==5)++snapshot.file_saved;if(state==7)++snapshot.file_failed;if(state==6||state==8)++snapshot.file_cancelled;if(state==4||state==5)snapshot.file_bytes+=done;
+ // Coalesce unsent progress; terminal states are never hidden by old progress.
+ if(state==3)for(auto it=events.rbegin();it!=events.rend();++it)if(it->info.kind==LT_MS_FILE&&it->info.transfer==id&&it->info.file_state==3){it->info.completed=done;return true;}
+ if(!append(*this,LT_MS_FILE,name,length,0,0,code))return false;
+ auto &e=events.back().info;e.transfer=id;e.file_state=state;e.direction=direction;e.total=total;e.completed=done;return true;
+}
 void Worker::sync(const lt_chat::ChatReport &r){
  std::lock_guard<std::mutex> lock(mutex);const auto previous=snapshot.phase;
  snapshot.generation=generation;snapshot.active=1;snapshot.phase=static_cast<uint32_t>(r.current);
@@ -76,7 +85,7 @@ extern "C" int32_t LT_MSCreate(const uint8_t *path,uint32_t pn,const uint8_t *na
  if(out)*out=nullptr;
  return guard([&]()->int32_t{
   if(!text(path,pn,4096)||!text(name,nn,256)||!out)return LT_MS_ARGUMENT;
-  lt_session::Options options;options.reportPath.assign(reinterpret_cast<const char *>(path),pn);options.displayName.assign(reinterpret_cast<const char *>(name),nn);
+  lt_session::Options options;options.files=true;options.reportPath.assign(reinterpret_cast<const char *>(path),pn);options.displayName.assign(reinterpret_cast<const char *>(name),nn);
   return lt_session::create(options,out);
  });
 }
@@ -107,7 +116,7 @@ extern "C" int32_t LT_MSSend(LT_MSession *s,uint64_t gen,const uint8_t *p,uint32
   if(!s||!request||!p||!n||n>LT_CHAT_BODY||LT_ChatValidText(p,n))return LT_MS_ARGUMENT;
   auto &w=*s->worker;std::lock_guard<std::mutex> lock(w.mutex);
   if(!w.connecting||w.generation!=gen||w.snapshot.phase!=6||w.stop.load())return LT_MS_BUSY;
-  if(w.commands.size()>=64||w.commandBytes+n>1024*1024)return LT_MS_LIMIT;
+  if(w.commands.size()>=64||w.commandBytes+n>1024*1024||!w.nextRequest||w.nextRequest>=(uint64_t(1)<<63))return LT_MS_LIMIT;
   lt_session::Command c(lt_session::Command::Send);c.request=w.nextRequest++;c.bytes.assign(p,p+n);
   const auto id=c.request;w.commands.push_back(std::move(c));w.commandBytes+=n;*request=id;return LT_MS_OK;
  });
@@ -143,6 +152,18 @@ extern "C" int32_t LT_MSConsume(LT_MSession *s,uint64_t seq){
 
  });
 }
+extern "C" int32_t LT_MSFile(LT_MSession *s,uint64_t gen,uint32_t op,uint64_t transfer,const uint8_t *path,uint32_t n,uint64_t *out){
+ if(out)*out=0;return guard([&]()->int32_t{
+  if(!s||!out||op<1||op>4)return LT_MS_ARGUMENT;
+  if(op<=2){if(!text(path,n,4096)||path[0]!='/')return LT_MS_ARGUMENT;}else if(n||path)return LT_MS_ARGUMENT;
+  auto &w=*s->worker;std::lock_guard<std::mutex> lock(w.mutex);
+  if(!w.connecting||w.generation!=gen||w.snapshot.phase!=6||w.stop.load())return LT_MS_BUSY;
+  if(w.commands.size()>=64||w.commandBytes+n>1024*1024||!w.nextRequest||w.nextRequest>=(uint64_t(1)<<63))return LT_MS_LIMIT;
+  const lt_session::Command::Kind kinds[]={lt_session::Command::FileOffer,lt_session::Command::FileSave,lt_session::Command::FileCancel,lt_session::Command::FileReject};
+  lt_session::Command c(kinds[op-1]);c.request=op==1?w.nextRequest++:transfer;if(!c.request)return LT_MS_ARGUMENT;
+  if(n)c.bytes.assign(path,path+n);auto id=c.request;w.commands.push_back(std::move(c));w.commandBytes+=n;*out=id;return LT_MS_OK;
+ });
+}
 extern "C" void LT_MSFree(LT_MSession *s){
  try{
  if(!s)return;auto worker=s->worker;
@@ -153,6 +174,6 @@ extern "C" void LT_MSFree(LT_MSession *s){
 extern "C" int32_t LT_MSTestCreate(const uint8_t *report,uint32_t rn,const uint8_t *store,uint32_t sn,const uint8_t *token,uint32_t tn,uint16_t bind,uint16_t target,uint64_t duration,LT_MSession **out){
  if(out)*out=nullptr;
  return guard([&]()->int32_t{if(!text(report,rn,4096)||!text(store,sn,4096)||!text(token,tn,68)||!bind||!target)return LT_MS_ARGUMENT;
-  lt_session::Options o;o.reportPath.assign(reinterpret_cast<const char *>(report),rn);o.displayName="LanTrans Mac";o.testStore.assign(reinterpret_cast<const char *>(store),sn);o.testToken.assign(reinterpret_cast<const char *>(token),tn);o.testBind=bind;o.testTarget=target;o.duration=duration;o.testing=true;return lt_session::create(o,out);});
+  lt_session::Options o;o.files=true;o.reportPath.assign(reinterpret_cast<const char *>(report),rn);o.displayName="LanTrans Mac";o.testStore.assign(reinterpret_cast<const char *>(store),sn);o.testToken.assign(reinterpret_cast<const char *>(token),tn);o.testBind=bind;o.testTarget=target;o.duration=duration;o.testing=true;return lt_session::create(o,out);});
 }
 #endif

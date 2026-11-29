@@ -1,4 +1,5 @@
 #include "ChatStore.h"
+#include "MacFiles.h"
 #include "MacSessionRuntime.h"
 #include "../../shared/engine/CryptoBackend.h"
 #include "ChatDiagnostics.h"
@@ -95,7 +96,8 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
     report.success(Stage::Startup);report.enter(Stage::Storage,elapsed());host.sync(report);
     lt_chat::Store store(storePath);uint8_t modulus[256];
     require(lt_crypto::backend::keyInfo(store.ownKey.get(),modulus),"storage_public_export_failed");
-    const auto ownAnswer="40500004:10001-"+hex(modulus,256);
+    const auto ownAnswer=std::string(options.files?"41d00004:10001-":"40500004:10001-")+hex(modulus,256);
+    const uint32_t discoveryFlags=options.files?0x03e40000:0x03c00000;
     report.success(Stage::Storage);
     if(host.stop.load()){report.reason=host.stop.load()==1?"quit_before_ready":host.stop.load()==3?"input_closed":"cancelled";report.exit=host.stop.load()==1?3:130;return;}
     report.enter(Stage::Socket,elapsed());host.sync(report);
@@ -124,9 +126,10 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
     };
     uint64_t nextDiscovery=0,nextRequest=0,lastAnswer=0,lastDiscoveryAnswer=0,rateWindow=0;
     uint32_t ratePackets=0;
-    std::string peer;
+    std::string peer;uint32_t peerOptions=0,peerCrypto=0;
     lt_chat::Key offered(nullptr,LT_MacCryptoKeyFree),trusted(nullptr,LT_MacCryptoKeyFree);
     std::unique_ptr<LT_Chat,ChatDeleter> chat;
+    std::unique_ptr<lt_files::Engine> files;
     bool asking=false,stop=false;
     auto snapshot=[&](){if(chat)require(!LT_ChatStatus(chat.get(),&report.stats),"chat_status_failed");host.sync(report);};
     auto ready=[&](){
@@ -137,7 +140,8 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
             randomPacket(),elapsed(),&raw),"chat_create_failed");
         chat.reset(raw);asking=false;report.trusted=1;
         report.success(Stage::AwaitTrust);report.enter(Stage::Ready,elapsed());report.success(Stage::Ready);
-        host.sync(report);require(host.emit(LT_MS_READY),"event_queue_limit");
+        if(options.files)files=std::make_unique<lt_files::Engine>(host,local,peer,store.ownKey.get(),trusted.get(),destination.sin_addr.s_addr,ntohs(destination.sin_port),bindPort,socket.fd,(peerOptions&0x240000)==0x240000&&(peerCrypto&0x1800000)==0x1800000);
+        host.sync(report);require(host.emit(LT_MS_READY,nullptr,0,0,0,files&&files->supported()?1:(options.files&&(peerOptions&0x240000)==0x240000&&(peerCrypto&0x1800000)==0x1800000?-2:0)),"event_queue_limit");
     };
     auto processChat=[&](const uint8_t *p,uint32_t n,uint64_t now){
         if(!chat)return Outcome::ChatNotReady;
@@ -145,7 +149,7 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
         LT_ChatReceiveEx(chat.get(),p,n,&endpoint,now,&why);snapshot();return chatOutcome(why);
     };
     auto processPacket=[&](const uint8_t *p,uint32_t n,uint64_t now,int32_t &plainMode)->Outcome{
-        if(n>=4&&!std::memcmp(p,"IP2:",4))return processChat(p,n,now);
+        if(n>=4&&!std::memcmp(p,"IP2:",4)){if(files&&files->receive(p,n,now))return Outcome::ChatReceived;return processChat(p,n,now);}
         LT_WirePacket wire={};if(LT_WireParseV1(p,n,&wire))return Outcome::V1Invalid;
         const auto mode=wire.command&255;plainMode=static_cast<int32_t>(mode);
         if(mode>=1&&mode<=4){
@@ -156,12 +160,12 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
             if(mode==2||mode==4)return Outcome::DiscoveryBackground;
             if((discovery.options&0x02400000)!=0x02400000)return Outcome::CapabilityUnsupported;
             const bool duplicate=report.discovered!=0;
-            peer=identity;report.discovered=1;
+            peer=identity;peerOptions=discovery.options;report.discovered=1;
             {std::lock_guard<std::mutex> lock(host.mutex);std::memcpy(host.peer,discovery.token,68);host.nameLength=discovery.name_length;std::memcpy(host.name,discovery.name,discovery.name_length);}
             require(host.emit(LT_MS_PEER),"event_queue_limit");
             if(!duplicate){report.success(Stage::Discovery);report.enter(Stage::KeyExchange,now);host.sync(report);}
             if(mode==1&&(!lastDiscoveryAnswer||now>=lastDiscoveryAnswer+500)){
-                v1(3|0x03c00000,options.displayName);lastDiscoveryAnswer=now?now:1;
+                v1(3|discoveryFlags,options.displayName);lastDiscoveryAnswer=now?now:1;
             }
             return duplicate?Outcome::DiscoveryDuplicate:Outcome::DiscoveryAccepted;
         }
@@ -174,7 +178,7 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
         }
         if(mode!=0x73)return Outcome::UnsupportedMode;
         lt_chat::Key candidate(nullptr,LT_MacCryptoKeyFree);
-        try{candidate=publicKey(std::string(reinterpret_cast<const char *>(p+wire.body.offset),wire.body.length));}
+        try{const std::string answer(reinterpret_cast<const char *>(p+wire.body.offset),wire.body.length);candidate=publicKey(answer);peerCrypto=hexInt(answer.substr(0,answer.find(':')));}
         catch(const Failure &f){return !std::strcmp(f.code,"public_capability_unsupported")?Outcome::PublicCapability:Outcome::PublicInvalid;}
         const auto der=lt_chat::exportPublic(candidate.get());
         if(chat||asking){
@@ -194,6 +198,7 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
     };
     auto command=[&](lt_session::Command &c){
         using C=lt_session::Command;
+        if(c.kind>=C::FileOffer){if(files)files->command(c,elapsed());else host.fileEvent(c.request,7,1,0,0,nullptr,0,7);return;}
         if(c.kind==C::Note){switch(c.note){
             case lt_session::InputEmpty:++report.inputEmpty;break;
             case lt_session::InputOversize:++report.inputOversize;report.event(elapsed(),"input","line_too_long");break;
@@ -216,9 +221,10 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
     };
     while(!host.stop.load()&&!stop){
         const auto now=elapsed();
+        if(files)files->tick(now);
         if(duration&&now>=duration){report.reason="deadline";report.exit=chat?0:3;break;}
-        if(!report.discovered&&now>=nextDiscovery){v1(1|0x03c00000,options.displayName);nextDiscovery=now+1000;}
-        if(report.discovered&&!chat&&!asking&&!offered&&now>=nextRequest){v1(0x72,"40500004");nextRequest=now+2000;}
+        if(!report.discovered&&now>=nextDiscovery){v1(1|discoveryFlags,options.displayName);nextDiscovery=now+1000;}
+        if(report.discovered&&!chat&&!asking&&!offered&&now>=nextRequest){v1(0x72,options.files?"41d00004":"40500004");nextRequest=now+2000;}
         if(chat){
             require(!LT_ChatTick(chat.get(),now),"chat_tick_failed");snapshot();LT_ChatEvent event={};uint32_t n=0;
             while(!LT_ChatPeek(chat.get(),&event,nullptr,0,&n)){
@@ -237,7 +243,7 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
         if(stop||host.stop.load())break;
         snapshot();
         fd_set readers;FD_ZERO(&readers);FD_SET(socket.fd,&readers);
-        timeval wait={0,50000};const auto selected=select(socket.fd+1,&readers,nullptr,nullptr,&wait);
+        timeval wait={0,files&&files->busy()?1000:50000};const auto selected=select(socket.fd+1,&readers,nullptr,nullptr,&wait);
         if(selected<0){if(errno==EINTR)continue;throw Failure{"socket_select_failed"};}
         if(!FD_ISSET(socket.fd,&readers))continue;
         uint8_t bytes[60001];sockaddr_in source={};iovec io={bytes,sizeof(bytes)};msghdr message={};

@@ -10,6 +10,11 @@ struct SessionEvent {
     var text: String = ""
     var peerID: String = ""
     var name: String = ""
+    var transfer: UInt64 = 0
+    var total: UInt64 = 0
+    var completed: UInt64 = 0
+    var fileState: UInt32 = 0
+    var direction: UInt32 = 0
 }
 protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
@@ -18,8 +23,12 @@ protocol SessionClient: AnyObject {
     func disconnect(_ generation: UInt64)
     func trust(_ generation: UInt64, accept: Bool)
     func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
+    func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
     func report(_ completion: @escaping (String) -> Void)
     func close()
+}
+extension SessionClient {
+    func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }
 }
 final class SessionTransport: SessionClient {
     var onEvent: ((SessionEvent) -> Void)?
@@ -77,6 +86,14 @@ final class SessionTransport: SessionClient {
             DispatchQueue.main.async { completion(request, result) }
         }
     }
+    func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) {
+        let bytes = path.map { Array($0.utf8) } ?? []
+        io.async { [self] in
+            var request: UInt64 = 0
+            let result = bytes.withUnsafeBufferPointer { p in LT_MSFile(handle, generation, operation, transfer, bytes.isEmpty ? nil : p.baseAddress, UInt32(bytes.count), &request) }
+            DispatchQueue.main.async { completion(request, result) }
+        }
+    }
     private func drain() {
         guard let h = handle else { return }
         for _ in 0..<128 {
@@ -87,7 +104,7 @@ final class SessionTransport: SessionClient {
             guard code == 0 else { break }
             let peer = withUnsafeBytes(of: meta.peer_id) { String(decoding: $0.prefix(Int(meta.peer_id_length)), as: UTF8.self) }
             let name = withUnsafeBytes(of: meta.name) { String(decoding: $0.prefix(Int(meta.name_length)), as: UTF8.self) }
-            let event = SessionEvent(generation: meta.generation, kind: meta.kind, packet: meta.packet, request: meta.request, phase: meta.phase, exitCode: meta.exit_code, text: String(decoding: bytes.prefix(Int(length)), as: UTF8.self), peerID: peer, name: name)
+            let event = SessionEvent(generation: meta.generation, kind: meta.kind, packet: meta.packet, request: meta.request, phase: meta.phase, exitCode: meta.exit_code, text: String(decoding: bytes.prefix(Int(length)), as: UTF8.self), peerID: peer, name: name, transfer: meta.transfer, total: meta.total, completed: meta.completed, fileState: meta.file_state, direction: meta.direction)
             LT_MSConsume(h, meta.sequence)
             DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
         }
@@ -102,7 +119,8 @@ final class SessionTransport: SessionClient {
                 let phase = Int(state.phase) < phases.count ? phases[Int(state.phase)] : "未连接"
                 text = "当前连接（脱敏快照）\n阶段：\(phase)\n已接收：\(state.received)\n已送达：\(state.delivered)\n待发：\(state.pending)\n超时：\(state.timeouts)\n数据报：\(state.datagrams)\n忽略：\(state.ignored)\n拒绝：\(state.rejected)\n\n完整 schema 2 报告在断开后保存。"
             } else { text = (try? String(contentsOf: reportURL, encoding: .utf8)) ?? "诊断将在连接开始后生成。" }
-            DispatchQueue.main.async { completion(text) }
+            let files = code == 0 ? "\n文件（脱敏）：已发送 \(state.file_sent)，已保存 \(state.file_saved)，失败 \(state.file_failed)，取消/拒绝 \(state.file_cancelled)，完成字节 \(state.file_bytes)，最后文件阶段 \(state.file_state)，原因 \(state.file_error)" : ""
+            DispatchQueue.main.async { completion(text + files) }
         }
     }
     func close() { io.async { [self] in timer?.cancel(); timer = nil; if let h = handle { LT_MSFree(h); handle = nil } } }

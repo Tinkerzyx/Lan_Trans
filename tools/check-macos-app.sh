@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory(prefix='session-c11-') as tmp:
  with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:s.bind(('127.0.0.1',0));port=s.getsockname()[1]
  subprocess.run([sys.argv[1],str(root/'report.txt'),str(root/'keys'),str(port)],check=True)
 PY
+bash "$root/tools/check-macos-files.sh"
 bash "$root/tools/build-macos-app.sh" production
 python3 "$root/tests/session/PackageTests.py" "$root"
 bash "$root/tools/check-session-lifecycle.sh"

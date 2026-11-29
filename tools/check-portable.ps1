@@ -41,6 +41,16 @@ if errorlevel 1 exit /b 1
 cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT /c shared\engine\Chat.cpp /Fo:build\portable-windows\Chat.obj
 if errorlevel 1 exit /b 1
 cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\chat\ChatC11.c /Fo:build\portable-windows\ChatC11.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\FileWire.cpp tests\files\WireTests.cpp /Fo:build\portable-windows\ /Fe:build\portable-windows\file-wire.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\file-wire.exe
+if errorlevel 1 exit /b 1
+cl /nologo /TC /std:c11 /W4 /WX /MT /c tests\files\FileC11.c /Fo:build\portable-windows\FileC11.obj
+if errorlevel 1 exit /b 1
+cl /nologo /EHsc /std:c++17 /utf-8 /W4 /WX /MT shared\engine\FileWire.cpp build\portable-windows\FileC11.obj /Fo:build\portable-windows\ /Fe:build\portable-windows\file-c11.exe
+if errorlevel 1 exit /b 1
+build\portable-windows\file-c11.exe
 exit /b %errorlevel%
 '@
 $path = Join-Path $output 'check.cmd'

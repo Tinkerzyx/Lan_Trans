@@ -68,7 +68,7 @@ struct ChatWindow: View {
                 }.padding(20)
                 Divider()
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
-                if model.messages.isEmpty {
+                if model.messages.isEmpty && model.files.isEmpty {
                     VStack(spacing: 14) { Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 42, weight: .light)).foregroundColor(.secondary); Text(model.ready ? "连接已就绪，可以发送消息" : "让两台电脑在同一局域网相遇").font(.headline); Text("首次连接需核对 Windows 显示的完整公钥指纹。\n消息与草稿不会写入诊断报告。").font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
@@ -81,19 +81,40 @@ struct ChatWindow: View {
                                     }
                                     if !message.outgoing { Spacer(minLength: 65) }
                                 }.id(message.id)
-                            } }.padding(20)
-                        }.onChange(of: model.messages.count) { _ in if let id = model.messages.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
+                            }
+                                ForEach(model.files) { file in
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Label(file.name, systemImage: "doc").font(.headline).textSelection(.enabled)
+                                        Text("\(file.outgoing ? "发送" : "接收") · \(file.total) 字节 · \(file.label)").font(.caption).foregroundColor(.secondary)
+                                        if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))); Text("\(file.completed) / \(file.total) 字节").font(.caption2) }
+                                        HStack {
+                                            if file.state == 2 && model.ready { Button("保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, id: file.id) } }
+                                            if file.active && file.state != 2 && model.ready { Button("取消传输") { model.fileAction(3, id: file.id) } }
+                                        }
+                                    }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.06)).cornerRadius(10).id("file-\(file.id)")
+                                }
+                            }.padding(20)
+                        }.onChange(of: model.files.count) { _ in if let id = model.files.last?.id { proxy.scrollTo("file-\(id)", anchor: .bottom) } }.onChange(of: model.messages.count) { _ in if let id = model.messages.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
                     }
                 }
                 Divider()
                 VStack(spacing: 10) {
                     TextEditor(text: $model.draft).font(.body).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
-                    HStack { Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? "对端未协商加密文件能力" : model.fileBusy ? "每次传输一份文件；可继续文字聊天" : "普通文件 · 首版上限 64 GiB · 不覆盖现存文件").font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
         }
         .sheet(item: $model.trustOffer) { offer in TrustDialog(offer: offer) { accept in model.confirm(offer, accept: accept) }.onDisappear { model.confirm(offer, accept: false) } }
         .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("仅包含阶段和计数，不含身份、公钥或消息正文。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
+    }
+    private func chooseFile() {
+        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
+        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.fileAction(1, path: url.path) }
+    }
+    private func saveFile(_ file: FileCard) {
+        let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
+        panel.begin { result in guard result == .OK, let url = panel.url else { return }; guard file.generation == model.generation else { return }; model.fileAction(2, id: file.id, path: url.path) }
     }
     private func exportReport() {
         let panel = NSSavePanel(); panel.nameFieldStringValue = "LanTrans-diagnostics.txt"

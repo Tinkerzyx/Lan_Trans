@@ -26,6 +26,9 @@ int32_t LT_CVerify(const LT_CKey *trusted_sender,const uint8_t *frame,uint32_t l
                    uint8_t *output,uint32_t capacity,uint32_t *written);
 int32_t LT_CSeal(const LT_CKey *sender_private,const LT_CKey *recipient_public,
                  const uint8_t *frame,uint32_t length,uint8_t *output,uint32_t capacity,uint32_t *written);
+/* Same IPDict suite; file-enabled runtime additionally advertises CBC request,
+   packet-number file IV and base64 capabilities. Existing Seal bytes unchanged. */
+int32_t LT_CSealFile(const LT_CKey *sender_private,const LT_CKey *recipient_public,const uint8_t *frame,uint32_t length,uint8_t *output,uint32_t capacity,uint32_t *written);
 int32_t LT_COpen(const LT_CKey *recipient_private,const LT_CKey *trusted_sender,
                  const uint8_t *frame,uint32_t length,uint8_t *output,uint32_t capacity,uint32_t *written);
 #ifdef __cplusplus
