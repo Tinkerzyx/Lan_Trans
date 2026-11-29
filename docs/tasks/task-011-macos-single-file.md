@@ -1,6 +1,6 @@
 # 任务 11：在现有 Mac 窗口完成双向加密单文件收发
 
-状态：**Mac 已实现并完成本机自动/原生合成窗口检查，双平台 CI 已全部通过，待 Windows 接收**。先拉取包含本任务的最新 main，读取 docs/file-transfer.md、docs/macos-app.md、docs/ipdict-crypto.md 及任务 10 接收结论。Windows 实际双向对照和兼容修复已随任务交付，不等待额外 Windows 协议输入。
+状态：**Windows 有条件接收图形实现和自动基线；连续传输序号隐患与真实双机仍待收口，任务 12 已独立派发。** 下文保留原任务和 Mac 回执，接收与发现见文末；当前执行 task-012-macos-images-and-reliability.md。
 
 **执行基线至少 `d840bab` 加最新文档。** [最终双平台 CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 已独立核实两项 job 全部 success，含新增真实 Windows 双向加密文件对照。不要停在早期 a08c9d3/5948cde/b27385d；后续已补齐普通空文件头消费和目录 EOF 兼容修复。完整失败/修正及未测记录在 handoff 文末，不重复做已通过的 Windows 基线任务。
 
@@ -34,6 +34,14 @@
 5. 更新 docs/macos-app.md 的**纯界面操作卡**：用户双击 app、输入 Windows IP、信任、文字往返、双方各发一个文件、选保存位置、对照内容、取消、关窗；给出窗口按钮名称和预期结果，不让用户先跑开发终端命令。
 
 Windows 派发端负责本机核心修复/回归、审阅及最终真实双机组织；Mac Agent 本轮直接实现上述同一窗口文件功能。完成提交推送后回填本任务回执，未完成项明确列出，不擅自宣称已发布或全功能验收。
+
+## Windows 接收与后续（2026-11-30）
+
+已拉取 bcda1ac/19ad7fe，独立核实原 CI 46284175216 精确 head SHA 与两项 job success；Windows 本机 tools/check-portable.ps1（含 FileWire/MSVC/真正 C11）、tests/ipdict_file_pair.py 退出 0。已审阅后台线程/密钥寿命、原始文件流、原生保存/取消、独占临时文件与防覆盖；Mac UI/64 MiB/sanitizer 据可追溯回执，未声称 Windows 运行 Mac UI 或真实跨机文件已通过。
+
+有条件接收当前图形实现和自动基线。审阅发现 MacFiles::save 随机请求号与 FileWire::LT_FGrantEnd 跨 offer 保留 last_replay 的组合：后续不同 offer 的合法较小请求会被拒绝；现有独立对端递增 seq 和 WireTests 预期未覆盖实际组合。任务 12 先修并增加确定性下降序号/跨 offer/旧请求隔离测试；修正完成前不标完整文件验收。原生 GUI 两机、输入法/权限现场、睡眠/换网和大于 64 MiB 内容继续待测。
+
+Windows 同期已实际构建 build/gui-acceptance/LanTrans-0.3.4.exe，并生成 0/17 字节、中文文本、1 MiB 和合成 PNG 及 hash。用户双击 tools/Start-Windows-Gui-Test.cmd 即可显示 IPv4/公钥指纹并使用明确的测试构建；旧实例要求用户从托盘退出，不强关。入口 InfoOnly/语法/中文编码、构建和 branding 已检查，不把这些写成 GUI 操作或实体互通通过。任务 12 图片输入沿用已有 Windows 图片位/50 MiB 规则与真实 image_pair 对照，未要求用户搭环境。
 
 ## Mac 实现回传
 

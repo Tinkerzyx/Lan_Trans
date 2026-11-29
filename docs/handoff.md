@@ -567,3 +567,17 @@ Mac对端是独立Python oracle，**不是在Mac上运行真实Windows DLL**。W
 [Mac普通应用artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46284175216/artifacts/15319406547) 为 LanTrans-macOS-bcda1acbcdb0953c0a3a7268d97c91456b1a0142，已确认上传且未过期（七天保留）；内含保留权限的 LanTrans-macOS.zip。本机普通app/zip仍在 build/macos-app，最后重建/PackageTests通过；environment.log与link-normal.log记录独立CLT环境和无工具链/sanitizer依赖。源码提交后又对最终共享授权状态重跑portable ASan/UBSan，退出0。
 
 本轮无未解决自动检查失败。最后只补回执，skip ci；Windows派发端接收后安排真实DLL交叉接收及实体两机GUI验收，不将本次独立对端或CI当作这些未测项已通过。Mac本轮交付完成，用户无需开发终端操作。
+
+## Windows 审阅任务 11 / 派发任务 12（2026-11-30）
+
+已拉取 bcda1ac / 19ad7fe。独立 API 核对原 CI 46284175216 的精确 head=bcda1acbcdb0953c0a3a7268d97c91456b1a0142、总结果及 Windows/Mac 两项 job success；Windows 本机 tools/check-portable.ps1 退出 0，新增 FileWire/授权/真正 C11 均通过；tests/ipdict_file_pair.py 用实际 Windows DLL 双向加密内容 0/17/65537 字节通过。日志在 build/task11-accept-portable.log。已审阅 MacFiles/会话线程寿命、文件名/尺寸/请求校验、临时文件/防覆盖、Swift 保存取消与状态；Mac 原生窗口、64 MiB、ASan/UBSan 依据本轮明确回执，未假称在 Windows 执行 Mac UI。
+
+**结论：有条件接收图形单文件实现和自动基线；真实双机和连续传输修正待收口。** 审阅发现 MacFiles.cpp 的 save 使用 randomPacket，FileWire.cpp 的 GrantEnd 却跨 offer 保留 last_replay；不同文件后续请求可能下降而被拒绝，当前 FilePeerTests 递增 seq 未覆盖，WireTests 固化了跨 offer 高水位。任务 12 必须先增加确定性“新 offer + 较小请求号”回归并修正状态作用域，同时保持旧请求/错身份/同一授权重放拒绝，不能只把随机数改大或关闭校验。此项源头在 Mac/共享调用组合，交 Mac 端联动实际 Swift/TCP 和 sanitizer 收口。
+
+Windows 自身准备已完成：tools/Prepare-Gui-Acceptance.ps1 在独立 build/gui-acceptance 生成当前正式身份 GUI 开发构建（唯一版本 0.3.4）与五份合成样本、expected-files.json；无用户文件、身份覆盖或私钥导出。实际完整 build、tests/branding.ps1 -Executable build/gui-acceptance/LanTrans-0.3.4.exe、PowerShell 语法/Windows PowerShell UTF-8 BOM 和 Start-Windows-Gui-Test.ps1 -InfoOnly 均通过。只读信息日志在 build/task11-gui-info.log，含本机地址，仅留忽略目录。首次样本脚本中文编码经 BOM 修正后重生成，开发乱码样本已移除，正式清单只包含指定合成文件。
+
+用户双击 tools/Start-Windows-Gui-Test.cmd 即可显示实际局域网地址/公钥指纹并启动明确的测试 EXE；发现旧路径实例要求用户从托盘退出后再点，不自动结束或替换进程。Mac 打开 LanTrans.app 按现有操作卡测试。当前只准备并验证入口的 InfoOnly，不声称实际打开窗口/两机成功。请求用户参与时只记录每步实际结果，未操作项不能预填。
+
+任务 12 已独立派发 docs/tasks/task-012-macos-images-and-reliability.md：先修连续传输，再补 Windows 现有图片意图位/50 MiB 规则的图片消息与受限后台缩略图；Windows 图片原实现、元数据样本和实际 image_pair 已交齐，无需等待额外协议。同期组织文字/文件真实 GUI 两机测试，未收到用户操作反馈时继续可独立完成的功能。自动联系人列表、目录/拖放/多选、磁盘历史和稳定性/分发按 roadmap 后续接入，打印最后。
+
+通俗当前进度保存在 docs/mac-status.md；主入口/README/roadmap 已同步。本轮没有改 Mac/共享生产代码或发布/升版；原实现 CI 结果与 Windows 本机检查分别说明，文档和开发测试辅助入口提交使用 skip ci，不冒称新工具已经云端运行。

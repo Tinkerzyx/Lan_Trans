@@ -1,8 +1,8 @@
 # Mac Agent 当前任务入口
 
-**当前任务 11：同一原生窗口的双向加密单文件已实现，本机实际桥接/合成窗口与 sanitizer 已通过，实现 bcda1ac 的双平台 CI 全部通过，待 Windows 接收。** [任务与回执](tasks/task-011-macos-single-file.md)、[纯界面操作卡/实现边界/截图](macos-app.md)、[文件合同](file-transfer.md)。可运行产物仍为 build/macos-app/LanTrans.app / LanTrans-macOS.zip，实际实体双机留派发端组织。
+**当前任务 12：连续文件传输修复与图片消息/安全预览，已派发，直接执行。** 先拉最新 main，读取 [独立任务说明](tasks/task-012-macos-images-and-reliability.md)。先修跨 offer 序号错误关联的确定性问题，再补同一窗口图片发送/接收及受限缩略图。Windows 真机 GUI 构建/入口/样本已准备，无需等待额外 Windows 输入；实体用户测试未发生时保留待测，继续独立开发。
 
-执行基线至少 `d840bab` 加最新文档，[CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 双平台全部 success，含新加密文件对照和普通空文件/目录兼容修正；先拉取再执行，不停在中间提交。
+**任务 11 有条件接收：单文件图形实现、原 CI、Windows 共享/C11 与实际文件基线通过。** 原生合成窗口与 64 MiB 测试依据回执；真实 Windows/Mac GUI 文件及连续传输修正尚未验收。见 [接收与发现](tasks/task-011-macos-single-file.md)、[操作卡](macos-app.md) 和 handoff 文末，不能扩大为完整文件产品验收。执行基线为 bcda1ac/19ad7fe 加本轮最新任务文档。
 
 **任务 10 已由 Windows 接收：原生聊天 app、桥接和打包通过。** [接收范围](tasks/task-010-macos-gui.md)，[原生应用/操作卡/截图](macos-app.md)。独立核实 `7aa7e76` 原双平台 CI success，Windows 本机共享/C11、真实现代聊天回归通过。产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，GUI 与 CLI 共用后台 C session/身份/密钥，不依赖 Terminal。原生窗口中的合成对端加密聊天已观察；真实 Windows/Mac GUI 试聊、IME 组合态和系统权限现场仍未验收，不扩大结论。
 

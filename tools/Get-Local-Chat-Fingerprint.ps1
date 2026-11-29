@@ -46,7 +46,7 @@ try {
         else {
             Write-Host 'Windows public-key SHA-256 (PKCS#1 DER):' -ForegroundColor Cyan
             Write-Host $fingerprint -ForegroundColor Green
-            Write-Host 'Compare all 64 characters with the Mac prompt before typing yes.'
+            Write-Host 'Compare all 64 characters with the Mac prompt before accepting it.'
         }
         return
     }
