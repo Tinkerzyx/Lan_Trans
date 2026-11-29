@@ -559,3 +559,11 @@ Mac 当前执行任务 11，先拉取至少 d840bab 及本节文档更新，直�
 Mac对端是独立Python oracle，**不是在Mac上运行真实Windows DLL**。Windows本机交叉接收、实体GUI两机、真实IME/系统权限、全部系统/睡眠/换网/长期、大于64MiB内容、磁盘满/断电/强杀清理、恶意同用户本地进程未验收。拖放/目录/图片预览/打印不在本轮。正式app不用Python/开发终端，交派发端接收代码与包并组织纯界面两机验收，本轮用户无需重搭环境。
 
 源码SHA、最终双平台CI与普通zip artifact待末尾回填。
+
+### 任务 11 最终云端回执
+
+实现 `bcda1acbcdb0953c0a3a7268d97c91456b1a0142` 的 [双平台 CI 46284175216](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46284175216) 已独立核实 **completed/success，两项job和每个步骤均success**。Windows原产品完整回归、真实双向加密单文件、现代聊天/指纹、共享FileWire授权状态与真正C11/MSVC通过；Mac原全部回归、原生app/新旧Swift实际桥接、双向64MiB和异常文件联动、正常包与上传通过。精确headSha/job结果和artifact索引留在 ci-result.json / ci-artifacts.json。
+
+[Mac普通应用artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46284175216/artifacts/15319406547) 为 LanTrans-macOS-bcda1acbcdb0953c0a3a7268d97c91456b1a0142，已确认上传且未过期（七天保留）；内含保留权限的 LanTrans-macOS.zip。本机普通app/zip仍在 build/macos-app，最后重建/PackageTests通过；environment.log与link-normal.log记录独立CLT环境和无工具链/sanitizer依赖。源码提交后又对最终共享授权状态重跑portable ASan/UBSan，退出0。
+
+本轮无未解决自动检查失败。最后只补回执，skip ci；Windows派发端接收后安排真实DLL交叉接收及实体两机GUI验收，不将本次独立对端或CI当作这些未测项已通过。Mac本轮交付完成，用户无需开发终端操作。
