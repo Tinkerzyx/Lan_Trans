@@ -1,6 +1,6 @@
 # 任务 8：用户辅助真实 Windows/Mac 加密聊天验收
 
-状态：**Mac 准备完成，等待用户辅助真机操作；尚未执行聊天验收。** 同步本任务及 Windows 指纹工具，读取 AGENTS.md、handoff.md、`docs/mac-chat-dev.md`。任务 7 接收依据见其文末；不能预填实体聊天通过。
+状态：**用户辅助真实双向文本往返已完成，报告与用户观察满足本项判定，回传待 Windows 派发端接收。** 本次证据见文末。下方准备状态为历史记录，不扩展为正式产品或长期互通验收。
 
 派发工具基线 `c48823e` 的 [双平台 CI 46233315447](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46233315447) 已全部通过，新增真实 Windows 公钥指纹检查 success；已由派发端通过 API 独立核实。无需等待补工具/协议或安装依赖，Mac 先准备并协助用户操作。
 
@@ -39,3 +39,13 @@ Mac 入口：`tools/Start-Mac-Chat-Test.command`。Windows 新入口：`tools/St
 未安装依赖、运行真实聊天、连接旧 Windows IP、创建/改变真实密钥或接受公钥。用户尚未反馈本轮两侧启动、完整指纹比较、READY、双方收到/送达，均待执行；没有本轮运行报告或用户观察可作成功证据。准备已完成，等待用户按上卡操作后读取新报告，用户观察另存本机 user-observation.json，不冒充自动 UI 证据。
 
 Mac Agent 提交准备/运行步骤、用户观察原话摘要、两侧收到/送达、指纹匹配或已固定情况、报告计数、源提交和未覆盖范围。如果用户未操作，完成准备并明确交回等待用户，不声称测试执行过。本项只证明当前 LAN/当前两设备的一次文本往返，不扩展到系统重启/换网/睡眠、长期在线、完整身份认证、附件或正式产品。派发端接收后再推进下一任务。
+
+## Mac 实机回传（2026-11-29，America/Los_Angeles）
+
+本轮源提交 `179b78eb547dce4fac82a4c34410f48ed5f64317`。用户反馈先确认 READY，再确认“两边都正确接到信息”，随后明确确认“Windows 显示送达，指纹已完整核对一致”。据此记录：双方内容正确、Windows 送达显示确认、完整公钥指纹匹配且由用户接受首次信任。此为用户文字观察，不是 Agent 自动读取两端窗口。
+
+本机读取 `build/chat-test-20261129-004247-98696/launcher.txt` 与 `report.txt`：launcher phase=chat/exit=0/source commit 相符；report reason=quit/exit=0，discovery=1、key_exchange=1、trust=1、verified_incoming=1、correct_receipts=2、pending=0、timeouts=0、conflicts=0、errors=0、duplicates=0、rejected=12。拒绝计数如实保留，未逐包归因，不据此虚构具体错误或规避问题；本次双向文本和回执均已完成。原始报告的 windows_ui=not_observed 保持不变，用户观察另存同目录 user-observation.json。
+
+此前 `build/chat-test-20261129-004055-98589/` 也是 /quit/exit=0，但 discovery/key_exchange/trust/入站/回执均为 0，rejected=22；单独保留为未建立会话的先前尝试，不将退出 0 算为成功，不推测原因或覆盖其报告。最终判定依据是后一次完整报告与用户明确反馈。
+
+按上方判定条件，本次当前 LAN/当前两设备的一次双向加密文本往返通过，回传供 Windows 派发端接收。真实身份、公钥/指纹值、IP、消息正文和任何截图均不提交 Git；公开回执只记录布尔结论、计数、源提交、本机路径和观察来源。未自动访问 Terminal/Windows UI，未重置密钥、改防火墙、降级明文或终止无关进程；不延伸到附件、长期在线、重启/换网/睡眠、完整设备认证或正式 Mac 产品。此次仅文档交接，不改运行代码/版本，不重复跑 CI。
