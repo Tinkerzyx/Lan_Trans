@@ -118,21 +118,25 @@ def open_v1_request(request, peer, public):
     return packet, body[:-1].decode().split(':')
 
 
-def peer_to_windows(peer, public, root, data, index):
+def peer_to_windows(peer, public, root, data, index, mac_style=False):
     number, file_id = 0x345600 + index, 0x123 + index
-    name = f'Mac 对照 👋 {index}.bin'
+    name = f'Mac 对照 👋 {index}.json' if mac_style else f'Mac 对照 👋 {index}.bin'
     meta = pack([(b'FI', f'{file_id:x}'.encode()), (b'FN', name.encode()),
                  (b'FS', f'{len(data):x}'.encode()), (b'MT', b'6553f100'), (b'FA', b'1')])
     bare = meta[meta.index(b':', 4)+1:-2]
     file_bytes = f'{len(bare):x}:'.encode() + bare
-    text = f'file-in-{index}'
+    text = '' if mac_style else f'file-in-{index}'
+    def message_state():
+        if not mac_style:
+            return win.state_message(text, 'in')
+        return next((m for m in win.call('STATE').find('messages') if m.get('direction') == 'in' and m.findtext('files') == name), None)
     with socket.socket() as server:
         server.settimeout(10)
         server.bind(('127.0.0.1', win.PEER_PORT))
         server.listen(1)
         offer = peer.seal(inner(number, 0x20, 0x00E00100, text.encode(), [(b'FILE', file_bytes)]), public)
         peer.sock.sendto(offer, ('127.0.0.1', win.PORT))
-        message = win.wait_for(lambda: win.state_message(text, 'in'))
+        message = win.wait_for(message_state)
         assert message.get('encrypted') == '1' and message.get('signed') == '1'
         destination = root / f'download-{index}'
         destination.mkdir()
@@ -154,16 +158,16 @@ def peer_to_windows(peer, public, root, data, index):
             assert len(key) == 32
             # 0x62 for an ordinary file has one length-prefixed directory-format
             # header, then exact file bytes. Both consume ONE continuous CTR stream.
-            header = f'0000:{name}:0{len(data):08x}:1:14=6553f100:16=6553f100:'.encode()
+            header = (f'0000:{name}:{len(data):x}:1:14=6553f100:' if mac_style else f'0000:{name}:0{len(data):08x}:1:14=6553f100:16=6553f100:').encode()
             header = f'{len(header):04x}'.encode() + header[4:]
             encoder = cryptor(key, packet)
             stream = encoder.update(header + data) + encoder.finalize()
             for offset in range(0, len(stream), 997):
                 connection.sendall(stream[offset:offset+997])
-        win.wait_for(lambda: win.state_message(text, 'in').get('transfer') == 'complete')
+        win.wait_for(lambda: message_state().get('transfer') == 'complete')
         actual = (destination / name).read_bytes()
         assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
-    print(f'PASS encrypted IPDict offer -> Windows signed v1 CBC TCP 0x62 -> continuous CTR header/body ({len(data)} bytes)', flush=True)
+    print(f'PASS {"Mac-style empty BODY/short header" if mac_style else "reference"} encrypted IPDict offer -> Windows signed v1 CBC TCP 0x62 -> continuous CTR header/body ({len(data)} bytes)', flush=True)
 
 
 def main():
@@ -182,6 +186,13 @@ def main():
             for index, data in enumerate((b'', bytes(range(17)), bytes(range(256))*256+b'!')):
                 windows_to_peer(peer, public, contact.get('id'), Path(directory), data, index)
                 peer_to_windows(peer, public, Path(directory), data, index)
+            # User reported a Windows receive crash from a ~0.9KB JSON file.
+            # Exercise Mac's actual empty BODY and short header form explicitly;
+            # synthetic content only. This is a repro probe, not a diagnosis.
+            synthetic_json = b'{"synthetic":true,"payload":"' + b'x' * 800 + b'"}'
+            synthetic_json = synthetic_json.ljust(900, b' ')
+            peer_to_windows(peer, public, Path(directory), synthetic_json, 10, mac_style=True)
+            peer_to_windows(peer, public, Path(directory), b'', 11, mac_style=True)
     finally:
         peer.sock.close()
 

@@ -581,3 +581,11 @@ Windows 自身准备已完成：tools/Prepare-Gui-Acceptance.ps1 在独立 build
 任务 12 已独立派发 docs/tasks/task-012-macos-images-and-reliability.md：先修连续传输，再补 Windows 现有图片意图位/50 MiB 规则的图片消息与受限后台缩略图；Windows 图片原实现、元数据样本和实际 image_pair 已交齐，无需等待额外协议。同期组织文字/文件真实 GUI 两机测试，未收到用户操作反馈时继续可独立完成的功能。自动联系人列表、目录/拖放/多选、磁盘历史和稳定性/分发按 roadmap 后续接入，打印最后。
 
 通俗当前进度保存在 docs/mac-status.md；主入口/README/roadmap 已同步。本轮没有改 Mac/共享生产代码或发布/升版；原实现 CI 结果与 Windows 本机检查分别说明，文档和开发测试辅助入口提交使用 skip ci，不冒称新工具已经云端运行。
+
+## 任务 12 进行中：用户报告 Windows 接收闪退（2026-11-29，America/Los_Angeles）
+
+用户明确反馈：从 Mac 发送约 0.9 KB 的 JSON 文件，Windows 接收端闪退。尚无 Windows 崩溃堆栈、精确失败时点或是否从新 GUI 测试入口启动的证据；不能把此前 CI 或独立对端成功覆盖这次真实失败，也不能先归因于容量、序号或某个已修问题。
+
+Mac 端已增加 Windows 实际 DLL 的针对性探针：tests/ipdict_file_pair.py 追加 900 字节合成 JSON 及空文件，使用 Mac 的空 BODY、未补零尺寸、仅 MT 的短 0x62 头和原连续 CTR 流，对照原测试非空 BODY/完整头。只用合成内容，无用户文件。该探针等待云端 Windows 执行，Mac 本机不能运行 Windows DLL；源码语法检查已通过。若不能复现，真实 WPF/实例版本/Windows 崩溃记录仍需 Windows 派发端核对，不宣称用户问题已修。
+
+与此同时任务12的共享连续授权修复和图片功能在本机继续进行，尚未作为本节交付完成。后续实现/检查和本次探针云端结果另行回填。
