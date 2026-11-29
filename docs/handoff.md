@@ -273,7 +273,7 @@ Windows 派发记录（2026-11-29）：本轮远程新增仅涉及三份交接/�
 
 ## 任务 6 Mac 离线密码学交付（2026-11-28，America/Los_Angeles）
 
-接单基线 `main` / `a715ec5`，先读开发/协议/交接及 Windows 的参考合同。交付共享 Sign/Verify/Seal/Open C ABI 和 macOS Security/CommonCrypto backend，具体算法、系统接口、内存所有权、失败语义、128 位 CTR 进位修正及资源限制见 `docs/ipdict-crypto.md`。输入密钥/Windows 参考/负样本保持原值，版本仍为 0.3.4，未改 Windows 产品引擎和发现能力。
+接单基线 `main` / `a715ec5`，实现 `b3d99b5`，先读开发/协议/交接及 Windows 的参考合同。交付共享 Sign/Verify/Seal/Open C ABI 和 macOS Security/CommonCrypto backend，具体算法、系统接口、内存所有权、失败语义、128 位 CTR 进位修正及资源限制见 `docs/ipdict-crypto.md`。输入密钥/Windows 参考/负样本保持原值，版本仍为 0.3.4，未改 Windows 产品引擎和发现能力。
 
 ### 本机实际检查
 
@@ -296,6 +296,12 @@ Windows 派发记录（2026-11-29）：本轮远程新增仅涉及三份交接/�
 
 ### 交接范围
 
-CI 新增 Mac 密码学/C11/oracle，以及 Windows 共享编排严格编译、真实旧引擎读取 Mac 快照的 ExternalVectors 检查；云端结果在本项末尾回填。Windows 本机 ExternalVectors、真实跨机聊天、公钥交换/持久化、消息回执/重传和 GUI 尚未执行或实现。本项为离线算法兼容，不宣告网络聊天完成。用户本轮无需操作。
+CI 新增 Mac 密码学/C11/oracle，以及 Windows 共享编排严格编译、真实旧引擎读取 Mac 快照的 ExternalVectors 检查；云端结果见本项末尾。Windows 本机 ExternalVectors、真实跨机聊天、公钥交换/持久化、消息回执/重传和 GUI 尚未执行或实现。本项为离线算法兼容，不宣告网络聊天完成。用户本轮无需操作。
 
 交回 Windows 派发端：同步本回传后执行 `tests/export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt` 及既有固定回归，记录其本机验收，再由派发端接续会话层任务；Mac 本项输入没有缺项。
+
+### 任务 6 最终云端回执
+
+实现 `b3d99b504e0844094b7923f0811be1bed18d9e13` 的 [双平台 CI 46225331151](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46225331151) **completed/success，两项任务及全部步骤通过**。Windows 在 5m13s 完成原产品构建/完整核心回归、上游 IPDict/密码学参考、真实 Windows 引擎对 Mac 合成快照的 ExternalVectors 反向检查，以及共享 Crypto C++17 `/W4 /WX` 和 C11 编译。Mac 在 1m34s 完成既有工具链/共享/UDP/身份/启动器及新增密码学/C11/独立 oracle。`gh run view ... --json status,conclusion,jobs,url,headSha` 原始结果保存为 `build/macos-task6-a715ec5/ci-result.json`，已核对精确 headSha 和所有步骤 success。无本项未解决自动检查失败。
+
+Mac 任务 6 的代码、合成材料和回执已完成；待 Windows 派发端按上述入口进行其实体机接收和记录，再派发会话层任务。CI 的 Windows 结果不冒充派发端本机或跨机聊天验收。

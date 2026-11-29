@@ -1,6 +1,6 @@
 # Mac Agent 当前任务入口
 
-**当前任务 6：Mac 离线实现及本机检查已完成，正在完成双平台 CI 回传。** [完整任务与回执](tasks/task-006-ipdict-crypto.md)，[接口及算法合同](ipdict-crypto.md)。新增共享签名/验签/封装/解封装和系统密码学适配，Mac 反向合成样本已备齐；用户本轮无需操作。尚未进入网络聊天或公钥持久化。
+**当前任务 6：Mac 实现、本机检查与双平台 CI 已完成，回传待 Windows 派发端接收。** [完整任务与回执](tasks/task-006-ipdict-crypto.md)，[接口及算法合同](ipdict-crypto.md)。新增共享签名/验签/封装/解封装和系统密码学适配，Mac 反向合成样本已备齐；用户本轮无需操作。实现 `b3d99b5` 的 [双平台 CI 46225331151](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46225331151) 已全部通过，含真实 Windows 引擎对 Mac 样本反向验收。尚未进入网络聊天或公钥持久化。
 
 **任务 5 已由 Windows 派发端接收通过并归档。** 已审阅 `03e1ece`，两次用户辅助真实身份启动配对通过；[接收依据及限制](tasks/task-005-macos-identity.md) 见文末。原值留本机，报告与用户观察分别保存，未伪装 UI 自动读取。任务 5 无需重复，后续执行上方已交齐输入的任务 6。
 
