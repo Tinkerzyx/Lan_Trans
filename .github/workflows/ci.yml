@@ -75,3 +75,12 @@ jobs:
         run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-crypto.sh
       - name: Verify chat state, secure storage, diagnostics and controlled recovery
         run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-chat.sh
+      - name: Build native app and verify Swift session/model/package
+        run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-macos-app.sh
+      - name: Save native Mac chat application
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LanTrans-macOS-${{ github.sha }}
+          path: build/macos-app/LanTrans-macOS.zip
+          if-no-files-found: error
+          retention-days: 7

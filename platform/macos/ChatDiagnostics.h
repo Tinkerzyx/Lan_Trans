@@ -112,6 +112,7 @@ public:
         for(size_t i=0;i<packets_.size();++i)if(disposition(static_cast<Outcome>(i))==d)n+=packets_[i];
         return n;
     }
+    uint64_t outcomeCount(Outcome o) const noexcept {return packets_[static_cast<size_t>(o)];}
     uint64_t datagrams() const noexcept {
         return total(Disposition::Accepted)+total(Disposition::Ignored)+total(Disposition::Rejected);
     }
@@ -152,11 +153,11 @@ public:
             f.flush();if(!f)return false;f.close();return !f.fail();
         } catch(...) { return false; }
     }
-    int finish(uint64_t now) noexcept {
+    int finish(uint64_t now,bool quiet=false) noexcept {
         exitFrom=current;enter(Stage::Exiting,now);lastNow_=now;finalizing_=true;
         if(!write(now)) {
             reason="report_write_failed";errorCode="report_write_failed";exit=1;++errors;finalizing_=false;
-            std::cerr<<"CHAT DEV REPORT_WRITE_FAILED：报告保存失败，不能判定成功。"<<std::endl;
+            if(!quiet)std::cerr<<"CHAT DEV REPORT_WRITE_FAILED：报告保存失败，不能判定成功。"<<std::endl;
             // Best effort only; no exception from cleanup, no invented success.
             write(now);finished_=true;return 1;
         }

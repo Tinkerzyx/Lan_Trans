@@ -56,6 +56,10 @@ Mac 端开发会话选择这个本地仓库根目录作为工作目录，先读�
 
 Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-macos-crypto.sh`，支持既有 sanitizer 参数。系统 Security/CommonCrypto 是唯一用户运行依赖；Python cryptography 只用于独立开发 oracle，CI 使用 Python 3.13 和 tests/requirements.txt。接口、计数进位、失败输出与公开 Mac 反向样本见 [密码学实现合同](ipdict-crypto.md)。
 
+## 原生 Mac 聊天应用
+
+任务 10 原生入口与交付合同见 [LanTrans.app](macos-app.md)。构建 `bash tools/build-macos-app.sh`，产物 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`；用户运行不需终端或开发依赖。自动检查为 check-macos-app.sh，GUI 与 CLI 复用后台 C session 和相同密钥/信任，文件后续接入同一窗口。
+
 ## CHAT DEV 文本入口
 
 任务 7 的启动器为 `tools/Start-Mac-Chat-Test.command`，共享状态/系统密钥存储/UDP 接入与操作卡见 [Mac CHAT DEV](mac-chat-dev.md)。自动检查为 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-macos-chat.sh`，测试数据只使用自建临时目录，用户入口无需 Python。实体 Windows/Mac 聊天仍由派发端审阅后安排，不能把本机回环当成实体验收。

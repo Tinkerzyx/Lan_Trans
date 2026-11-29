@@ -1,6 +1,6 @@
 # 任务 10：可双击使用的 Mac 原生聊天界面
 
-状态：**已派发，优先级最高。** 用户明确要求尽快有界面并完善功能，本轮直接交付真实 `.app` 聊天窗口。先同步本提交，读取 AGENTS.md、development.md、handoff.md、mac-chat-dev.md、chat-diagnostics.md 和 product-roadmap.md。任务 9 已完成派发端接收；现有共享协议/密码学/信任/会话可复用，无需等待文件协议或用户再跑终端测试。
+状态：**Mac 原生 app 已实现并完成本机自动/窗口观察，正在完成最终回归和双平台 CI 回传。** 用户明确要求尽快有界面并完善功能，本轮直接交付真实 `.app` 聊天窗口。先同步本提交，读取 AGENTS.md、development.md、handoff.md、mac-chat-dev.md、chat-diagnostics.md 和 product-roadmap.md。任务 9 已完成派发端接收；现有共享协议/密码学/信任/会话可复用，无需等待文件协议或用户再跑终端测试。
 
 派发基线 `b11e68b` 的 [双平台 CI 46264945488](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46264945488) 已全部 success，含原产品/内核/诊断恢复与新增 Windows 真实附件元数据参考。GUI 本身是此任务待实现的交付，不把基线成功写成已有界面验收。
 
@@ -49,3 +49,7 @@ CI 构建 `.app` 并生成保留权限的 zip artifact（例如用系统 ditto�
 5. 提交后回报源码/CI、`.app` 和 zip 路径、实际窗口观察/截图、命令退出码、依赖增量、未完成项。没有实际跨机 GUI 聊天时不预填；派发端接收后组织用户直接用窗口试聊。
 
 Windows 端已同期准备 `tests/protocol/file-offer-reference.*` 六组真实附件元数据参考，不阻塞本任务。界面交付后下一项直接把单文件/图片互传接入此 app；不要另造新终端入口或把更多诊断微调当作主要交付。
+
+## Mac 实现回传（2026-11-29，America/Los_Angeles）
+
+已交真实 `build/macos-app/LanTrans.app` / `LanTrans-macOS.zip`，原生 SwiftUI 双栏聊天与同一后台 session/身份/密钥/信任、窄 C ABI/代号隔离、内存限额、报告和生命周期均已接入。操作卡和 ABI/打包/未测边界见 `docs/macos-app.md`，实际命令/退出码/窗口观察/截图见 handoff 任务 10 节。旧全套、真正 C11、新 Swift 实际桥接/模型/生命周期/包检查及适用 sanitizer 均通过；当前等待提交后双平台 CI 回传。合成原生聊天截图已随仓库保存，不把它当真实 Windows GUI 验收。

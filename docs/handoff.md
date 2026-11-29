@@ -438,3 +438,45 @@ Mac 现有 CI 入口已包含新诊断与恢复测试，Windows 旧产品、真�
 通过 `gh run view ... --json status,conclusion,jobs,url,headSha` 独立核对精确 headSha、两项任务和每个步骤，保存 `build/macos-task9-4b16688/ci-result.json`。watch 期间有一次 API unexpected EOF，重连后读到最终 success，未把查询失败当成运行失败或据缓存提前判定。环境及普通链接清单为同目录 environment.log、link-normal.log，无新增用户运行依赖、无未解决自动检查失败。
 
 最后补齐启动未完成时 last_success_stage=none，并对新状态重跑完整 chat 普通与 ASan/UBSan；接收限流与其后恢复也分别通过两种构建。回传范围仅代码/诊断语义及受控回环恢复；派发端 Windows 本机接收和新一轮实体机恢复未在本机执行，不新增此类完成声明。此最终记录仅文档，skip ci；用户本轮无需操作。
+
+## 任务 10 原生 Mac 聊天应用回传（2026-11-29，America/Los_Angeles）
+
+接单基线 `main` / `9609273`，已读取规定开发/交接/聊天/诊断和 product-roadmap。优先交付真实 SwiftUI `.app`，没有等待附件输入或继续只做终端调整。Windows/上游产品源码、VERSION.txt 和官方七帧 ICO 保持不变，当前为本地聊天开发交付，不发布/升版。
+
+### 可运行交付与分层
+
+普通 app 为 `build/macos-app/LanTrans.app`，保留权限的 zip 为 `build/macos-app/LanTrans-macOS.zip`（约 2.1 MiB）。构建 `bash tools/build-macos-app.sh`；使用不需 Terminal/Python/Node/工具链，运行时不回找 repo 或 VERSION。标题从 bundle 元数据读取，实际为 LanTrans Ver. 0.3.4；图标由官方 ICO 系统派生，加入上游完整 BSD 通知。本地 ad-hoc 签名，不是 Developer ID/公证/正式分发验收。
+
+SwiftUI/主线程模型置于 macos/，窄 C ABI/终端无关会话位于 platform/macos/MacSession*。从 ChatDev.cpp 提取同一份存储/UDP/协商/信任/Chat/诊断到 MacSessionEngine，CLI 薄适配只保留命令和 stdin/stdout；GUI 不启动 CLI 子进程、不解析 stdout、不另抄网络/加密逻辑。真实身份/严格 LanTransDev 私钥和 pin 共用，GUI 名 LanTrans Mac，CLI 原 CHAT DEV 名保留。Caches 日志与密钥根分离，没有先建密钥根来放报告。
+
+一个后台 worker 拥有 socket/key/Store/Chat，Swift 私有串行队列只做 C 调用/复制，回主线程更新 UI。generation/sequence 阻止旧会话事件、迟到确认和错误消费；命令/事件及窗口消息均有界。准备中取消、重复连接、过期确认和关闭/释放均有专测。GUI 无 CLI 十分钟上限，关窗/Cmd+Q 异步断开，最长等五秒；系统密钥操作不能硬中断，结果不会用于已取消的新会话。详细 ABI、所有权、适用边界、操作卡和输出路径见 `docs/macos-app.md`。
+
+### 实际原生窗口观察
+
+使用当前允许的原生 UI 工具实际打开普通 app，观察官方图标/严格标题、空状态和非法 IP 错误。独立 test app 连接自建合成回环对端，实际点击拒绝→未建立聊天、重新连接→明确测试确认，看到真实收到的中文/表情/LF，粘贴多行并点击发送，实际观察待发→送达；对端独立解密核验，两条出站/一条入站的证据为 `build/macos-task10-9609273/ui-peer/result.json`。断开和同 pin 重连无需再确认；执行原生 zoom/minimize/Raise，随后送达仍可见。关闭最后窗口及 Cmd+Q 后实际进程不再存在。没有使用 Terminal UI、绕过拒绝或替用户接受真实系统本地网络权限。
+
+浅色外观在隔离 test app 进程内设置，不改用户全局主题；观察其放大后可读。普通 app 复制到 `build/App Copy 中文/LanTrans.app` 后用原生路径实际打开，标题/窗口正常，退出正常。没有直接观察 Finder 双击手势、真实中文输入法组合选字、系统网络授权现场或真实 Windows GUI 双机往返，不把粘贴/headless/model/合成窗口观察冒充这些检查。
+
+截图及观察索引在 `build/macos-task10-9609273/`：window-empty.png、window-error.png、window-trust-synthetic.png、window-chat-synthetic.png、window-resized.png、window-light.png、window-copied-app.png、ui-observation.json。只将不含真实用户内容的合成聊天截图复制到 `docs/images/task10-native-chat-synthetic.png`，供派发端直接看；信任框里的测试指纹和真实原始材料均不作用户证据上传。
+
+### 实际命令与结果
+
+以下均退出 **0**，原始日志留 `build/macos-task10-9609273/`：
+
+- `bash tools/check-macos.sh --swift`；`bash tools/check-portable.sh`、`bash tools/check-lan-launcher.sh`、`bash tools/check-identity-launcher.sh`。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-crypto.sh` 和 `... bash tools/check-macos-chat.sh`，保持原固定/C11/真实身份/终端聊天、诊断和恢复回归。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-app.sh`：普通/test bundle、Swift 模型、实际 Swift Transport/Model→C ABI 与独立密码学对端、真正 C11、包/签名/权限/复制验证和 C++ 生命周期全部通过。实际桥接双向中文/表情/LF、丢首回执后相同封装重试、去重、断开再连接、同公钥无需重确认；不是只测旧 CLI。
+- `bash tools/check-session-lifecycle.sh`：重复连接、准备中取消、过期 trust/consume、Free 不阻塞 UI及一秒内端口释放；C11 单独作为 C 编译/链接并调用。
+- portable、旧固定 launcher、identity、crypto、提取后的 chat、session lifecycle 以 `LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer'` 顺序执行全部通过，无 sanitizer 报错。
+- `LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-swift-model-sanitizers.sh`，Swift 模型和实际异步桥接另行 ASan 通过。普通 app 与这些 sanitizer 目录分离，zip 仅取正常构建。
+- 最后补核超时恢复草稿、退出期间迟到 callback 不复活模型，并重跑 app/Swift ASan；最终 app 重建及 PackageTests 再次通过。link-normal.log 确认只有系统库/框架和 /usr/lib/swift，无 CLT/build/sanitizer runtime 加载依赖；PackageTests 核对 zip 可执行权限、版本、官方七帧 ICO、不带测试构造符号/密钥/日志/缓存和中文空格路径复制。
+
+### 环境与开发修正
+
+环境为 macOS 27.0 arm64、CLT Clang 21/Swift 6.4.2、SDK 27.2，目标仍为 macOS 12.0。无完整 Xcode/Homebrew/Electron/第三方 UI/新增用户运行库，独立对端复用已有忽略 venv；环境记录 environment.log。独立 CLT 没有新 SDK 的 SwiftUI State 宏插件，改用 ObservableObject/@Published 状态后正常构建，未绕过 API availability。提取过程补齐异步拒绝后紧接 /quit 的顺序、退出后的迟到确认/回调、C 异常边界与事件复制；旧回归全部通过。
+
+PackageTests 初次把 otool 输出首行的被检验文件路径误当成依赖，修正为逐条检查实际加载项，未放宽 CLT/build/sanitizer 依赖禁止。无待解决本机自动失败。测试 mock/身份/存储覆盖只存在独立 test 目标；普通 app 扫描无 LT_MSTestCreate/测试参数，实际用户存储和此前 Windows IP未被此轮自动测试触及。
+
+### 云端与接收范围
+
+Mac CI 新增原生 app/Swift 桥接模型/生命周期/打包检查及普通 zip artifact；Windows 原产品/共享/C11、真实现代聊天/指纹、文件元数据参考保持。源码与本轮 CI 结果在末尾回填。派发端收到先接收界面/桥接/包和未测边界，再组织用户直接窗口试聊；文件/图片后续接同一个 app，本轮不冒称文件体或实体 GUI 聊天已完成。
