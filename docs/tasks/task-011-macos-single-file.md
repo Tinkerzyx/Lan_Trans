@@ -2,6 +2,8 @@
 
 状态：**已派发，Mac 可直接执行**。先拉取包含本任务的最新 main，读取 docs/file-transfer.md、docs/macos-app.md、docs/ipdict-crypto.md 及任务 10 接收结论。Windows 实际双向对照和兼容修复已随任务交付，不等待额外 Windows 协议输入。
 
+**执行基线至少 `d840bab` 加最新文档。** [最终双平台 CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 已独立核实两项 job 全部 success，含新增真实 Windows 双向加密文件对照。不要停在早期 a08c9d3/5948cde/b27385d；后续已补齐普通空文件头消费和目录 EOF 兼容修复。完整失败/修正及未测记录在 handoff 文末，不重复做已通过的 Windows 基线任务。
+
 ## 交付目标
 
 让用户在现有 LanTrans.app 中选择普通文件发送，并对收到的附件选择保存位置，看到真实进度、完成、取消和失败。保持现有图形聊天和同一身份/信任/内核；不再另造用户 CLI。本轮不做目录树、图片专用预览、打印、磁盘聊天历史或正式发布，VERSION.txt 保持当前开发版本。

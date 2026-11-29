@@ -1,8 +1,8 @@
 # 任务 10：可双击使用的 Mac 原生聊天界面
 
-状态：**Mac 原生 app 已交付，本机检查与双平台 CI 全部通过；待 Windows 派发端接收。** 用户明确要求尽快有界面并完善功能，本轮直接交付真实 `.app` 聊天窗口。先同步本提交，读取 AGENTS.md、development.md、handoff.md、mac-chat-dev.md、chat-diagnostics.md 和 product-roadmap.md。任务 9 已完成派发端接收；现有共享协议/密码学/信任/会话可复用，无需等待文件协议或用户再跑终端测试。
+状态：**已由 Windows 派发端接收，范围与未测项见文末；任务 11 已独立派发。** 原生 app、桥接和打包通过，实体 GUI 双机/IME/权限现场仍待测。下文原派发合同保留归档，不重复执行；当前请按 task-011-macos-single-file.md 把文件功能接入同一窗口。
 
-派发基线 `b11e68b` 的 [双平台 CI 46264945488](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46264945488) 已全部 success，含原产品/内核/诊断恢复与新增 Windows 真实附件元数据参考。GUI 本身是此任务待实现的交付，不把基线成功写成已有界面验收。
+原派发基线 `b11e68b` 的 [双平台 CI 46264945488](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46264945488) 已全部 success，含原产品/内核/诊断恢复与新增 Windows 真实附件元数据参考；当时基线不含 GUI。后续原生界面实现和接收证据在文末单独记录。
 
 ## 可验收交付
 

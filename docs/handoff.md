@@ -506,3 +506,11 @@ Windows 本机验证全部退出 0：独立目录完整 build.ps1、tools/check-
 随后 CI 46278121485（0705d8f）在真实双引擎多附件首个空文件失败，源代码审阅和本机复验定位到普通 0x62 空文件的头消费/关闭行为：接收端旧快速路径不读头，发送端也套用立即关闭的旧逻辑。5948cde 先修发送端，本机多附件仍超时，未算通过；b27385d 配套修接收端，实际双引擎 1/3/5 文件、25 MiB、空文件/目录、反向和锁定/重试全部通过，独立加密对端也通过。
 
 b27385d 的 CI 46279014507 暴露目录树回归（integration.py 读取目录流等 EOF 超时）；等待头消费条件已进一步收窄到**普通**空文件，保留目录树原 EOF 行为。5948cde 的中间 CI 46278769739 因后续推送取消；这些中间结果均保留，不冒称已通过。最终源码/完整 CI 另记下节。版本/图标不变，所有真实失败和修正均未依赖关闭用户现有进程。
+
+### 任务 11 最终派发基线
+
+最终源码 `d840bab250576c1747ffd5ab2bbcf802ccb20414` 的 [双平台 CI 46279451230](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46279451230) 已独立读取 API 核实 **completed/success**，Windows/Mac 两项 job 全部 success。Windows 原客户端完整回归、真实双向加密单文件新步骤、密码学/元数据参考、MSVC/C11 全通过；Mac 原全部回归、原生 app/Swift 模型/桥接/包与上传全部通过。精确 job JSON 留在忽略目录 build/task11-final-ci-jobs.json。
+
+最终本机完整 tools/check-windows.ps1 -SkipBuild 退出 0（build/task11-windows-final-regression.log）；独立输出目录完整构建、加密单文件对照及实际多附件/混合目录/空文件/锁定/重试均通过。目录收尾行为已恢复，普通空文件两端按头消费完成；首次发现回归异常尚未归因，保留上述原记录，后续复现应使用已启用的 faulthandler/退出码继续定位，不能以最终成功抹去它。
+
+Mac 当前执行任务 11，先拉取至少 d840bab 及本节文档更新，直接按 docs/tasks/task-011-macos-single-file.md 实现；无需等待更多 Windows 输入。任务 10 已归档接收。实体 GUI 两机聊天/文件、IME/本地网络权限和正式分发仍未宣称通过，用户参与节点见 Mac 操作卡。此最终回填仅文档、使用 skip ci，不重跑已核实的源码 CI。
