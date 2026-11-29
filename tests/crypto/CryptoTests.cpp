@@ -34,7 +34,7 @@ Bytes pack(const LT_IPContainer *d){uint32_t n=0;check(!LT_IPPack(d,LT_IP_FRAME,
 void put(LT_IPContainer *d,const char *k,const Bytes &v){check(!LT_IPPutBytes(d,reinterpret_cast<const uint8_t *>(k),static_cast<uint32_t>(std::strlen(k)),v.data(),static_cast<uint32_t>(v.size())),"put test field");}
 }
 int main(int argc,char **argv){
-    check(argc==5,"keys reference negative-flat output paths required");const auto keys=load(argv[1]),vectors=load(argv[2]);
+    check(argc==6,"keys reference negative-flat output capability-reference paths required");const auto keys=load(argv[1]),vectors=load(argv[2]);
     auto sender=key(keys.at("sender.private_der"),true),recipient=key(keys.at("recipient.private_der"),true);
     auto senderPub=key(keys.at("sender.public_der"),false),recipientPub=key(keys.at("recipient.public_der"),false);
     std::ofstream generated(argv[4],std::ios::binary);check(generated.good(),"open Mac synthetic output");generated<<"# Independently generated Mac Security/CommonCrypto TEST vectors; public synthetic keys only, NOT a capture\n";
@@ -50,6 +50,14 @@ int main(int argc,char **argv){
         const auto ek=field(envelope,"EK"),iv=field(envelope,"EI");Bytes session(32);check(lt_crypto::backend::unwrap(r,ek.data(),session.data()),"test-only unwrap fresh session");
         emit(generated,prefix+"unsigned",plain);emit(generated,prefix+"covered",covered);emit(generated,prefix+"signed",signedFrame);emit(generated,prefix+"envelope",envelope);emit(generated,prefix+"session_key",session);emit(generated,prefix+"iv",iv);lt_crypto::wipe(session.data(),32);
     }
+    const auto capabilities=load(argv[5]);
+    for(bool reverse:{false,true})for(const char *label:{"empty","utf8-binary"}){
+        const std::string prefix=std::string(reverse?"recipient-":"sender-")+label+".";
+        const auto *trusted=reverse?recipientPub.get():senderPub.get();const auto *r=reverse?sender.get():recipient.get();
+        check(verify(trusted,capabilities.at(prefix+"signed"))==capabilities.at(prefix+"covered"),"extra Windows EC capabilities verified");
+        check(open(r,trusted,capabilities.at(prefix+"envelope"))==capabilities.at(prefix+"signed"),"extra Windows EC capabilities opened");
+    }
+    std::cout<<"PASS 4 additional real Windows EC capability signatures/envelopes\n";
     emit(generated,"ctr.key",vectors.at("ctr.key"));emit(generated,"ctr.iv",vectors.at("ctr.iv"));
     for(uint32_t n:{1u,15u,16u,17u,31u,32u,257u}){
         Bytes plain(n),cipher(n),split(n);for(uint32_t i=0;i<n;++i)plain[i]=static_cast<uint8_t>(i);
@@ -65,6 +73,12 @@ int main(int argc,char **argv){
         check(status!=0 && n==0,"all negative fixtures fail without plaintext");zero(out);++rejected;
     }check(rejected==17,"all seventeen fixed negatives");
     const auto &plain=vectors.at("sender-empty.unsigned");Bytes out(60000,0xcc);uint32_t n=999;
+    for(const auto &cap:std::vector<Bytes>{{'-','1'},{'1','0','0','0','0','0','0','0','0'}}){
+        auto d=parse(vectors.at("sender-empty.signed"));put(d.get(),"EC",cap);auto badCap=pack(d.get());out.assign(60000,0xcc);
+        check(LT_CVerify(senderPub.get(),badCap.data(),static_cast<uint32_t>(badCap.size()),out.data(),60000,&n)==LT_C_UNSUPPORTED && !n,"EC rejects negative/over-uint32");zero(out);
+    }
+    auto changed=parse(capabilities.at("sender-empty.signed"));put(changed.get(),"EC",Bytes{'4','0','5','0','0','0','0','4'});auto changedFrame=pack(changed.get());out.assign(60000,0xcc);
+    check(LT_CVerify(senderPub.get(),changedFrame.data(),static_cast<uint32_t>(changedFrame.size()),out.data(),60000,&n)==LT_C_CRYPTO && !n,"changed EC still requires authentic signature");zero(out);
     check(lt_crypto::sealWithRandom(sender.get(),recipientPub.get(),plain.data(),static_cast<uint32_t>(plain.size()),out.data(),60000,&n,failRng)==LT_C_CRYPTO && n==0,"RNG failure no fallback");zero(out);
     out.assign(60000,0xcc);check(LT_CSign(senderPub.get(),plain.data(),static_cast<uint32_t>(plain.size()),out.data(),60000,&n)==LT_C_CRYPTO && !n,"public key cannot sign");zero(out);
     out.assign(60000,0xcc);check(LT_COpen(recipientPub.get(),senderPub.get(),vectors.at("sender-empty.envelope").data(),static_cast<uint32_t>(vectors.at("sender-empty.envelope").size()),out.data(),60000,&n)==LT_C_CRYPTO && !n,"public key cannot unwrap");zero(out);

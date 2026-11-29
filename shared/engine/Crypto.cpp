@@ -46,7 +46,11 @@ Buffer signFrame(const LT_CKey *key,const uint8_t *p,uint32_t n){
 }
 Buffer verifyFrame(const LT_CKey *trusted,const uint8_t *p,uint32_t n){
     auto d=parse(p,n);const uint32_t size=count(d.get());require(size>0);LT_IPBytes last={};const auto signature=entry(d.get(),size-1,&last);require(is(last,"SIGN") && signature.length==256);
-    require(integer(d.get(),"EF")==0x40000000 && integer(d.get(),"EC")==0x40500004,LT_C_UNSUPPORTED);
+    require(integer(d.get(),"EF")==0x40000000,LT_C_UNSUPPORTED);
+    // EC advertises peer capabilities; EF selects this packet's actual suite.
+    // Authenticate EC without requiring the peer to advertise our exact features.
+    const int64_t capabilities=integer(d.get(),"EC");
+    require(capabilities>=0 && capabilities<=UINT32_MAX,LT_C_UNSUPPORTED);
     require(integer(d.get(),"PUBE")==65537,LT_C_UNSUPPORTED);const auto pub=get(d.get(),"PUBN");require(pub.length==256);
     uint8_t modulus[256]={};require(backend::keyInfo(trusted,modulus) && std::memcmp(pub.data,modulus,256)==0,LT_C_CRYPTO);
     auto coveredDict=copy(d.get(),true);auto covered=pack(coveredDict.get());require(backend::verify(trusted,covered.data(),covered.size(),signature.data),LT_C_CRYPTO);return covered;

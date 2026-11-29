@@ -10,6 +10,12 @@
 
 ## 当前工作
 
+**最新 Windows 审阅与派发（2026-11-29）：任务 6 回执 `fa8cb33` 已接收审阅，下一独立任务 7 的输入已备齐。** 本机实际 Windows 方法接受 Mac 快照、独立 Python 验证通过，MSVC/C11 共享回归通过；原实现 `b3d99b5` 的双平台 CI 46225331151 已经 API 独立核实 success。Mac 本机/sanitizer 依据回执，不冒称 Windows 实机运行。
+
+审阅发现 EC 固定值误拒绝真实 Windows 完整能力，已修正为认证后的 uint32 声明，EF 严格套件/可信公钥/签名要求保持。新生成四组完整 Windows 能力参考（原输入未改），加入 Mac Verify/Open 与 EC 篡改/范围检查，最终修正 CI 待本提交触发并接续记录。日志见 build/task6-windows-external.log、task6-windows-portable.log、task6-windows-fixed.log。
+
+Windows 另已完成 `python tests/ipdict_chat_pair.py` 的实际原生引擎对照：v1 公钥协商、双向签名/加密 IPDict 文本、重复收包去重、故意丢首回执后的同包重传及正确回执结束发送，退出 0，日志为 build/task7-windows-chat-reference.log。此为自建回环/临时端口，不是实体跨机。任务 7 可按 `docs/tasks/task-007-chat-dev.md` 和 `docs/ipdict-chat-contract.md` 直接实现持久开发密钥、首次信任、共享会话和可双击的 Mac CHAT DEV 终端入口；本轮用户无需操作。上述为当前状态，下方历史派发/等待记录按历史保留。
+
 **当前派发（Windows，2026-11-29）：任务 6，IPDict 签名与加密离线实现，输入已交齐。** 用户要求对派发端已明确的工作直接推进，本轮已完成 Windows 参考工具、固定样本/拒绝语料及独立密码学验证，不再以“待下一阶段准备”停留。见 `docs/tasks/task-006-ipdict-crypto.md` 和 `tests/protocol/crypto-reference.md`；本条取代下方历史的“没有新任务/等待 Windows 输入”状态。
 
 本机直接编译当前 MsgMng::SignIPDict/CheckVerifyIPDict/EncIPDict/DecIPDict 与上游 AES（不复制改写函数），生成四组双向空/中文二进制样本，固定签名覆盖帧及随机封装，七组 CTR 长度/跨进位/分片向量；独立 Python 验签/解密和十七组失败语料通过。还用独立 Python 新生成的签名/随机封装验证 Windows 反向接收入口。实际命令为 `tests/export-crypto.ps1 -UpdateFixtures -Python build/test-python/Scripts/python.exe`、随后不带 UpdateFixtures 的固定回归，以及 `-ExternalVectors build/crypto-reference/python-peer.txt`。日志位于 build/crypto-reference-build.log、crypto-reference-check.log、crypto-reference-peer-check.log；细节及最终 CI 结果接续记录，不提前声称未完成的云端检查成功。

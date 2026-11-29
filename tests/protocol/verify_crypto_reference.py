@@ -61,6 +61,7 @@ def verify_signed(frame, trusted_public):
     assert entries and entries[-1][0] == b'SIGN', 'SIGN must be last'
     d = dict(entries)
     assert len(d[b'SIGN']) == 256 and integer(d[b'EF']) == SIGN_FLAGS
+    assert 0 <= integer(d[b'EC']) <= 0xffffffff, 'capability range'
     p = trusted_public.public_numbers()
     assert integer(d[b'PUBE']) == p.e and len(d[b'PUBN']) == 256
     assert int.from_bytes(d[b'PUBN'], 'big') == p.n, 'trusted peer key mismatch'

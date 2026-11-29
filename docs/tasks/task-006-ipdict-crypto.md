@@ -1,6 +1,6 @@
 # 任务 6：IPDict 签名与加密的 Mac 离线实现
 
-状态：**Mac 实现、本机普通/sanitizer 和双平台 CI 全部通过；回传待 Windows 派发端接收。** 接单基线 `main` / `a715ec5`。Windows 已交付现有引擎生成的正负参考、独立验证器及反向验收入口，本项输入齐备，无需等待派发端继续准备。请同步本任务所在提交，先读取 AGENTS.md、development.md、handoff.md、wire-protocol.md 和 `tests/protocol/crypto-reference.md`。
+状态：**Windows 已审阅原实现及回执，并完成本机反向验收；EC 兼容修正及补充回归见文末，最终 CI 记录接续更新。** 原实现 `b3d99b5` / 回执 `fa8cb33`，接单基线 `a715ec5`。下一独立任务为任务 7，本任务不扩大为跨机聊天通过。
 
 派发端最终验证：实现 `b52c981`、测试关联修复 `5ecfcde`，本机 Windows/独立 Python 双向检查通过，[双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部 success，新增真实引擎参考步骤已实际执行通过。后续仅记录结果的文档提交不重复触发 CI。
 
@@ -44,3 +44,13 @@ Windows 派发端收到后直接运行固定回归与 ExternalVectors 反向验�
 ## Mac 回传（2026-11-28，America/Los_Angeles）
 
 本机普通与 ASan/UBSan、四组真实 Windows 参考、七组 CTR、十七组坏包、真正 C11 和独立 Python 验证均通过。实现合同见 `docs/ipdict-crypto.md`，实际命令/依赖/修复/日志位置见 `docs/handoff.md` 的任务 6 节。新增 `tests/protocol/mac-crypto-reference.txt` 供原 ExternalVectors 入口直接接收；Windows 固定输入未修改。实现 `b3d99b5` 的 [双平台 CI 46225331151](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46225331151) 已全部 success，新增 Mac oracle、MSVC 共享编译及真实 Windows 引擎对 Mac 样本的反向检查均实际通过。原始结果留 `build/macos-task6-a715ec5/ci-result.json`。Windows 派发端本机接收和网络聊天未预填成功。
+
+## Windows 接收审阅（2026-11-29）
+
+已同步 `fa8cb33`，审阅共享边界、先认证后输出、信任公钥比对、字段/资源限制、系统 RSA/CTR 适配、128 位计数进位补偿、DER 约束和敏感临时值清理。经 GitHub API 独立核实 `b3d99b504e0844094b7923f0811be1bed18d9e13` 的 CI 46225331151 两平台全部 success；Mac 本机/sanitizer 按回执接收，未冒称在 Windows 运行 Mac API。
+
+本机 `tests/export-crypto.ps1 -Python build/test-python/Scripts/python.exe -ExternalVectors tests/protocol/mac-crypto-reference.txt` 退出 0，真实 Windows 方法接受 Mac 四组新封装，独立 Python 验证通过。`tools/check-portable.ps1` 退出 0，旧共享模块运行回归、Crypto C++17 严格编译及 C11 头检查通过；本机默认固定参考回归也通过。日志为 build/task6-windows-external.log、task6-windows-portable.log、task6-windows-fixed.log。
+
+发现并由派发端修正一个进入真实会话前的兼容问题：Verify 把 EC 锁为 0x40500004，而真实 Windows GetCapa 会合并旧算法/编码/文件位（常见完整组合 0x65920006）。现在 EF 仍严格限定本包套件，EC 以受签名保护的 uint32 声明处理，不据它启用别的算法。新增 `crypto-capability-reference.txt` 四组真实方法参考、Mac Verify/Open 成功检查及 EC 篡改/负数/越界拒绝检查，原固定样本和 Mac 快照未改。修正后的 Mac 执行由本轮 CI 验证，最终结果另记。
+
+下一任务输入也已完成：`tests/ipdict_chat_pair.py` 在本机真实 Windows 引擎与独立对端间通过公钥交换、双向 IPDict 加密文本/签名、去重、重传和 v1 回执关联，已接入 CI。见任务 7 与 `docs/ipdict-chat-contract.md`，Mac 无需等待本项输入。

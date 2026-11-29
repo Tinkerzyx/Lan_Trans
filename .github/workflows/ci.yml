@@ -36,6 +36,8 @@ jobs:
         run: .\tests\export-crypto.ps1
       - name: Verify Mac synthetic envelopes with actual Windows engine
         run: .\tests\export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt
+      - name: Verify actual Windows IPDict chat negotiation and receipt behavior
+        run: python tests/ipdict_chat_pair.py
       - name: Verify portable codecs and C11 ABI with MSVC
         run: .\tools\check-portable.ps1
       - name: Save portable Windows build

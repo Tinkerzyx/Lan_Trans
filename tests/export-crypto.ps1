@@ -45,4 +45,9 @@ if ($LASTEXITCODE) { throw 'Independent reference verification failed.' }
 if (!$ExternalVectors) {
     & "$output\ExportCrypto.exe" verify $keys $peer
     if ($LASTEXITCODE) { throw 'Actual Windows engine rejected the independent Python peer frames.' }
+    $capabilities = "$PSScriptRoot\protocol\crypto-capability-reference.txt"
+    & "$output\ExportCrypto.exe" verify $keys $capabilities
+    if ($LASTEXITCODE) { throw 'Actual Windows capability reference verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_crypto_reference.py" --keys $keys --vectors $capabilities
+    if ($LASTEXITCODE) { throw 'Independent Windows capability reference verification failed.' }
 }

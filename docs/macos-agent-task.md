@@ -1,6 +1,8 @@
 # Mac Agent 当前任务入口
 
-**当前任务 6：Mac 实现、本机检查与双平台 CI 已完成，回传待 Windows 派发端接收。** [完整任务与回执](tasks/task-006-ipdict-crypto.md)，[接口及算法合同](ipdict-crypto.md)。新增共享签名/验签/封装/解封装和系统密码学适配，Mac 反向合成样本已备齐；用户本轮无需操作。实现 `b3d99b5` 的 [双平台 CI 46225331151](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46225331151) 已全部通过，含真实 Windows 引擎对 Mac 样本反向验收。尚未进入网络聊天或公钥持久化。
+**当前独立任务：任务 7，可参与的双向加密文本聊天开发入口。** 同步本派发提交后执行 [任务 7](tasks/task-007-chat-dev.md)，先读 `docs/ipdict-chat-contract.md` 和 `tests/ipdict_chat_pair.py`。Windows 已验证实际引擎的协商/双向消息/去重/重试/回执；任务 6 的 EC 能力兼容修正和完整 Windows 能力参考也已提供。不需等待协议输入或用户操作，先完成代码与自动检查回传，再由派发端安排真机聊天。
+
+**任务 6 Windows 接收：** 实现 `b3d99b5` / 回执 `fa8cb33` 的原 CI 已独立核实通过；本机 ExternalVectors 与 MSVC/C11 通过。审阅发现 EC 固定值误拒绝真实 Windows 完整能力组合，派发端已修正并补四组真实方法参考/回归；最终修正 CI 以交接顶部记录为准。[接收记录](tasks/task-006-ipdict-crypto.md)，[接口合同](ipdict-crypto.md)。尚不宣称网络聊天或正式产品完成。
 
 **任务 5 已由 Windows 派发端接收通过并归档。** 已审阅 `03e1ece`，两次用户辅助真实身份启动配对通过；[接收依据及限制](tasks/task-005-macos-identity.md) 见文末。原值留本机，报告与用户观察分别保存，未伪装 UI 自动读取。任务 5 无需重复，后续执行上方已交齐输入的任务 6。
 

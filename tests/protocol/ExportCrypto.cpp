@@ -75,12 +75,27 @@ static Bytes unwrap(Context &recipient,const IPDict &envelope) {
 int main(int argc,char **argv) {
     try {
         require(argc==4,"Usage: ExportCrypto generate|verify keys.txt vectors.txt");
-        const bool generate=std::string(argv[1])=="generate";
+        const bool fullCapabilities=std::string(argv[1])=="capabilities";
+        const bool generate=std::string(argv[1])=="generate" || fullCapabilities;
         require(generate||std::string(argv[1])=="verify","Invalid mode");
         // Framework initialization only; never Run(), load settings, or create a main window.
         ReferenceApp app;
         Fields keys=load(argv[2]);Context sender(keys.at("sender.private_blob")),recipient(keys.at("recipient.private_blob"));
         Fields reference=generate?Fields{}:load(argv[3]);
+        if(fullCapabilities) {
+            // The successful modern SetupRSAKey branches, including KEY_1024's
+            // contribution to GetCapa(). Only the existing public TEST keys are used.
+            for(auto *context:{&sender,&recipient}) {
+                context->cfg.pub[KEY_1024].SetCapa(IPMSG_RSA_1024|IPMSG_BLOWFISH_128|IPMSG_PACKETNO_IV|IPMSG_ENCODE_BASE64);
+                context->cfg.pub[KEY_2048].SetCapa(IPMSG_RSA_2048|IPMSG_AES_256|IPMSG_SIGN_SHA1|IPMSG_SIGN_SHA256|IPMSG_PACKETNO_IV|IPMSG_NOENC_FILEBODY|IPMSG_ENCODE_BASE64);
+            }
+        } else if(!generate) {
+            for(bool reverse:{false,true}) {
+                auto model=parse(reference.at(std::string(reverse?"recipient-":"sender-")+"empty.covered"));
+                int64 capabilities=0;require(model.get_int("EC",&capabilities)&&capabilities>=0&&capabilities<=0x7fffffff,"Invalid reference EC");
+                (reverse?recipient:sender).cfg.pub[KEY_2048].SetCapa(static_cast<int>(capabilities));
+            }
+        }
         struct SocketCleanup { ~SocketCleanup(){MsgMng::WSockCleanup();} } cleanup;
         MsgMng a(Addr("127.0.0.1"),0,&sender.cfg),b(Addr("127.0.0.1"),0,&recipient.cfg);
         require(a.GetStatus()&&b.GetStatus(),"Initialize loopback-only reference contexts");

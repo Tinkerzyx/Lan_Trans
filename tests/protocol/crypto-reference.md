@@ -65,3 +65,5 @@ Python 是独立密码学/字节核对工具，不是正式共享解析器，也
 目前证明离线签名/封装字节与现有 Windows 方法兼容。尚未交付 Mac 密码学实现、公钥持久化/信任决策、消息状态/重传/回执、真实跨机聊天或附件；v1 CBC 路径仍见既有 integration.py，本批向量专注 IPDict，不将 CTR 套入 v1。
 
 本批交付验证：`b52c981` 实现与 `5ecfcde` 测试收包关联修复的 [双平台 CI 46195599614](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46195599614) 全部通过；实际 Windows 方法、独立 Python 双向生成/接收、四组帧、七组 CTR、十七组拒绝样本均由云端日志确认。未宣告尚未实现的 Mac 密码学或网络聊天已通过。
+
+任务 6 接收补充：`crypto-capability-reference.txt` 采用相同四组格式，由 `ExportCrypto capabilities keys.txt output.txt` 调用真实方法产生；能力取自 SetupRSAKey 的两个密钥级别成功分支，经实际 GetCapa 合并为 0x65920006。EC 是声明字段，额外能力不改变本包的 EF/算法，也不应使共享 Verify/Open 误拒绝；默认 export-crypto.ps1 同时检查该文件。原固定输入及 Mac 快照保持不变。
