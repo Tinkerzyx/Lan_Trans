@@ -10,6 +10,10 @@
 
 ## 当前工作
 
+**派发基线最终验证完成（2026-11-29）：任务 8 已接收、任务 9 可直接实施。** `2b1ccc2279d54babd08d2454d7c3bc315d81f2c5` 的 [双平台 CI 46244784203](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46244784203) 已经 API 独立核实 completed/success，两个任务全部检查成功，证据 build/task9-dispatch-ci.json。Mac 实际运行未 READY /quit 新进程回归，返回 quit_before_ready/3；原状态/信任/密钥/聊天/启动器回归及 Windows 产品/协议/指纹/MSVC/C11 通过。派发端 Windows 本机仅检查 Python UTF-8 语法和 diff，Mac 行为由普通 CI 验证，不冒称另跑本机或 sanitizer。
+
+本次接续记录仅文档，skip ci、不升版；任务 9 不需等待额外输入或用户手动测试。此前旧报告 /quit/0 和未归因 rejected=12/22 继续原样留存，此小修不代表旧拒绝原因已经定位。
+
 **当前派发（Windows，2026-11-29）：任务 8 真机回执 `5ecf560` 已接收通过，下一独立任务 9 为聊天阶段诊断与重启恢复。** 一次当前 LAN/两设备双向加密文本往返成立：用户确认指纹一致、两侧内容正确和 Windows 送达，Mac 报告摘要验签入站 1/正确回执 2、正常退出，待发/超时/冲突/系统错误均 0。原始日志/用户观察留 Mac，本派发端未直接读取或独立复现 UI，接收依据见任务 8 文末，不扩大到长期/重启/换网或附件。
 
 成功轮 rejected=12 和旧未就绪尝试 rejected=22 仍未逐包归因，先前失败单独保留，不猜测。派发端已直接修正新版本 READY 前 /quit：reason=quit_before_ready、exit=3，并加自有回环进程断言；正常已就绪退出和取消语义保留，旧报告不改。该小改等待本次提交 CI，最终结果接续记录；不声称 Windows 本机运行 Mac API。
