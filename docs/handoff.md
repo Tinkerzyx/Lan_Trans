@@ -639,3 +639,11 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 真实GUI两机文字/17字节/空文件/中文名/1MiB/连续三次/取消/双方新offer/图片往返，均无本轮完整成功记录；先调查已报告失败再组织验收。旧任务8 CLI双方文本送达/指纹一致的历史证据不扩为当前GUI验收。目录/拖放/多选/自动联系人/磁盘历史/睡眠换网长期/全部系统/正式分发仍后续独立项，打印最后。
 
 本轮精确实现SHA、原双平台CI与artifact索引在最终云端回执补齐。
+
+### 任务 12 最终云端回执
+
+实现提交 **e1f0eab5ae0da409d8f850a03a9053fe3b6ad54a** 已推 main；其原 [双平台 CI 46290705658](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658) 已独立核对精确 headSha、completed/success、Windows/macOS 两项 job 以及每个步骤均 success。Windows 原客户端构建/branding/真实现代聊天与加密文件（含新增900字节JSON探针）/共享与真正C11-MSVC通过；macOS 全套原回归、正常app、实际Swift文件/图片链路、包和上传通过。API原结果保存在本机 ci-result.json / ci-artifacts.json，Windows原job日志为windows-ci.log。sanitizer是本机另行实际执行的证据，不冒称CI步骤包含sanitizer。
+
+[Mac普通应用artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658/artifacts/15322136828)：LanTrans-macOS-e1f0eab5ae0da409d8f850a03a9053fe3b6ad54a，内含保留权限的LanTrans-macOS.zip；[Windows构建artifact](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658/artifacts/15321927917)。两者已确认上传、未过期，七天保留。本机普通zip位于build/macos-app/LanTrans-macOS.zip，SHA-256为9bd22731f6a2cfa648aa49d0f9f623e7c5989c30fcc7939edea73b084f8ffdfc；这是本机CLT产物哈希，不与CI不同系统构建混同。官方ICO SHA-256仍76f8770afee48cf6736d2e21119b0a3a7800e99c242d55ec995db0463645e5d6。
+
+最终仅补文档回执与README当前状态，使用skip ci，不改已验证运行代码。Mac本步完成并交Windows Agent接收；当前无未解决自动检查失败，但用户报告的Windows JSON接收闪退仍未解决、实体GUI双机尚未通过，必须按上节调查/验收，不能直接归档为完整产品通过。无依赖缺项、新安装或用户需要执行的Mac开发命令。
