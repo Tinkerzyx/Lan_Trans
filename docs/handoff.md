@@ -813,3 +813,13 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 新增12E1给Windows修容量与隔离回归、12E2由本Mac端负责编码兼容与回归；当前只是任务/责任落地，未修改生产代码或声明修复完成。两者完成后正常合流到同一提交，各自构建并核对产物，再安排一次定向复测/必要现场定位，随后12F。独立专项分析的现场唯一破坏点尚未锁定，继续保留证据边界。
 
 本次仅静态核对和文档分派，未发送文件、运行引擎或新增现场诊断，不改策略/版本。检查文档链接与git diff --check，正常文档提交使用skip ci。
+
+## Windows 12E1完成：有界接收请求与双编码容量回归（2026-11-30，Asia/Shanghai）
+
+已接收8abc978分工；Windows实现`466366cd483509127e5893b21996d5704f51a60c`已推main。StartRecvFile改用MakeRecvPacket生产构造入口，封装及完整v1请求在MAX_UDPBUF=32768有界DynBuf中生成，发送缓冲同容量；分配/加密/容量失败长度归零、不发布部分帧，沿正常错误清理返回。保留身份、签名、模式、文件体加密和保存要求，不强制base64或关闭栈保护。请求正文与最大头部的保守完整上界2788字节；原1024字节不足以容纳合法签名hex请求。Mac生产代码/版本未改，12E2仍由Mac端负责。
+
+新增生产MakeRecvPacket回归复用ExportCrypto测试构建，公开合成密钥/内存Cfg和Host，不发送数据、不读用户文件或信任存储。六组base64/hex/已缓存hex能力×空/900字节元数据，真实解析/解密/验签及正文核对；旧容量用新方法安全拒绝来证明不足，保护字节、精确/少一字节边界、最大正文/头、不支持能力与超长失败均断言。本机只静态核对及git diff --check退出0，未运行受限脚本、构建或现场客户端。
+
+最初API请求403限流（remaining=0）与浏览器工具停止导致结果尚未核实，**提交/推送本身一直成功**。额度恢复后API独立核对[原CI 46370953108](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46370953108)精确head=466366cd483509127e5893b21996d5704f51a60c、completed/success、Windows/macOS两job及全部步骤success。新增Verify bounded production receive requests with base64 and hex步骤success，脚本调用测试程序并检查非零退出，故生产构造/安全容量合同回归通过；未下载逐行日志，不虚构各组wire_bytes输出。原12B/12C、Windows完整基线及Mac既有app/包检查分别success，不当作Mac12E2已实现或现场故障已恢复。
+
+本次Windows GUI artifact15354482718、Mac普通artifact15354382231、Windows普通artifact15354168741均API核对上传且未过期，同head，7天保留。完整链接/期限/实现边界见 [12E1回执](reviews/task-012e1-windows-request-capacity.md)。Mac包尚无12E2，不要求用户拿它做最终复测；远端main核对当前仍为466366c，待对方12E2正常合流后生成新同源码两端包，再另行安排定向复测。原现场唯一破坏点仍未锁定、用户故障未标修复，不重发旧文件或执行12F。本轮最后仅提交回执/交接，skip ci；API证据留build/task12e1-ci-*.json，旧stash未恢复。
