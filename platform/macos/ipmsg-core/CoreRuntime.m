@@ -13,6 +13,8 @@
     BOOL _closed;
     NSUInteger _outstanding;
     dispatch_queue_t _queue;
+    dispatch_queue_t _workerQueue;
+    NSUInteger _workers;
     NSMutableSet<LTIPDelayedTask *> *_tasks; // Only accessed on _queue.
     id<LTIPCoreHost> _host; // Immutable subscription, not the facade/current owner.
 }
@@ -24,6 +26,8 @@
     if(self){
         _host=host;_generation=generation;_lock=[NSCondition new];_tasks=[NSMutableSet new];
         _queue=dispatch_queue_create("LanTrans.upstream-delayed",DISPATCH_QUEUE_SERIAL);
+        _workerQueue=dispatch_queue_create("LanTrans.upstream-workers",DISPATCH_QUEUE_CONCURRENT);
+        dispatch_queue_set_specific(_workerQueue,(__bridge void *)self,(__bridge void *)self,NULL);
         dispatch_queue_set_specific(_queue,(__bridge void *)self,(__bridge void *)self,NULL);
     }
     return self;
@@ -79,6 +83,29 @@
     }];} @finally {[_lock lock];--_registering;[_lock broadcast];[_lock unlock];}
     return accepted;
 }
+- (BOOL)startWorker:(void (^)(void))work {
+    if(!work)return NO;
+    [_lock lock];
+    if(_closed||_workers>=16){[_lock unlock];return NO;}
+    ++_workers; // Reserve before dispatch; Stop also sees work not yet started.
+    __block void (^body)(void)=nil;
+    @try {
+        body=[work copy];
+        dispatch_async(_workerQueue,^{ @autoreleasepool {
+            @try { if(![self isStopping])body(); }
+            @catch(NSException *error){(void)error;[self->_host coreReport:@"runtime_worker_failed" text:@""];}
+            @finally {
+                body=nil;
+                [self->_lock lock];--self->_workers;[self->_lock broadcast];[self->_lock unlock];
+            }
+        } });
+    } @catch(NSException *error){
+        --_workers;[_lock broadcast];[_lock unlock];@throw error;
+    }
+    [_lock unlock];return YES;
+}
+- (BOOL)isStopping { [_lock lock];BOOL value=_closed;[_lock unlock];return value; }
+- (NSUInteger)workers { [_lock lock];NSUInteger value=_workers;[_lock unlock];return value; }
 - (void)stopAndWait {
     // Waiting from inside work would falsely promise that its context is unused.
     if(dispatch_get_specific((__bridge void *)self))
@@ -93,6 +120,7 @@
         }
         [self->_tasks removeAllObjects];
     }];
+    [_lock lock];while(_workers)[_lock wait];[_lock unlock];
 }
 - (NSUInteger)outstanding { [_lock lock];NSUInteger count=_outstanding;[_lock unlock];return count; }
 @end

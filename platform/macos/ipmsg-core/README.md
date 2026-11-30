@@ -81,3 +81,7 @@ B2当前只完成配置/联系人/引擎对象归属，不是原线程生命周�
 ### B2延迟发现任务（R1）
 
 原5秒补发和随机ANSENTRY使用每实例LTIPRuntime（dispatch timer source），待执行/执行中合计64任务、登记与Stop竞争有关闭屏障。Facade在断Config/Users/Store前取消待执行任务并等待执行中的原块，任务带创建时不可变宿主订阅；工作块不允许同步回调C门面或从自身Stop。详见 `docs/reviews/task-013e2b2-delayed-runtime.md`。生产Start仍关闭；原UDP/TCP/连接/下载线程以及重试/附件NSTimer尚未全部接管，不能据两处延迟任务的取消测试宣称B2完成。
+
+### B2监听/收信worker（R2）
+
+原UDP/TCP监听和收信处理使用LTIPRuntime登记的并发worker（queued/running合计16）。Stop关准入、取消/等待延迟任务、等worker结束，随后实际shutdown关闭fd，Facade最后断Config/Users/Store；原1秒select超时保留。ready门槛外不启动，真正启动失败清理且单次尝试。旧连接/下载worker显式拒绝，自动剪贴板下载不触发、未接的附件能力不宣告；retry/trash定时器仍待后续。实际范围/隔离验证见 `docs/reviews/task-013e2b2-workers.md`，不能据空闲IPC循环声称已联网或B2完成。

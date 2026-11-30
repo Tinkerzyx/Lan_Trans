@@ -64,7 +64,7 @@ static __weak LTIPFacade *preparedOwner;
     [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
     self.closed=YES;
-    [self.runtime stopAndWait]; // No delayed task can use Config/users after this barrier.
+    [self.engine shutdownServer]; // Delayed work and workers finish before context/socket release.
     self.engine.lt_host=nil;
     self.engine.lt_runtime=nil;self.runtime=nil;
     self.users.lt_usersChanged=nil;[self.users removeAllUsers];

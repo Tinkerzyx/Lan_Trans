@@ -37,3 +37,7 @@ B1、B2/B3、B4可分别提交有界PR，均以本任务编号标子段，避免
 ## 最新进度（13E2B2-R1）
 
 前述A待CI和“下一步B1”为历史编排。A/B1已接收；B2配置子段530ac94762168ed7a10d5f4700a28de4ec12690c已静态通过，精确CI46428660565 attempt2双端success。当前实现[延迟发现任务归属](../reviews/task-013e2b2-delayed-runtime.md)：原补发/延迟应答接实例有界timer、Stop取消与执行屏障。本机通过，交Windows审代码/新CI；接收后Mac继续B2原后台线程/剩余定时器，再B3/B4。原网络Start仍关，无用户操作任务。
+
+## R2监听与收信子范围
+
+R1已正式接收，精确CI46435403183双端success；当前[13E2B2-R2](../reviews/task-013e2b2-workers.md)实现16个queued/running后台任务登记与停止等待，实际原UDP/TCP监听和收信入口、启动失败及fd关闭顺序已接。本机检查通过，交Windows代码/新CI；不将旧连接/下载worker放开，其仍显式NOT_READY，原retry/trash定时器待B2下一段。接收后下一方Mac，用户无客户端操作任务。

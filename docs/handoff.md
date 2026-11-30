@@ -989,3 +989,13 @@ C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2�
 实际bash tools/check-ipmsg-core.sh退出0，新增正式archive离线RuntimeTests截获原broadcastEntry发送入口，验证真实延迟登记、64/65、取消/幂等、实际执行、执行中Stop等待、异常清理、取消释放捕获对象、20轮32并发登记/停止；旧C11/Swift/Store/B1/B2回归保持。首次新增模块-Werror符号比较错误及文档脚本编码错误已修正。未调用生产Prepare/用户Store或启动客户端/联网发送，版本不变，三个原tests/files修改保持且不提交。
 
 本子段交Windows代码审阅端，完整SHA/新PR/Issue见发布正文。B2仍剩原监听/连接/下载/消息后台线程及retry/trash NSTimer；后续Mac继续，B3密码学/B4统一界面/附件目录图片和13F实体验收未完成。用户当前无需操作。
+
+## 13E2B2-R1接收及R2监听/收信任务实现（2026-11-30，America/Los_Angeles）
+
+Windows在Issue#26/PR#27正式接收完整3e26998a2e8e52e32665ba5d0656a596797bb770，无阻塞项；Mac独立核对CI46435403183 completed/success、双job success，已双处回执/更新Issue#1。用户要求继续，创建codex/task-013e2b2-workers。
+
+新增16个queued/running worker准入与共同关闭/等待，实际原UDP/TCP监听和收信方法换实例登记；原select轮询runtime停止、finally释放原锁，shutdown等所有已登记任务结束才close fd，修原tryLock遗漏尚未入锁任务。真正启动部分失败清理、单次尝试，ready门槛仍关；Facade调用实际shutdown后才释放Config/Users/Store。原连接/下载worker显式拒绝、接受fd拒派发即关闭、自动剪贴板下载禁用且报告，未宣告未接附件能力。
+
+实际bash tools/check-ipmsg-core.sh退出0，新增WorkerTests链接正式archive，16/17准入/执行屏障、AF_UNIX两原空闲select循环及fd关闭、测试子类局部启动失败清理、原收信宿主投递、附件worker拒绝、40轮24并发登记/停止、自身Stop异常回收通过；旧C11/Swift/Store/B1/B2/R1保持。未执行真实IP绑定或收发数据、生产Prepare/用户Store/客户端。bash语法和diff检查通过，构建92源校验通过。
+
+R2本子范围交Windows代码审阅与新CI，完整SHA/新Issue/PR见发布正文；并非全B2完成，原retry/trash NSTimer待下一段，连接/下载待实际授权和socket取消适配；B3/B4、文件目录图片/12E2路径回归与13F待。版本不变、三个既有tests/files修改保留不提交。当前无需用户或Windows客户端操作。
