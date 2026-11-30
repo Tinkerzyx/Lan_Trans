@@ -11,6 +11,7 @@
 #import "CoreRuntime.h"
 #import "CoreChatLane.h"
 #import "CorePeerDirectory.h"
+#import "CoreListener.h"
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -410,21 +411,18 @@ int32_t LT_ICTestOutput(LT_IPCore *core,LT_ICPeerOffer *peer,uint8_t *output,uin
     if(!core||!peer||!output||capacity!=60000||!length)return LT_IC_ARGUMENT;
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;if([host.engine lt_transportPumping])return LT_IC_BUSY;NSDictionary *record=[host.chatLane takeOutbound];if(!record)return LT_IC_EMPTY;NSData *packet=record[@"packet"];if(packet.length>capacity)return LT_IC_LIMIT;copyOffer(record[@"owner"],peer);memcpy(output,packet.bytes,packet.length);*length=(uint32_t)packet.length;return LT_IC_OK;});
 }
-int32_t LT_ICTestStartLoopback(LT_IPCore *core,uint16_t *port){
+int32_t LT_ICTestBindLoopback(LT_IPCore *core,uint16_t requested,uint16_t *port){
     if(port)*port=0;if(!core||!port)return LT_IC_ARGUMENT;
     return run(^int32_t{
         LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
         if([host.engine lt_transportPumping] || host.engine.udpSocket!=-1)return LT_IC_BUSY;
-        int socketFD=socket(AF_INET,SOCK_DGRAM,0);if(socketFD<0)return LT_IC_ERROR;
-        int bufferSize=131072;if(setsockopt(socketFD,SOL_SOCKET,SO_SNDBUF,&bufferSize,sizeof(bufferSize))<0||setsockopt(socketFD,SOL_SOCKET,SO_RCVBUF,&bufferSize,sizeof(bufferSize))<0){close(socketFD);return LT_IC_ERROR;}
-        struct sockaddr_in local={0};local.sin_family=AF_INET;local.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-        socklen_t length=sizeof(local);
-        if(bind(socketFD,(struct sockaddr *)&local,sizeof(local))<0 || getsockname(socketFD,(struct sockaddr *)&local,&length)<0){close(socketFD);return LT_IC_ERROR;}
-        host.engine.udpSocket=socketFD;
+        uint16_t bound=0;int32_t status=[host.engine lt_bindUDPAddress:htonl(INADDR_LOOPBACK) port:requested boundPort:&bound];
+        if(status!=LT_IC_OK)return status;
         if(![host.engine lt_beginPump] || ![host.engine lt_startWorker:@selector(udpServerThread:) withObject:nil]){[host close];return LT_IC_ERROR;}
-        *port=ntohs(local.sin_port);return LT_IC_OK;
+        *port=bound;return LT_IC_OK;
     });
 }
+int32_t LT_ICTestStartLoopback(LT_IPCore *core,uint16_t *port){return LT_ICTestBindLoopback(core,0,port);}
 int32_t LT_ICTestDatagram(LT_IPCore *core,const uint8_t *packet,uint32_t length,const uint8_t *address,uint32_t an,uint16_t port){
     if(!core||!packet||!length||length>60000||!address||an!=4)return LT_IC_ARGUMENT;
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSMutableData *bytes=[NSMutableData dataWithBytes:packet length:length];[bytes increaseLengthBy:1];struct sockaddr_in source={0};source.sin_family=AF_INET;source.sin_port=htons(port);memcpy(&source.sin_addr,address,4);[host.engine processReceiveMessageBuffer:bytes.mutableBytes length:length from:source];return LT_IC_OK;});

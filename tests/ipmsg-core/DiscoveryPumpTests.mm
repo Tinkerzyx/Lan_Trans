@@ -1,6 +1,8 @@
 #import <Cocoa/Cocoa.h>
 #import "CorePeerDirectory.h"
 #import "CoreRuntime.h"
+#import "CoreListener.h"
+#include <fcntl.h>
 #import "MessageCenter.h"
 #include "CoreTesting.h"
 #include "platform/macos/ChatStore.h"
@@ -57,9 +59,24 @@ static Bytes peerEvents(LT_Chat *peer,std::string *text=nullptr){LT_ChatEvent e{
 - (ssize_t)lt_sendRaw:(NSData *)packet to:(const struct sockaddr_in *)destination{(void)destination;[self.attempts addObject:[packet copy]];if(self.busy){errno=EAGAIN;return -1;}if(self.fail){errno=EIO;return -1;}return (ssize_t)packet.length;}
 @end
 int main(){@autoreleasepool{
+ PumpHost *listenerHost=[PumpHost new];MessageCenter *probe=[MessageCenter new];
+ probe.lt_runtime=[[LTIPRuntime alloc]initWithHost:listenerHost generation:1];uint16_t probePort=0;
+ check(![probe lt_bindUDPAddress:htonl(INADDR_LOOPBACK) port:0 boundPort:&probePort]&&probePort,"Shared production listener transaction");
+ check((fcntl(probe.udpSocket,F_GETFL,0)&O_NONBLOCK)&&(fcntl(probe.udpSocket,F_GETFD,0)&FD_CLOEXEC),"Nonblocking and close-on-exec before worker publication");
+ int broadcast=0;socklen_t optionSize=sizeof(broadcast);check(!getsockopt(probe.udpSocket,SOL_SOCKET,SO_BROADCAST,&broadcast,&optionSize)&&broadcast,"Broadcast permission without active broadcast");
+ [probe shutdownServer];check(probe.udpSocket==-1,"Shutdown resets listener descriptor");probePort=999;
+ check([probe lt_bindUDPAddress:htonl(INADDR_LOOPBACK) port:0 boundPort:&probePort]==LT_IC_NOT_READY&&!probePort&&probe.udpSocket==-1,"Stopped runtime rejects setup with cleared output");
+
  char temp[]="/tmp/lantrans-discovery-pump.XXXXXX";check(mkdtemp(temp),"Test root");char *canonical=realpath(temp,nullptr);check(canonical,"Resolve root");std::string root(canonical);free(canonical);auto path=root+"/keys";
  LT_IPCore *core=nullptr;check(!LT_ICCreate(&core)&&!LT_ICTestPrepare(core,span(path),uint32_t(path.size())),"Test-only prepared core");
- const std::string name="LanTrans loopback";check(!LT_ICSetProfile(core,span(name),uint32_t(name.size())),"Profile flows to serialized discovery");uint16_t macPort=0;check(!LT_ICTestStartLoopback(core,&macPort)&&macPort,"Original UDP worker and registered pump on temporary loopback port");
+ const std::string name="LanTrans loopback";check(!LT_ICSetProfile(core,span(name),uint32_t(name.size())),"Profile flows to serialized discovery");UDP occupied;uint16_t rejected=999;
+ check(LT_ICTestBindLoopback(core,occupied.port,&rejected)==LT_IC_BUSY&&!rejected,"Occupied port rolls back without fallback");
+ uint16_t macPort=0;check(!LT_ICTestStartLoopback(core,&macPort)&&macPort,"Original UDP worker and registered pump on temporary loopback port");
+ uint16_t duplicate=999;check(LT_ICTestStartLoopback(core,&duplicate)==LT_IC_BUSY&&!duplicate,"Duplicate start preserves original listener");
+ int contender=socket(AF_INET,SOCK_DGRAM,0);check(contender>=0,"Contending descriptor");
+ sockaddr_in conflict{};conflict.sin_family=AF_INET;conflict.sin_addr.s_addr=htonl(INADDR_LOOPBACK);conflict.sin_port=htons(macPort);
+ check(bind(contender,(sockaddr *)&conflict,sizeof(conflict))<0&&errno==EADDRINUSE,"Listener excludes second endpoint owner");close(contender);
+
  UDP remote,badSource;auto peerToken="LT3-"+std::string(64,'b'),localToken="LT3-"+std::string(64,'a');LT_CKey *rawKey=nullptr;check(!LT_MacCryptoKeyGenerate(&rawKey),"Ephemeral peer");lt_chat::Key peerKey(rawKey,LT_MacCryptoKeyFree);auto peerDer=lt_chat::exportPublic(peerKey.get());auto answer=lt_chat::publicAnswer(peerKey.get(),0x40500004);answer.replace(0,8,"65920006");
  remote.send(v1(peerToken,0x72,"40500004"),macPort);event(core,"key_without_discovery");
  remote.send(v1(peerToken,0x03c00001,"Synthetic peer"),macPort);remote.receive(macPort,[](const Bytes &b){return mode(b,0x72);});

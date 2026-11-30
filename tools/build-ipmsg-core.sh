@@ -33,6 +33,8 @@ for source in "${provider_sources[@]}"; do
     xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -c "$source" -o "$object"
     objects+=("$object")
 done
+xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreListener.m -o "$stage/listener.o"
+objects+=("$stage/listener.o")
 xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreRuntime.m -o "$stage/runtime.o"
 objects+=("$stage/runtime.o")
 xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreChatLane.mm -o "$stage/chat-lane.o"
