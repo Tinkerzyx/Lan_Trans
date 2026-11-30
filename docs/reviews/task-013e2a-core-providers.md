@@ -25,3 +25,11 @@ bash -n两脚本、增量git diff --check、构建入口内92原文件集合/大
 本轮是13E2A，不是13E2整段完成。单owner只覆盖本库，不是跨进程锁，也尚未负责停用现产品旧MacSession。原Config/UserManager/CryptoManager及socket/线程/定时器仍在Start前被门槛挡住，未接原协议签名/信任/发现/文字。测试回调复用了真实宿主入队接点，但不是实际UDP/TCP取消测试；消息数据不是认证证明。
 
 Windows按本Issue/PR完整head审上述实际范围和CI，接收后Mac执行13E2B：统一原内核配置、单例/线程/端点和既有生产密码学/信任接点，再在LanTrans界面逐项接发现/文字。12E2仍用路径须修复回归，替换须等价映射；本轮不关闭其问题。用户无需操作。
+
+## Windows审阅P2修正
+
+Windows对263a7a39b95578729cb0d24b6c8d91e213649775提出确定性测试竞态：两个Read2可取得同一最后事件，首个Pop成功后另一个Pop按现合同返回EMPTY，而原并发测试只接受NOT_READY或成功。已将EMPTY视为正常结束，仍只有Pop成功才计入received；保留64事件完整集合/唯一性、有界循环。新增确定性单事件双读/双Pop检查，明确首个成功、第二个EMPTY，不依赖随机并发覆盖。生产API合同不变。
+
+完整bash tools/check-ipmsg-core.sh修正后退出0，旧C11/Swift、提供器及新增单事件顺序用例通过，日志build/ipmsg-core/check-e2-review-fix.log。原263a7a的CI46419041577已独立核对精确head、双端completed/success，但不能用旧CI代替本修正提交的CI。
+
+13E2B后续条件另行保留：真实任务在订阅开始时捕获代次，待投递dispatch block也纳入有界准入；当前数组限额不代表生产异步入口整体受限。Start仍关闭，不提前标这些已完成。修正后交Windows复审及新精确SHA CI，不要求用户现场操作。

@@ -953,3 +953,7 @@ Mac本轮pgrep/lsof复核仍唯一原IPMessenger占UDP/TCP2425。静态检查固
 C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2含code/text/peer/status和代次序号，Stop/Free拒旧回调；完整文本不再丢失，未核验消息不能经旧布局读成认证消息。隔离test库固定身份与路径入口不进入生产，nm检查无测试符号。Start仍NOT_READY；原Config/UserManager/CryptoManager和原线程/定时器待13E2B，未简单打开旧引擎。
 
 实际检查入口最终退出0，旧C11/Swift参考及新增真实Store临时密钥复用/单owner/原身份绑定/并发事件/延迟回调完成后隔离/资源上限通过；提供器程序再运行3次均0。Mac bash空数组与测试/var链接路径初始化失败已修正，生产Store规则未改。语法/diff和92源验证通过，CI接同入口待实际核对。无联网/客户端重启/消息文件发送/系统设置改动，三个原测试修改保留，版本不变。交Windows13E2A代码审阅，接收后Mac13E2B接原配置/密码学/单例线程及发现文字；完整head/PR/Issue在发布正文。
+
+## 13E2A Windows P2测试竞态修正（2026-11-30，America/Los_Angeles）
+
+定时检查读Issue#18/PR#19，Windows对263a7a提出并发末事件Pop可返回EMPTY而测试未接受。已修正测试正常处理EMPTY，保留只有成功消费计数及64条完整唯一集合；新增确定性单事件双Read/双Pop，依次OK/EMPTY，生产合同不变。完整check-ipmsg-core.sh退出0，日志check-e2-review-fix.log。旧实现CI46419041577精确SHA双端success已核实，不代替新修正CI。真实任务捕获代次与pending投递有界准入留13E2B，当前不联网/不改产品，三个原测试修改保留。

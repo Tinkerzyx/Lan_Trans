@@ -71,6 +71,15 @@ var legacy=LT_ICEvent(),needed:UInt32=123
 check(LT_ICRead(first,&legacy,nil,0,&needed) == 5 && needed == 0,"V1 cannot hide message trust status")
 let message=take(first)
 check(message.0.kind == 3 && message.0.status == 5 && message.2 == "正文 中文👋" && message.3 == "LT3-"+String(repeating:"a",count:64),"Explicit peer and unverified status")
+// Deterministic last-event race: both readers obtain the same ticket, the
+// first consumes it, and the second must observe EMPTY rather than fail.
+callback(first,"last-event")
+LT_ICTestDrain()
+let ticketA=read(first),ticketB=read(first)
+check(ticketA.0 == 0 && ticketB.0 == 0 && ticketA.1.sequence == ticketB.1.sequence,"Two readers share last ticket")
+check(LT_ICPop2(first,ticketA.1.generation,ticketA.1.sequence) == 0,"First reader consumes last event")
+check(LT_ICPop2(first,ticketB.1.generation,ticketB.1.sequence) == 4,"Second reader sees consumed-last-event EMPTY")
+check(read(first).0 == 4,"No duplicate event after last-ticket race")
 DispatchQueue.concurrentPerform(iterations:64){callback(first,"并发\($0)")}
 LT_ICTestDrain()
 let lock=NSLock();var received=Set<String>()
@@ -80,6 +89,7 @@ DispatchQueue.concurrentPerform(iterations:4){ _ in
         if value.0 == 4 { break }
         check(value.0 == 0,"Concurrent read")
         let status=LT_ICPop2(first,value.1.generation,value.1.sequence)
+        if status == 4 { break } // Another reader consumed the final event.
         if status == 5 { continue }
         check(status == 0,"Concurrent exact pop")
         lock.lock();check(received.insert(value.3).inserted,"Consume once");lock.unlock()
