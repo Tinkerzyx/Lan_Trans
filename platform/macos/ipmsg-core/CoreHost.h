@@ -8,6 +8,8 @@
 - (uint32_t)coreIPv4Address;
 - (void)coreReport:(NSString *)code text:(NSString *)text;
 - (void)coreReceivedMessage:(RecvMessage *)message;
+@optional
+- (void)coreAuthenticatedText:(NSString *)text peer:(NSString *)peer;
 @end
 static inline void LTIPReport(id<LTIPCoreHost> host, NSString *code, NSString *text) {
     [host coreReport:code text:text];

@@ -1,0 +1,16 @@
+// Internal state owner; configure before workers start, provider outlives Stop.
+#import <Foundation/Foundation.h>
+#import "CoreHost.h"
+#import "CoreProviders.h"
+@interface LTIPChatLane : NSObject
+- (instancetype)initWithProviders:(LT_ICProviders *)providers host:(id<LTIPCoreHost>)host;
+- (int32_t)configurePeer:(NSData *)token publicKey:(NSData *)der endpoint:(LT_DEndpoint)endpoint startPacket:(uint32_t)packet;
+- (int32_t)sendText:(NSData *)text;
+- (int32_t)tick;
+// YES means claimed by this path, including a rejected packet: never fall back.
+// IP2 is always claimed; v1 receipts only once a trusted context is configured.
+- (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort;
+- (NSData *)takeOutbound; // Bounded unsent wire queue; no socket I/O in this lane.
+- (LT_ChatStats)stats;
+- (void)stop;
+@end

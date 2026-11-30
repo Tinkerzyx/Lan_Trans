@@ -1025,3 +1025,13 @@ R3 P2修正4e55f8f独立提交/上传原PR#31后，B3未提交改动从定向sta
 实际check-ipmsg-core.sh退出0，新增测试真实临时Store/临时对端密钥：未知不写pin/指纹确认/重开密钥pin复用/变钥自钥拒绝、同Store签验封装打开与已有接口交叉、合法帧SIGN篡改/查询及短输出清理/坏封装、旧启动入口拒绝。全旧C11/Swift/Store/B1/B2/R1/R2/R3含P2确定性回归保持，92源/正式符号/旧UI依赖验证、语法/diff通过。测试ADL data重载编译错误已修正；初读误用.h为.hpp/glob不存在路径后按rg --files定位，未安装依赖。
 
 新完整SHA/Issue/PR由发布正文列出。Windows只审B3A内部提供器增量/新CI，R3原PR另复审；下一MacB3B原MessageCenter身份/协议/信任实际接线及单状态队列，再B4原LanTrans界面。无生产Prepare/用户密钥Store/IP绑定或数据发送，未升版，不标B3/B2/13E2全部完成。当前用户无需操作。
+
+## 13E2B3B1原入口可信会话状态（2026-11-30，America/Los_Angeles）
+
+已读GitHub正式接收：R3修正4e55f8f/CI46444954661和B3A fe8468f5/CI46446101890双端success，Mac独立核对同head。用户要求继续，在codex/task-013e2b3b-session-lane接同Store/peer pin的LT_Chat工厂及独立串行CoreChatLane，不重写语义算法。
+
+实际派生MessageCenter破坏性解析前路由IP2及配置后v1回执，验签后身份/端点/重放/回执沿用现有Chat；已验证Incoming经固定Subscription入V2认证正文，旧回调仍unverified。Facade Prepare创建未配置lane，close先等runtime worker/socket，再stop lane，最后free Store；无lane同步反调coreQueue。SEND只排128包/4MiB有界队列，无真实发送，活动peer不能替换，公共C门面/Start未开放。
+
+实际check-ipmsg-core.sh退出0：新真实隔离Store/peer Chat生成包经原入口，端点/密文/签名正确但UID错均拒，重复不交正文、ACK排队；出包/真实回执往返纯内存，64并发状态、输出上限、在途认证回调暂停时Stop等待/晚包拒绝通过。原C11/Swift/Store/B1/B2/R1/R2/R3含P2/B3A保持，92源/生产符号/旧UI依赖、语法/diff通过。无IP socket、客户端、用户Store或数据发送。三个旧tests/files未提交，版本不变。
+
+完整新SHA/Issue/PR由发布正文固定；交Windows代码审阅端与精确CI。下一MacB3B2发现/公钥交换和用户确认控制入口、有界多peer/端点/生产CSPRNG、取包到原socket及重试tick与真实I/O/状态归属；再B4原UI。不能把单peer/纯内存包接线当B3B/B3/13E2完成，附件/12E2/13F仍待，用户无需操作。

@@ -1,11 +1,14 @@
 #ifndef LANTRANS_IP_CORE_PROVIDERS_H
 #define LANTRANS_IP_CORE_PROVIDERS_H
 #include <stdint.h>
+#include "../../../shared/engine/Chat.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 typedef struct LT_ICProviders LT_ICProviders;
-/* Internal owned adapter, only accessed on the core serial queue. */
+/* Internal owned adapter. Setup/trust calls must be externally serialized;
+   Chat construction is before workers start, packet state has its own lane.
+   Stop/free every Chat context before releasing this provider. */
 int32_t LT_ICProvidersCreate(LT_ICProviders **out,const char **reason);
 void LT_ICProvidersFree(LT_ICProviders *providers);
 const uint8_t *LT_ICProvidersIdentity(const LT_ICProviders *providers);
@@ -33,6 +36,15 @@ enum { LT_IC_SIGN=1, LT_IC_VERIFY=2, LT_IC_SEAL=3, LT_IC_OPEN=4 };
 int32_t LT_ICProvidersTransform(LT_ICProviders *,uint32_t operation,
     const uint8_t *peer,uint32_t peer_length,const uint8_t *der,uint32_t der_length,
     const uint8_t *frame,uint32_t frame_length,uint8_t *,uint32_t,uint32_t *);
+/* Owned Chat context pins a validated peer key; borrows the provider's own key.
+   Free before ProvidersFree. All ChatState operations belong to one lane.
+   Configure before workers start. No auto-confirm or mutable peer replacement. */
+typedef struct LT_ICChat LT_ICChat;
+int32_t LT_ICProvidersCreateChat(LT_ICProviders *,const uint8_t *,uint32_t,
+    const uint8_t *,uint32_t,const uint8_t *host,uint32_t host_length,
+    const LT_DEndpoint *,uint32_t start_packet,uint64_t now_ms,LT_ICChat **);
+LT_Chat *LT_ICChatState(LT_ICChat *);
+void LT_ICChatFree(LT_ICChat *);
 #ifdef LANTRANS_IPCORE_TESTING
 /* Never compiled into the production library. Uses real Store in a test dir. */
 int32_t LT_ICProvidersCreateTest(const uint8_t *,uint32_t,LT_ICProviders **out,const char **reason);

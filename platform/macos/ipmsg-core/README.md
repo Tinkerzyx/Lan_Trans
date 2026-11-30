@@ -93,3 +93,7 @@ B2当前只完成配置/联系人/引擎对象归属，不是原线程生命周�
 ### B3A离线密码学/信任提供器
 
 内部CoreProviders复用同一Store.ownKey与pin，显式指纹确认，签验/封装/打开直接用既有LT_C*接口；不导私钥、不自信任/自动换钥。原CryptoManager单例/直接startup明确拒绝。此为低层离线全IPDict帧原语，尚无语义身份/端点/重放或原MessageCenter生产接线，不发布已认证消息，也不改公开LanTransIPCore ABI/Start门槛。下一B3B原流程及状态队列接线，详见 `docs/reviews/task-013e2b3a-crypto-provider.md`。
+
+### B3B1可信会话状态与原收包入口
+
+CoreChatLane独立串行拥有既有LT_Chat，原MessageCenter先路由IP2及已配置peer的v1回执；同Store pin创建上下文，UID/端点/重放与正文语义通过后才经固定Subscription发布认证V2正文。旧原回调仍unverified。SEND只存128包/4MiB队列，单peer、无socket pump/公开配置；Prepare只建未配置lane，Start仍关闭。close先等runtime再stop lane，最后free Store，不反向同步等coreQueue。下一B3B2发现/确认/多peer映射及真实发送和tick，详见 `docs/reviews/task-013e2b3b1-chat-lane.md`。

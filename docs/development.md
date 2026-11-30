@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：B2配置/R1/R2按实际范围已通过；R3旧head有Windows P2，已独立修为4e55f8f并补确定性耗尽竞态回归，仍待复审/新CI。当前[B3A同Store离线提供器](reviews/task-013e2b3a-crypto-provider.md)实现签验/封装/打开和明确pin确认、本机检查通过，待审；原MessageCenter实际身份/信任/协议接线与单状态队列还有B3B，B4原LanTrans界面/附件/12E2/13F仍待。待审不停止独立实现，但不切生产，Start仍关闭，13E2整体未完成。
+最新任务13路线：R3修正4e55f8f及B3A fe8468f5已正式接收，精确双端CI success。当前[B3B1可信会话状态](reviews/task-013e2b3b1-chat-lane.md)已接原IP2/配置后v1回执入口与独立串行队列、同Store/pin/Chat语义，本机通过待审；出包只排有界队列，单peer、无公开配置/网络发送。下一B3B2发现/确认/多peer与原socket发送及tick/真实I/O，再B4原LanTrans界面；Start关闭，B3/13E2整体未完成，待审继续独立实现但阻塞反馈优先修。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

@@ -104,6 +104,25 @@ int32_t LT_ICProvidersTransform(LT_ICProviders *value,uint32_t operation,const u
         return status==LT_C_ARGUMENT?LT_IC_ARGUMENT:status==LT_C_LIMIT?LT_IC_LIMIT:LT_IC_ERROR;
     } catch(...){clearOutput(out,capacity,length);return LT_IC_ERROR;}
 }
+struct LT_ICChat {
+    lt_chat::Key peer{nullptr,LT_MacCryptoKeyFree};
+    std::unique_ptr<LT_Chat,decltype(&LT_ChatFree)> chat{nullptr,LT_ChatFree};
+};
+int32_t LT_ICProvidersCreateChat(LT_ICProviders *value,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,
+                               const uint8_t *host,uint32_t hn,const LT_DEndpoint *endpoint,uint32_t start,uint64_t now,LT_ICChat **out) {
+    if(out)*out=nullptr;if(!out)return LT_IC_ARGUMENT;
+    try {
+        auto context=std::make_unique<LT_ICChat>();std::vector<uint8_t> bytes;std::string token;
+        auto status=peerKey(value,peer,pn,der,dn,context->peer,bytes,token);if(status)return status;
+        if(!value->store->check(token,bytes))return LT_IC_NOT_READY;
+        LT_Chat *raw=nullptr;
+        status=LT_ChatCreate(value->identity.data(),68,peer,pn,host,hn,endpoint,value->store->ownKey.get(),context->peer.get(),start,now,&raw);
+        if(status!=LT_C_OK)return status==LT_C_ARGUMENT?LT_IC_ARGUMENT:LT_IC_ERROR;
+        context->chat.reset(raw);*out=context.release();return LT_IC_OK;
+    }catch(...){return LT_IC_ERROR;}
+}
+LT_Chat *LT_ICChatState(LT_ICChat *context){return context?context->chat.get():nullptr;}
+void LT_ICChatFree(LT_ICChat *context){delete context;}
 #ifdef LANTRANS_IPCORE_TESTING
 int32_t LT_ICProvidersCreateTest(const uint8_t *path,uint32_t length,LT_ICProviders **out,const char **reason) {
     if(reason)*reason="providers_failed";

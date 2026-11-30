@@ -49,3 +49,7 @@ R2源码静态通过，精确CI46439783889双端success满足接收条件。当�
 ## B3A内部提供器与待接的原流程
 
 R3收到Windows P2后已独立修4e55f8f，仍待复审/新CI。当前[B3A离线提供器](../reviews/task-013e2b3a-crypto-provider.md)复用同Store签验/封装打开、只读pin检查/明确指纹确认，旧CryptoManager共享/启动入口禁用；本机通过，不是原消息流程已接。下一MacB3B将原MessageCenter身份/信任/协议和既有Chat语义接线，并先解决状态队列/Stop互等问题；Windows审已交实际代码，有阻塞优先修，待审不停止独立实施。Start仍NOT_READY，B3/13E2不整体关闭。
+
+## B3B1可信状态与原收包接点
+
+R3修正4e55f8f及B3A fe8468f5已正式接收/精确双端CI success。当前[B3B1](../reviews/task-013e2b3b1-chat-lane.md)复用同Store/pin创建既有Chat，在独立串行状态队列接原IP2/配置后v1回执入口与停止顺序；纯内存包检查通过，交Windows审实际代码/新CI。SEND尚只排有界队列，单peer且公共配置/网络Start未开放。下一MacB3B2发现密钥交换/确认、多peer端点/生产包号及原socket发送/tick/真实I/O状态，再B4原UI；待审继续独立实施、阻塞优先回修。

@@ -27,7 +27,7 @@ for name in "${sources[@]}"; do
     xcrun clang "${flags[@]}" -c "$stage/src/$name.m" -o "$stage/$name.o"
     objects+=("$stage/$name.o")
 done
-provider_sources=(platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/ChatStore.cpp platform/macos/MacCrypto.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp)
+provider_sources=(platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/ChatStore.cpp platform/macos/MacCrypto.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/Chat.cpp shared/engine/WirePacket.cpp)
 for source in "${provider_sources[@]}"; do
     object="$stage/$(basename "$source" .cpp)-provider.o"
     xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -c "$source" -o "$object"
@@ -35,6 +35,8 @@ for source in "${provider_sources[@]}"; do
 done
 xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreRuntime.m -o "$stage/runtime.o"
 objects+=("$stage/runtime.o")
+xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreChatLane.mm -o "$stage/chat-lane.o"
+objects+=("$stage/chat-lane.o")
 for mode in production test; do
     mode_flags=("${flags[@]}")
     [[ "$mode" != test ]] || mode_flags+=(-DLANTRANS_IPCORE_TESTING)

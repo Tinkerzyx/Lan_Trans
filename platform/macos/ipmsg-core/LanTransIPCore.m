@@ -9,6 +9,7 @@
 #import "UserManager.h"
 #import "Config.h"
 #import "CoreRuntime.h"
+#import "CoreChatLane.h"
 #include <string.h>
 #ifdef LANTRANS_IPCORE_TESTING
 #import "CoreTesting.h"
@@ -40,6 +41,7 @@ static int32_t run(int32_t (^operation)(void)) {
 @property(strong) MessageCenter *engine;
 @property(strong) Config *config;
 @property(strong) LTIPRuntime *runtime;
+@property(strong) LTIPChatLane *chatLane;
 @property(strong) UserManager *users;
 @property(strong) LTIPSubscription *subscription;
 @property(strong) NSLock *admission;
@@ -65,6 +67,7 @@ static __weak LTIPFacade *preparedOwner;
     if(!self.closed) ++self.generation;
     self.closed=YES;
     [self.engine shutdownServer]; // Delayed work and workers finish before context/socket release.
+    [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
     self.engine.lt_host=nil;
     self.engine.lt_runtime=nil;self.runtime=nil;
     self.users.lt_usersChanged=nil;[self.users removeAllUsers];
@@ -138,6 +141,9 @@ static __weak LTIPFacade *preparedOwner;
 - (void)coreReport:(NSString *)code text:(NSString *)text {
     [self.owner receiveCode:code text:text peer:@"" kind:[code isEqualToString:@"network_not_ready"]?LT_IC_BLOCKED:LT_IC_DIAGNOSTIC status:LT_IC_NOT_READY generation:self.generation];
 }
+- (void)coreAuthenticatedText:(NSString *)text peer:(NSString *)peer {
+    [self.owner receiveCode:@"chat_authenticated" text:text peer:peer kind:LT_IC_MESSAGE status:LT_IC_OK generation:self.generation];
+}
 - (void)coreReceivedMessage:(RecvMessage *)message {
     [self.owner receiveCode:@"upstream_message_unverified" text:message.message?:@"" peer:message.fromUser.logOnName?:@"" kind:LT_IC_MESSAGE status:LT_IC_NOT_READY generation:self.generation];
 }
@@ -185,6 +191,9 @@ static int32_t prepare(LTIPFacade *host,const uint8_t *testPath,uint32_t testLen
         [host.engine lt_bindIdentity:identity];
         if(![[host.engine lt_identity] isEqualToData:identity]){LT_ICProvidersFree(value);preparedOwner=nil;return LT_IC_ERROR;}
         host.providers=value; value=NULL;
+        host.chatLane=[[LTIPChatLane alloc]initWithProviders:host.providers host:host.subscription];
+        host.engine.lt_chatLane=host.chatLane;
+        if(!host.chatLane){[host close];return LT_IC_ERROR;}
         if(![host append:LT_IC_PREPARED code:@"providers_ready" text:@"" peer:@"" status:0 metadata:nil]){[host close];return LT_IC_LIMIT;}
         return LT_IC_OK;
     } @catch(NSException *error) { (void)error; LT_ICProvidersFree(value);[host close];return LT_IC_ERROR; }

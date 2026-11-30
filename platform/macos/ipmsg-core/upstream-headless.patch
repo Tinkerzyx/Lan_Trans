@@ -1,14 +1,16 @@
 --- a/MessageCenter.h
 +++ b/MessageCenter.h
-@@ -9,0 +10,2 @@
+@@ -9,0 +10,3 @@
 +#import "CoreHost.h"
 +#import "CoreRuntime.h"
-@@ -10,0 +13,2 @@
++#import "CoreChatLane.h"
+@@ -10,0 +14,2 @@
 +@class Config;
 +@class UserManager;
-@@ -81,0 +86,11 @@
+@@ -81,0 +87,12 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
 +@property(nonatomic, strong) LTIPRuntime *lt_runtime;
++@property(nonatomic, strong) LTIPChatLane *lt_chatLane;
 +- (BOOL)lt_startWorker:(SEL)selector withObject:(id)object;
 +- (BOOL)lt_scheduleAfter:(int64_t)delay work:(void (^)(void))work;
 +- (void)lt_bindContext:(Config *)config users:(UserManager *)users;
@@ -396,36 +398,43 @@
 @@ -1616 +1564 @@
 -	Config*			config	= Config.sharedConfig;
 +	Config*			config	= self.lt_config;
-@@ -1804 +1752 @@
+@@ -1657,0 +1606,6 @@
++    if(len>0 && len<=60000){
++        NSData *packet=[NSData dataWithBytes:buff length:(NSUInteger)len];
++        if([self.lt_chatLane routePacket:packet address:fromAddr.sin_addr.s_addr port:ntohs(fromAddr.sin_port)])return;
++        if(len>=4 && !memcmp(buff,"IP2:",4)){LTIPReport(self.lt_host,@"chat_not_ready",@"");return;}
++    }
++
+@@ -1804 +1758 @@
 -	UserInfo* fromUser = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* fromUser = [self.lt_users userForLogOnUser:logOnUser
-@@ -1812 +1760 @@
+@@ -1812 +1766 @@
 -	Config* config = Config.sharedConfig;
 +	Config* config = self.lt_config;
-@@ -1862 +1810 @@
+@@ -1862 +1816 @@
 -				UInt32 ipAddress = AppControlGetIPAddress();
 +				UInt32 ipAddress = [self.lt_host coreIPv4Address];
-@@ -1866 +1814 @@
+@@ -1866 +1820 @@
 -					NSUInteger	userNum	= UserManager.sharedManager.users.count;
 +					NSUInteger	userNum	= self.lt_users.users.count;
-@@ -1878,3 +1826 @@
+@@ -1878,3 +1832 @@
 -					dispatch_time_t		when 	= dispatch_time(DISPATCH_TIME_NOW, delta);
 -					dispatch_queue_t	queue	= dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 -					dispatch_after(when, queue, ^{
 +					[self lt_scheduleAfter:delta work:^{
-@@ -1885 +1831 @@
+@@ -1885 +1837 @@
 -					});
 +					}];
-@@ -1890 +1836 @@
+@@ -1890 +1842 @@
 -			[UserManager.sharedManager appendUser:fromUser];
 +			[self.lt_users appendUser:fromUser];
-@@ -1901 +1847 @@
+@@ -1901 +1853 @@
 -		[UserManager.sharedManager removeUser:fromUser];
 +		[self.lt_users removeUser:fromUser];
-@@ -2114 +2060 @@
+@@ -2114 +2066 @@
 -		[self performSelectorInBackground:@selector(processReceivedMessage:) withObject:recvMsg];
 +		[self lt_startWorker:@selector(processReceivedMessage:) withObject:recvMsg];
-@@ -2127,7 +2073 @@
+@@ -2127,7 +2079 @@
 -		if (retryInfo.retryTimer) {
 -			// NSTimerはスケジュールしたスレッド（メイン）でinvalidateする必要がある
 -			NSTimer* timer = retryInfo.retryTimer;
@@ -434,24 +443,24 @@
 -			});
 -		}
 +		[retryInfo.retryTimer invalidate];
-@@ -2148,5 +2088 @@
+@@ -2148,5 +2094 @@
 -			dispatch_async(dispatch_get_main_queue(), ^{
 -				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
 -											 message:fromUser.summaryString
 -												date:nil];
 -			});
 +			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2177 +2113 @@
+@@ -2177 +2119 @@
 -		[UserManager.sharedManager appendUser:fromUser];
 +		[self.lt_users appendUser:fromUser];
-@@ -2203,5 +2139 @@
+@@ -2203,5 +2145 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
 -										 message:appendix
 -											date:nil];
 -		});
 +		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2373,19 +2305,5 @@
+@@ -2373,19 +2311,5 @@
 -	@autoreleasepool {
 -		if (recvMsg.clipboards.count > 0) {
 -			// 埋め込みクリップボードをダウンロード
@@ -476,22 +485,22 @@
 +        // Preserve metadata; no hidden legacy download thread or plaintext stream.
 +        [self.lt_host coreReceivedMessage:recvMsg];
 +    }
-@@ -2408 +2326 @@
+@@ -2408 +2332 @@
 -				Config* config = Config.sharedConfig;
 +				Config* config = self.lt_config;
-@@ -2446 +2364 @@
+@@ -2446 +2370 @@
 -							[UserManager.sharedManager appendUser:newUser];
 +							[self.lt_users appendUser:newUser];
-@@ -2533 +2451 @@
+@@ -2533 +2457 @@
 -	UserInfo* user = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* user = [self.lt_users userForLogOnUser:logOnUser
-@@ -2947 +2865 @@
+@@ -2947 +2871 @@
 -															MessageCenter.nextPacketNo,
 +															[self lt_nextPacketNo],
-@@ -2949 +2867 @@
+@@ -2949 +2873 @@
 -															AppControlGetHostName(),
 +															[self.lt_host coreHostName],
-@@ -3420,0 +3339 @@
+@@ -3420,0 +3345 @@
 +    attach.lt_host = self.lt_host;
 --- a/RecvAttachment.h
 +++ b/RecvAttachment.h
