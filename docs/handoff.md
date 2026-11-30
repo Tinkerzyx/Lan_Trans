@@ -933,3 +933,13 @@ Mac本轮pgrep/lsof复核仍唯一原IPMessenger占UDP/TCP2425。静态检查固
 用户明确终极任务为原Mac IPMessenger内核基础加LanTrans原有界面，不交付原版UI来适配Windows。此前13C3推荐现MacSession为主体仅借模块偏离目标，已承认并重写13C3/13D。原版UI只用于先前实验；目标原MessageCenter发现/收发/附件生命周期经必要UI解耦/身份与协议适配接LanTrans界面，现有身份/信任/协议资产复用，不能变成两引擎/两密钥库并行。
 
 本次在原PR#15/Issue#14上更新，不新开一轮选产品路线。旧head f03e47a9a55d4fb9ca338d19e85a4ca11a25f9d1相反建议不再有效；Windows改审用户确定方向的最小实施边界，接收后Mac13E1交付原内核独立目标/离线事件桥接代码，后续在LanTrans界面完成发现/聊天/文件目录图片。未构建/启动/发送，无产品改动，版本/上游/三个既有测试修改保留。
+
+## 13D新路线接收与13E1代码实施（2026-11-30，America/Los_Angeles）
+
+最初gh只返回旧f03e47a审阅，未误记新路线接收；按用户授权先做离线独立目标，随后读到Windows正式接收0a5b15d28f49651f469330d670f8c5ec424c5ec4，无阻塞。新分支codex/task-013e1-core，真实代码见platform/macos/ipmsg-core及工具/测试。
+
+派生目标直接编译原MessageCenter等18源，5文件最小补丁剥离AppControl/PortChange/Notice/NSAlert/NSApp与Sparkle，源92文件先逐字节验证、只在build副本打补丁。真实网络流程保留，公开离线C门面在Config/密钥/socket前明确NOT_READY，不并启旧MacSession或替换生产入口。Config/单例/密钥提供器及真实异步回调归属仍需13E2接线。
+
+本机构建/链接+C11/Swift最终全退出0，覆盖原6组Windows元数据到Swift、64位/UTF8、容量/坏输入无部分事件、128队列、Stop/代次/旧代次/销毁与独立句柄；nm无原UI/更新依赖。首次链接遗漏NoticeControl及临时生成脚本错误已修正，原弃用警告保留。bash语法、增量diff和92源验证通过；新检查已接Mac CI，远端结果不预填。无构建Windows/联网/启动客户端/读密钥/发送或用户操作，原三个测试修改未纳入，不升版。
+
+交Windows13E1代码审阅/CI；接收后Mac13E2先接原内核的真实身份/单一配置密钥/单例线程归属，再在LanTrans界面做发现/文字。12E2仍采用路径需回归，替换要等价映射。完整head/PR/Issue发布在交接正文。

@@ -1,0 +1,241 @@
+--- a/MessageCenter.h
++++ b/MessageCenter.h
+@@ -9,0 +10 @@
++#import "CoreHost.h"
+@@ -81,0 +83 @@
++@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
+--- a/MessageCenter.m
++++ b/MessageCenter.m
+@@ -13 +13 @@
+-#import "AppControl.h"
++#import "CoreHost.h"
+@@ -15 +15 @@
+-#import "PortChangeControl.h"
++
+@@ -21 +21 @@
+-#import "NoticeControl.h"
++
+@@ -555,0 +556,5 @@
++    if (!self.lt_host || ![self.lt_host coreNetworkReady]) {
++        LTIPReport(self.lt_host, @"network_not_ready", @"");
++        return NO;
++    }
++
+@@ -591 +596 @@
+-			[NSApp requestUserAttention:NSCriticalRequest];
++
+@@ -593,5 +598 @@
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle = NSAlertStyleCritical;
+-			alert.messageText = NSLocalizedString(@"Err.UDPSocketOpen.title", nil);
+-			alert.informativeText = NSLocalizedString(@"Err.UDPSocketOpen.msg", nil);
+-			[alert runModal];
++			LTIPReport(self.lt_host, @"upstream_error", @"");
+@@ -599 +600 @@
+-			[NSApp terminate:self];
++
+@@ -612,21 +613,5 @@
+-		while (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
+-			ERR(@"Startup:Message:bind error(errno=%d)", errno);
+-			// Dockアイコンバウンド
+-			[NSApp requestUserAttention:NSCriticalRequest];
+-			// エラーダイアログ表示
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle = NSAlertStyleCritical;
+-			alert.messageText = NSLocalizedString(@"Err.UDPSocketBind.title", nil);
+-			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.UDPSocketBind.msg", nil), self.portNo];
+-			[alert addButtonWithTitle:NSLocalizedString(@"Err.UDPSocketBind.ok", nil)];
+-			[alert addButtonWithTitle:NSLocalizedString(@"Err.UDPSocketBind.alt", nil)];
+-			NSModalResponse ret = [alert runModal];
+-			if (ret == NSAlertFirstButtonReturn) {
+-				// プログラム終了
+-				[NSApp terminate:self];
+-				return NO;
+-			}
+-			(void)[[PortChangeControl alloc] init];
+-			self.portNo	= Config.sharedConfig.portNo;
+-			addr.sin_port = htons(self.portNo);
+-		}
++        if (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
++            LTIPReport(self.lt_host, @"udp_bind_failed", @"");
++            return NO;
++        }
++
+@@ -661 +646 @@
+-			[NSApp requestUserAttention:NSCriticalRequest];
++
+@@ -663,5 +648 @@
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle = NSAlertStyleCritical;
+-			alert.messageText = NSLocalizedString(@"Err.TCPSocketOpen.title", nil);
+-			alert.informativeText = NSLocalizedString(@"Err.TCPSocketOpen.msg", nil);
+-			[alert runModal];
++			LTIPReport(self.lt_host, @"upstream_error", @"");
+@@ -683 +664 @@
+-			[NSApp requestUserAttention:NSCriticalRequest];
++
+@@ -685,5 +666 @@
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle = NSAlertStyleCritical;
+-			alert.messageText = NSLocalizedString(@"Err.TCPSocketBind.title", nil);
+-			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.TCPSocketBind.msg", nil), self.portNo];
+-			[alert runModal];
++			LTIPReport(self.lt_host, @"upstream_error", @"");
+@@ -702 +679 @@
+-			[NSApp requestUserAttention:NSCriticalRequest];
++
+@@ -704,5 +681 @@
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle = NSAlertStyleCritical;
+-			alert.messageText = NSLocalizedString(@"Err.TCPSocketListen.title", nil);
+-			alert.informativeText = NSLocalizedString(@"Err.TCPSocketListen.msg", nil);
+-			[alert runModal];
++			LTIPReport(self.lt_host, @"upstream_error", @"");
+@@ -1118,29 +1091,5 @@
+-			// 再送確認
+-			NSAlert* alert = [[NSAlert alloc] init];
+-			alert.alertStyle		= NSAlertStyleCritical;
+-			alert.messageText		= NSLocalizedString(@"Send.Retry.Title", nil);
+-			alert.informativeText	= [NSString stringWithFormat:NSLocalizedString(@"Send.Retry.Msg", nil), retryInfo.toUser.userName];
+-			[alert addButtonWithTitle:NSLocalizedString(@"Send.Retry.OK", nil)];
+-			[alert addButtonWithTitle:NSLocalizedString(@"Send.Retry.Cancel", nil)];
+-			NSModalResponse ret = [alert runModal];
+-			if (ret == NSAlertSecondButtonReturn) {
+-				// 再送キャンセル
+-				// 添付情報破棄
+-				[self removeAttachmentUser:retryInfo.toUser
+-								  packetNo:retryInfo.packetNo
+-									fileID:_ANY_FILE_ID];
+-				// 応答待ちメッセージ一覧からメッセージのエントリを削除
+-				@synchronized (self.sendList) {
+-					[self.sendList removeObjectForKey:retryKey];
+-				}
+-				return;
+-			}
+-			// リトライ階数をリセットして再試行
+-			retryInfo.retryCount = 0;
+-			// タイマ再発行
+-			retryInfo.retryTimer = [NSTimer scheduledTimerWithTimeInterval:RETRY_INTERVAL
+-																	 target:self
+-																   selector:@selector(retryMessage:)
+-																   userInfo:retryInfo.identifyKey
+-																	repeats:YES];
+-		}
++            LTIPReport(self.lt_host, @"retry_exhausted", @"");
++            [self removeAttachmentUser:retryInfo.toUser packetNo:retryInfo.packetNo fileID:_ANY_FILE_ID];
++            @synchronized (self.sendList) { [self.sendList removeObjectForKey:retryKey]; }
++            return;
++        }
+@@ -1340 +1289 @@
+-								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, AppControlGetHostName(), cmd];
++								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, [self.lt_host coreHostName], cmd];
+@@ -1602 +1551 @@
+-	[utf8Str appendFormat:@"HN:%@\n", AppControlGetHostName()];
++	[utf8Str appendFormat:@"HN:%@\n", [self.lt_host coreHostName]];
+@@ -1862 +1811 @@
+-				UInt32 ipAddress = AppControlGetIPAddress();
++				UInt32 ipAddress = [self.lt_host coreIPv4Address];
+@@ -2148,5 +2097 @@
+-			dispatch_async(dispatch_get_main_queue(), ^{
+-				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
+-											 message:fromUser.summaryString
+-												date:nil];
+-			});
++			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
+@@ -2203,5 +2148 @@
+-		dispatch_async(dispatch_get_main_queue(), ^{
+-			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
+-										 message:appendix
+-											date:nil];
+-		});
++		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
+@@ -2388,3 +2329 @@
+-		dispatch_async(dispatch_get_main_queue(), ^{
+-			[(AppControl*)NSApp.delegate receiveMessage:recvMsg];
+-		});
++		[self.lt_host coreReceivedMessage:recvMsg];
+@@ -2949 +2888 @@
+-															AppControlGetHostName(),
++															[self.lt_host coreHostName],
+@@ -3420,0 +3360 @@
++    attach.lt_host = self.lt_host;
+--- a/RecvAttachment.h
++++ b/RecvAttachment.h
+@@ -9,0 +10 @@
++#import "CoreHost.h"
+@@ -29,0 +31 @@
++@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
+--- a/RecvFile.m
++++ b/RecvFile.m
+@@ -62,7 +62 @@
+-				dispatch_sync(dispatch_get_main_queue(), ^{
+-					NSAlert* alert = [[NSAlert alloc] init];
+-					alert.alertStyle = NSAlertStyleCritical;
+-					alert.messageText = NSLocalizedString(@"RecvDlg.Attach.NoPermission.Title", nil);
+-					alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"RecvDlg.Attach.NoPermission.Msg", nil), self.path];
+-					[alert runModal];
+-				});
++				LTIPReport(self.lt_host, @"file_open_failed", @"");
+@@ -93,7 +87 @@
+-				dispatch_sync(dispatch_get_main_queue(), ^{
+-					NSAlert* alert = [[NSAlert alloc] init];
+-					alert.alertStyle = NSAlertStyleCritical;
+-					alert.messageText = NSLocalizedString(@"RecvDlg.Attach.NoPermission.Title", nil);
+-					alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"RecvDlg.Attach.NoPermission.Msg", nil), self.path];
+-					[alert runModal];
+-				});
++				LTIPReport(self.lt_host, @"file_open_failed", @"");
+--- a/Config.m
++++ b/Config.m
+@@ -10,2 +9,0 @@
+-#import <Sparkle/SPUStandardUpdaterController.h>
+-#import <Sparkle/SPUUpdater.h>
+@@ -17 +14,0 @@
+-#import "AppControl.h"
+@@ -615,41 +612,5 @@
+-- (BOOL)updateAutomaticCheck
+-{
+-	// Sparkle 2: AppDelegateからupdaterを取得
+-	id appDelegate = NSApp.delegate;
+-	if ([appDelegate respondsToSelector:@selector(updaterController)]) {
+-		SPUStandardUpdaterController *updaterController = [appDelegate valueForKey:@"updaterController"];
+-		return updaterController.updater.automaticallyChecksForUpdates;
+-	}
+-	return NO;
+-}
+-
+-- (void)setUpdateAutomaticCheck:(BOOL)b
+-{
+-	// Sparkle 2: AppDelegateからupdaterを取得
+-	id appDelegate = NSApp.delegate;
+-	if ([appDelegate respondsToSelector:@selector(updaterController)]) {
+-		SPUStandardUpdaterController *updaterController = [appDelegate valueForKey:@"updaterController"];
+-		updaterController.updater.automaticallyChecksForUpdates = b;
+-	}
+-}
+-
+-- (NSTimeInterval)updateCheckInterval
+-{
+-	// Sparkle 2: AppDelegateからupdaterを取得
+-	id appDelegate = NSApp.delegate;
+-	if ([appDelegate respondsToSelector:@selector(updaterController)]) {
+-		SPUStandardUpdaterController *updaterController = [appDelegate valueForKey:@"updaterController"];
+-		return updaterController.updater.updateCheckInterval;
+-	}
+-	return 0;
+-}
+-
+-- (void)setUpdateCheckInterval:(NSTimeInterval)interval
+-{
+-	// Sparkle 2: AppDelegateからupdaterを取得
+-	id appDelegate = NSApp.delegate;
+-	if ([appDelegate respondsToSelector:@selector(updaterController)]) {
+-		SPUStandardUpdaterController *updaterController = [appDelegate valueForKey:@"updaterController"];
+-		updaterController.updater.updateCheckInterval = interval;
+-	}
+-}
++// Product updates belong to LanTrans; the core has no updater.
++- (BOOL)updateAutomaticCheck { return NO; }
++- (void)setUpdateAutomaticCheck:(BOOL)b { (void)b; }
++- (NSTimeInterval)updateCheckInterval { return 0; }
++- (void)setUpdateCheckInterval:(NSTimeInterval)interval { (void)interval; }
