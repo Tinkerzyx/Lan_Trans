@@ -743,3 +743,15 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 新增task-012-closeout.md，说明还剩三个收口阶段：12D准备、12E定向复测与必要修复、12F完整矩阵/最终回执。它是阶段数，非保证三次对话；复测仍退出或出现新问题需另增单点定位/修复轮次。12E/F目前是计划项，不授权自动执行现场操作。完整Mac客户端的联系人/目录/拖放/历史/正式分发等仍是后续独立范围，不混入任务十二。
 
 本轮验证：12C源码/接线及测试静态审阅、精确CI元数据、文档链接和git diff --check；没有新增运行检查、产品改动或升版，接收/派发提交使用skip ci。
+
+## Windows 任务 12D：验收入口和同源码材料就绪（2026-11-30，Asia/Shanghai）
+
+已快进同步 `38b600552a7d9c9f4bc9443b1bb045f27129e5a5`。实现 `6f1f5f8ac279885582e010947f80fd462169aef8` 已正常推main。GUI启动cmd去掉策略覆盖，仍正常引用原PS脚本；失败说明保留限制并退出1，无提权/替代解释器/编码命令/重试，成功保留输出供核对指纹。PS只更新普通附件和图片专用入口提示，保留首次指纹核对及旧实例由用户退出，不强关程序。本机未运行cmd/PS，InfoOnly亦未执行。
+
+新增tests/fixtures/gui-900.json为自建、恰好900字节可解析UTF-8 JSON，以LF属性固定检出字节数；Prepare-Gui-Acceptance.ps1 -SkipBuild追加此夹具并保留原五样本、expected-files.json，新增无个人路径/设备数据的acceptance-build.json（源码SHA/版本/EXE名、大小、hash及相对清单引用），复制GUI操作卡。现有CI在常规检查后复制当次dist EXE，再生成并校验材料；tests/gui_acceptance_kit.py用已有Python标准库检查逐字节EXE来源、六样本内容/尺寸/hash、JSON长度和解析、清单/操作卡、启动卡无策略覆盖与PS中文BOM。不启动客户端/引擎/WPF或指纹工具；固定版本upload动作及只读仓库权限不变，原Windows/Mac artifact保留。产品版本仍0.3.4。
+
+已API独立核对精确head=`6f1f5f8ac279885582e010947f80fd462169aef8`的[CI 46359702441](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441)：completed/success，两平台job及每一步success。新增材料准备/校验步骤和独立GUI包上传步骤success；命令为Copy当次EXE、Prepare-Gui-Acceptance.ps1 -SkipBuild -SourceSha $env:GITHUB_SHA、python tests/gui_acceptance_kit.py --source-sha $env:GITHUB_SHA，检查失败即非零退出，成功确认材料检查返回0。既有12B/12C及两平台原基线另行全部success，不描述成现场验收。未下载日志或虚构逐行输出。
+
+artifact API确认三个实际上传且未过期、同完整源码SHA的包：[Windows GUI验收包](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349309998)、[Mac普通zip](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349608758)、[Windows原普通构建](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349489535)。保留7天，分别UTC 2026-12-07 05:32:43、05:31:28、05:32:45过期；完整名称、API大小及证据边界见 [12D回执](reviews/task-012d-gui-acceptance-kit.md)。本轮只取得元数据，未下载/解压包、重试受限日志接口、增加认证权限或换入口。
+
+新增docs/gui-acceptance-card.md并更新Mac操作卡：用同源码材料、后续获准时只发一次合成JSON、逐阶段记录结果；所有现场结果栏保持未执行，其他文件/图片四格式矩阵留后续。本机仅编辑/静态检查和正常Git交付，git diff --check退出0；未执行脚本/构建/材料校验，未读取地址、指纹、用户存储或运行日志，未安装依赖/修改策略/启动客户端/实机通信。旧stash保留。12D本轮只交材料，待派发端接收后再安排12E，未提前执行12E/F；原始JSON退出原因仍未确认，任务12整体不标通过。最后仅补回执使用skip ci，不冒充新运行。
