@@ -40,3 +40,15 @@ powershell -NoProfile -File build/task13c2b/windows-baseline/build.ps1
 交Mac协调端收敛Windows准备阻塞：先明确可执行正常构建的环境，或另行安排可追溯固定851d8d9材料方案；本回执不要求修改系统策略，不自动换入口绕过当前拒绝。Windows材料、实例、2425及窗口条件尚未成立，不派13C2C、不要求发送测试文字。Mac准备结果独立保留，不把两端准备或互通标通过。
 
 反馈同步到Issue #10与PR #11；本回执在独立任务分支发布，仅包含本文件，不混入此前未提交评估和handoff。
+
+## 用户更新策略后的重新准备（2026-11-30，Asia/Shanghai）
+
+本节为最新执行结果，取代上方当前“受限/未就绪”结论，先前失败历史保留。用户明确在个人账号设置RemoteSigned并回传结果，要求继续。默认隔离工具仍见Restricted；获准正常用户工具进程只读核对CurrentUser=RemoteSigned、EffectivePolicy=RemoteSigned。Agent没有设置/覆盖策略或换脚本入口，使用正常用户环境重跑同一隔离基线build.ps1。
+
+构建退出0，产物`build/task13c2b/windows-baseline/dist/LanTrans-0.3.4.exe`，4249600字节，SHA256=`b4fa87031c75b4ac3ee98d02725f36c9aa568e55599f4372460197def3aff73d`，产品版本0.3.4。引擎来自同次固定851d8d9原生构建，`build/native/LanTrans.Engine.dll`为5193728字节，SHA256=`6c601221887bc0f76d261f6d8c074bd132d5f20fa273614c120548af1417dca2`，版本0.3.4；从EXE内嵌gzip解压后的引擎hash与该DLL相同。未采用CI包，不构造CI来源。
+
+同基线tests/branding.ps1退出0：EXE/DLL版本一致、官方七帧图标及版权检查通过；build/bump-version.ps1 -Check退出0，未升版。构建日志windows-build-after-user-policy.log、windows-branding.log、windows-version-check.log、windows-material.json均在本机build/task13c2b忽略目录。没有重跑整套Windows网络基线或宣称实机互通通过。
+
+启动前LanTrans无匹配进程且UDP/TCP2425无监听；通过已核验EXE正常Start-Process启动（工具要求使用Hidden），未运行旧任务12入口。随后核对恰好一个LanTrans且路径完全匹配，MainWindowTitle=LanTrans Ver. 0.3.4，Responding=true，有窗口句柄，该进程独占UDP/TCP2425监听。仅取进程/窗口元数据，没有读取窗口会话正文；未用CUA直接观察画面或权限提示，所以不把窗口可见/可操作及提示处理写成已验收。
+
+最新结论：固定Windows材料及正确单实例/2425准备已完成，原脚本策略阻塞解除；现场窗口显示/权限与两端参与者当前状态仍待Mac协调端及用户确认。复用本次实例，不重复启动。正常启动可自动上线广播；没有点击发送，没有发送文字、文件、目录或图片，没有自行执行13C2C。下一步Mac协调端接收两端准备并确认剩余现场条件后另派13C2C。此回执不是发现/聊天通过证明。
