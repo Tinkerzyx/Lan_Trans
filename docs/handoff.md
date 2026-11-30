@@ -999,3 +999,13 @@ Windows在Issue#26/PR#27正式接收完整3e26998a2e8e52e32665ba5d0656a596797bb7
 实际bash tools/check-ipmsg-core.sh退出0，新增WorkerTests链接正式archive，16/17准入/执行屏障、AF_UNIX两原空闲select循环及fd关闭、测试子类局部启动失败清理、原收信宿主投递、附件worker拒绝、40轮24并发登记/停止、自身Stop异常回收通过；旧C11/Swift/Store/B1/B2/R1保持。未执行真实IP绑定或收发数据、生产Prepare/用户Store/客户端。bash语法和diff检查通过，构建92源校验通过。
 
 R2本子范围交Windows代码审阅与新CI，完整SHA/新Issue/PR见发布正文；并非全B2完成，原retry/trash NSTimer待下一段，连接/下载待实际授权和socket取消适配；B3/B4、文件目录图片/12E2路径回归与13F待。版本不变、三个既有tests/files修改保留不提交。当前无需用户或Windows客户端操作。
+
+## 13E2B2-R3定时器接线（2026-11-30，America/Los_Angeles）
+
+本轮心跳用户新增“核对后继续下一步，不停住”授权。起始R2尚无审阅、CI queued，不伪造接收，在其后建codex/task-013e2b2-timers实施；随后收到Windows对完整d01638eb6845b7c4c6f559ae63a36f03cf44feb2静态通过无阻塞，Mac再查CI46439783889 completed/success、双job success，接收条件满足。
+
+R3复用R1 dispatch source，增加LTIPTimer周期/单次/失效句柄，与延迟任务共享64槽，保留原0.75秒三次重试及24h过期。RetryInfo/SendAttachment派生类型改句柄；原ACK解析直接取消，替换键隔离旧timer，ACK早于发布不重插；失败清本记录并报告。取消不在原集合锁内等待，Stop仍等执行完再清retry/attach记录。未适配附件发送在文件读取前拒绝，连接/下载门槛和Start未开放。
+
+实际bash tools/check-ipmsg-core.sh退出0，正式archive TimerTests覆盖无RunLoop周期/自取消、64/65共享上限、Stop执行屏障、原sendMessage/retry三次耗尽、原合成RECVMSG解析与下一周期无重试、旧键替换、ACK早于发布、容量拒绝清记录、过期/外持附件移除取消。旧C11/Swift/Store/B1/B2/R1/R2回归保持；构建验证92源及生产符号，语法/diff通过。没有IP socket、客户端、数据发送或生产Store访问。此前rg一个未存在头路径返回2后改为实际源码路径读取，不改产品依赖。
+
+新完整SHA/Issue/PR由发布正文固定；Windows只审实际增量/新CI，不要求用户操作。Mac下一实施B3离线密码学/信任提供器，R3阻塞项优先回修，不因待审停止独立实现，也不把未审/CI写成通过。B2真实并发/可中断I/O及B3/B4、附件/12E2/13F仍未整体完成；版本及三个既有tests/files修改保持。

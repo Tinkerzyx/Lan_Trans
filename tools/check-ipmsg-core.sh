@@ -42,3 +42,11 @@ xcrun clang++ -arch arm64 -mmacosx-version-min=12.0 build/ipmsg-core/worker-test
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/worker-test
 build/ipmsg-core/worker-test
+
+xcrun clang -arch arm64 -fobjc-arc -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -I "$stage/src" -I platform/macos/ipmsg-core -include platform/macos/ipmsg-core/CoreNames.h \
+    -c tests/ipmsg-core/TimerTests.m -o build/ipmsg-core/timer-test.o
+xcrun clang++ -arch arm64 -mmacosx-version-min=12.0 build/ipmsg-core/timer-test.o \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/timer-test
+build/ipmsg-core/timer-test

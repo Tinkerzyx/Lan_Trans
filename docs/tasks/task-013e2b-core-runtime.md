@@ -41,3 +41,7 @@ B1、B2/B3、B4可分别提交有界PR，均以本任务编号标子段，避免
 ## R2监听与收信子范围
 
 R1已正式接收，精确CI46435403183双端success；当前[13E2B2-R2](../reviews/task-013e2b2-workers.md)实现16个queued/running后台任务登记与停止等待，实际原UDP/TCP监听和收信入口、启动失败及fd关闭顺序已接。本机检查通过，交Windows代码/新CI；不将旧连接/下载worker放开，其仍显式NOT_READY，原retry/trash定时器待B2下一段。接收后下一方Mac，用户无客户端操作任务。
+
+## R3原重试/过期定时器
+
+R2源码静态通过，精确CI46439783889双端success满足接收条件。当前[R3实现](../reviews/task-013e2b2-timers.md)迁移retry/trash到同一有界runtime，保留原间隔/次数/ACK键和过期记录语义，本机检查通过；交Windows审实际代码/新CI。用户要求待审期间继续计划：Mac下一B3同Store密码学/信任离线提供器，阻塞反馈先回修，未接收依赖不切生产；无需重复计划审阅。真实I/O、并发状态归属和连接下载门槛未据此完成，B2/13E2仍不整体关闭。
