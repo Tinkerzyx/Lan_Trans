@@ -678,3 +678,13 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 本次仅派发12B：修正第一个缺失附件列表节点的合并异常，并通过只依赖系统XML库的生产辅助逻辑/独立内存单测验证。第二个重绘恢复问题及原生原因留待后续，不打包进本次任务。当前任务单、承接入口、README及开发说明已同步；12A标为审阅交付接收，任务12整体仍待实机验收。
 
 本机本轮只读取源码/文档并派发任务，没有修改应用或运行程序、引擎、网络测试、日志诊断或新CI。验证为文档相对链接、任务状态和git diff --check；12B实际代码与单测执行由Windows Agent在现有环境承担，并遵守环境限制。正常推送任务与接收记录，文档提交使用skip ci。
+
+## Windows 任务 12B 源码交付与执行限制（2026-11-30，Asia/Shanghai）
+
+已从 main 快进同步 `1cb03432cdc72b158f9ba68b5d2a8da3af1911ba`，原有 stash 保留。实现提交 `fcfe97bbfe9fd87ecf16a37ffd7dac0295cc2b8d` 仅修正 ApplyState 的附件列表合并：生产辅助方法 AttachmentState.MergeFiles 对缺失/空的新 files 用 SetElementValue 保留旧列表，非空更新优先，旧无节点则不改更新，不移动或修改旧消息节点。ApplyState 实际调用该方法；不改签名缓存、原生协议、身份、版本或 CI。
+
+新增 tests/AttachmentStateTests.cs / tests/attachment-state.ps1，直接编译同一生产方法和内存 XML 测试，八个场景覆盖缺失/空/新值/旧无节点/两者无节点、空旧值及空格语义，并断言旧消息、节点所有权、其他字段和属性保持。生成目标仅 build/attachment-state-tests；未加载应用或引擎。
+
+唯一运行尝试为 `powershell -NoProfile -File tests/attachment-state.ps1`，实际退出 **1**，脚本在编译前被 Windows PowerShell 拒绝：`cannot be loaded because running scripts is disabled on this system`，CategoryInfo=SecurityError、FullyQualifiedErrorId=UnauthorizedAccess。因此**没有修复前失败/修复后通过的实际单测结果，也未确认编译通过**。没有覆盖或修改执行策略，没有换入口、提权重跑或安装依赖；修正完成后未再次执行。仅静态核对和 git diff --check 退出0。
+
+详细回执见 [任务12B](reviews/task-012b-attachment-list-merge.md)。源码和测试交付，运行验证待具备现有策略许可的环境接续；不能将策略拒绝算作缺陷回归失败或将源码修正算作单测通过。正常推送可能触发现有自动CI，本轮未查询或确认新CI，历史结果不替代本次验证，且本次没有将独立单测接入CI。未启动客户端/引擎，未做网络收发、日志/用户文件读取或系统设置修改。JSON实机退出原因、签名缓存问题和实体GUI双机验收继续待后续独立安排，任务12整体不标通过。
