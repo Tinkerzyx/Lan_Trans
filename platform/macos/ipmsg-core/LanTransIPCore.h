@@ -15,8 +15,8 @@ typedef struct LT_ICEvent {
 /* Experimental integration target, not yet the production transport. Calls and
    upstream host events are serialized internally. Free must not race public
    calls/use-after-free. No external callbacks, borrowed data or runtime identity
-   overrides. 128 events, 64KiB/event, 4MiB queue. Start remains NOT_READY before
-   upstream Config/Keychain/socket access, even after Prepare. */
+   overrides. 128 events, 64KiB/event, 4MiB queue. Prepare is required before
+   Start; the original legacy startup path stays disabled. */
 int32_t LT_ICCreate(LT_IPCore **out);
 void LT_ICFree(LT_IPCore *core);
 /* Explicitly binds real MacIdentity and the existing ChatStore production path.
@@ -29,7 +29,7 @@ int32_t LT_ICCopyPublicKey(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
    the original encoder for offline inspection; no send or legacy persistence. */
 int32_t LT_ICSetProfile(LT_IPCore *,const uint8_t *name,uint32_t length);
 int32_t LT_ICCopyEntryProfile(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
-/* Experimental peer control, no network I/O. Prepare first. Offer is read-only;
+/* Experimental peer control. Prepare first. Offer is read-only;
    32 total records / 8 configured peers, unconfirmed offers expire after 2 min.
    Tickets are never reused in-process; do not persist them across launches.
    A ticket binds exact peer/key/endpoint; Confirm requires the displayed 64-byte
@@ -52,13 +52,31 @@ int32_t LT_ICPeerAt(LT_IPCore *,uint32_t index,LT_ICPeerOffer *);
 int32_t LT_ICPeerCounts(LT_IPCore *,uint32_t *pending,uint32_t *configured);
 int32_t LT_ICConfirmPeer(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
     uint64_t ticket,const uint8_t *fingerprint,uint32_t fingerprint_length);
-/* Queues encrypted wire only; no socket pump yet. Same UTF8/NUL/16384 contract
+/* Queues encrypted wire; a running listener pumps it. Same UTF8/NUL/16384 contract
    as existing Chat. A successful queue operation is not a delivery receipt. */
 int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
     const uint8_t *text,uint32_t text_length);
+/* Explicit, synchronous startup after Prepare: exclusive IPv4 UDP 0.0.0.0:2425,
+   original receive worker and pump. No legacy startup/TCP/automatic trust.
+   OK means local transport running, not peer presence/delivery or full product readiness.
+   No proactive ENTRY/EXIT until C3. BUSY on duplicate start or occupied port.
+   Bind failure remains PREPARED and retryable; failures after bind close the
+   whole session (FAILED); Stop/Free then create+Prepare a new handle. */
 int32_t LT_ICStart(LT_IPCore *core);
+enum { LT_IC_STATE_NEW=0, LT_IC_STATE_PREPARED=1, LT_IC_STATE_STARTING=2,
+       LT_IC_STATE_RUNNING=3, LT_IC_STATE_FAILED=4, LT_IC_STATE_STOPPED=5 };
+typedef struct LT_ICState {
+    uint32_t struct_size, state;
+    int32_t last_start_error;
+    uint16_t bound_port, reserved;
+    uint64_t generation;
+} LT_ICState;
+/* Serialized, non-consuming 24-byte snapshot. Does not create Store or sockets.
+   bound_port only when RUNNING; generation matches event consumption. */
+int32_t LT_ICGetState(LT_IPCore *,LT_ICState *);
 /* Stop discards queued events, advances generation, detaches host, then emits
-   STOPPED. Idempotent. Stopped handles reject start/parse. No network I/O was started. */
+   STOPPED. Idempotent. Stopped handles reject start/parse. Waits for workers and
+   timers before closing the socket and Store. */
 int32_t LT_ICStop(LT_IPCore *core);
 /* Original legacy offer parser only; not a network/authentication boundary.
    Explicit UTF-8 length, no NUL. Parse failure publishes no partial events. */

@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <sys/select.h>
 #include <unistd.h>
 @interface MessageCenter (LTIPListenerSocket)
 @property(assign) int udpSocket;
@@ -15,6 +16,8 @@
     if(!self.lt_runtime||self.lt_runtime.isStopping)return LT_IC_NOT_READY;
     int fd=socket(AF_INET,SOCK_DGRAM,0);
     if(fd<0)return LT_IC_ERROR;
+    // The original receive worker uses select/FD_SET.
+    if(fd>=FD_SETSIZE){close(fd);return LT_IC_LIMIT;}
     int result=LT_IC_ERROR;
     // Deliberately omit SO_REUSEADDR/SO_REUSEPORT: one owner per endpoint.
     int size=131072,yes=1,flags=fcntl(fd,F_GETFL,0),descriptorFlags=fcntl(fd,F_GETFD,0);

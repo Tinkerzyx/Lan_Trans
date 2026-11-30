@@ -2,6 +2,8 @@
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>
+_Static_assert(sizeof(LT_ICState)==24,"state snapshot ABI");
+_Static_assert(offsetof(LT_ICState,generation)==16,"state generation offset");
 _Static_assert(sizeof(LT_ICPeerOffer)==160,"peer snapshot fixed ABI");
 _Static_assert(offsetof(LT_ICPeerOffer,ticket)==8,"peer ticket alignment");
 _Static_assert(offsetof(LT_ICPeerOffer,peer)==24,"peer identity offset");
@@ -13,9 +15,12 @@ int main(void) {
     LT_IPCore *core=NULL;
     assert(LT_ICCreate(NULL)==LT_IC_ARGUMENT);
     assert(LT_ICCreate(&core)==LT_IC_OK && core);
+    LT_ICState state={0};
+    assert(LT_ICGetState(core,&state)==LT_IC_OK && state.struct_size==24 && state.state==LT_IC_STATE_NEW);
     uint32_t pending=99,configured=99;
     assert(LT_ICPeerCounts(core,&pending,&configured)==LT_IC_NOT_READY && !pending && !configured);
     assert(LT_ICStart(core)==LT_IC_NOT_READY);
+    assert(!LT_ICGetState(core,&state) && state.state==LT_IC_STATE_NEW && state.last_start_error==LT_IC_NOT_READY && !state.bound_port);
     LT_ICEvent event={0}; uint32_t length=0;
     uint8_t output[64]; memset(output,0x5a,sizeof(output));
     assert(LT_ICRead(core,&event,output,1,&length)==LT_IC_BUFFER);

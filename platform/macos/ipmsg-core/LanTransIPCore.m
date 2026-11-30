@@ -56,6 +56,13 @@ static int32_t run(int32_t (^operation)(void)) {
 @property(assign) uint64_t generation;
 @property(assign) uint64_t nextSequence;
 @property(assign) BOOL closed;
+@property(assign) uint32_t state;
+@property(assign) int32_t lastStartError;
+@property(assign) uint16_t boundPort;
+#ifdef LANTRANS_IPCORE_TESTING
+@property(assign) BOOL testStartEnabled;
+@property(assign) uint16_t testStartPort;
+#endif
 @property(assign) int32_t terminal;
 @property(assign) LT_ICProviders *providers;
 @property(strong) NSMutableArray<NSDictionary *> *events;
@@ -71,7 +78,7 @@ static __weak LTIPFacade *preparedOwner;
 - (void)close {
     [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
-    self.closed=YES;
+    self.closed=YES;self.state=LT_IC_STATE_FAILED;self.boundPort=0;
     [self.engine shutdownServer]; // Delayed work and workers finish before context/socket release.
     [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
     self.engine.lt_host=nil;
@@ -202,7 +209,7 @@ static int32_t prepare(LTIPFacade *host,const uint8_t *testPath,uint32_t testLen
         [host.chatLane setDisplayName:host.config.userName];
         if(!host.chatLane){[host close];return LT_IC_ERROR;}
         if(![host append:LT_IC_PREPARED code:@"providers_ready" text:@"" peer:@"" status:0 metadata:nil]){[host close];return LT_IC_LIMIT;}
-        return LT_IC_OK;
+        host.state=LT_IC_STATE_PREPARED;return LT_IC_OK;
     } @catch(NSException *error) { (void)error; LT_ICProvidersFree(value);[host close];return LT_IC_ERROR; }
 }
 int32_t LT_ICPrepare(LT_IPCore *core) { if(!core)return LT_IC_ARGUMENT;return run(^int32_t{return prepare(owner(core),NULL,0);}); }
@@ -275,19 +282,59 @@ int32_t LT_ICSendTextTo(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const ui
     if(!core||!peer||pn!=68||(!text&&length)||length>16384)return LT_IC_ARGUMENT;
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;return [host.chatLane sendToPeer:[NSData dataWithBytes:peer length:pn] text:[NSData dataWithBytes:text length:length]];});
 }
+// coreQueue only. Registered work never synchronously calls back to coreQueue.
+static int32_t startTransport(LTIPFacade *host,uint32_t address,uint16_t port) {
+    if(host.closed)return LT_IC_NOT_READY;
+    if(host.state==LT_IC_STATE_RUNNING||host.engine.udpSocket!=-1)return LT_IC_BUSY;
+    if(host.events.count>=128)return LT_IC_LIMIT;
+    if(!host.providers){host.lastStartError=LT_IC_NOT_READY;
+        [host append:LT_IC_BLOCKED code:@"network_not_ready" text:@"" peer:@"" status:LT_IC_NOT_READY metadata:nil];return LT_IC_NOT_READY;}
+    host.state=LT_IC_STATE_STARTING;
+    uint16_t bound=0;int32_t status=LT_IC_ERROR;
+    @try {
+        status=[host.engine lt_bindUDPAddress:address port:port boundPort:&bound];
+        if(status!=LT_IC_OK){host.state=LT_IC_STATE_PREPARED;host.lastStartError=status;
+            [host append:LT_IC_DIAGNOSTIC code:@"listener_bind_failed" text:@"" peer:@"" status:status metadata:nil];return status;}
+        if(![host.engine lt_beginPump]||![host.engine lt_startWorker:@selector(udpServerThread:) withObject:nil]){
+            status=LT_IC_ERROR;
+        } else if([host append:LT_IC_DIAGNOSTIC code:@"transport_running" text:@"" peer:@"" status:LT_IC_OK metadata:nil]) {
+            host.boundPort=bound;host.lastStartError=LT_IC_OK;host.state=LT_IC_STATE_RUNNING;return LT_IC_OK;
+        } else status=LT_IC_LIMIT;
+    } @catch(NSException *error){(void)error;status=LT_IC_ERROR;}
+    // Runtime registration may already have published work. Only the Stop barrier
+    // can safely release fd/directory/Store; a partially started handle is terminal.
+    [host close];host.lastStartError=status;
+    [host append:LT_IC_DIAGNOSTIC code:@"transport_start_failed" text:@"" peer:@"" status:status metadata:nil];
+    return status;
+}
 int32_t LT_ICStart(LT_IPCore *core) {
     if(!core)return LT_IC_ARGUMENT;
     return run(^int32_t{
-        if(owner(core).closed)return LT_IC_NOT_READY;
-        if(owner(core).events.count>=128)return LT_IC_LIMIT;
-        return [owner(core).engine startupServer]?LT_IC_OK:LT_IC_NOT_READY;
+        LTIPFacade *host=owner(core);
+#ifdef LANTRANS_IPCORE_TESTING
+        // Test archive cannot bind a production listener through this entry.
+        if(!host.testStartEnabled){
+            if(host.closed)return LT_IC_NOT_READY;if(host.events.count>=128)return LT_IC_LIMIT;
+            [host append:LT_IC_BLOCKED code:@"network_not_ready" text:@"" peer:@"" status:LT_IC_NOT_READY metadata:nil];return LT_IC_NOT_READY;
+        }
+        return startTransport(host,htonl(INADDR_LOOPBACK),host.testStartPort);
+#else
+        return startTransport(host,htonl(INADDR_ANY),2425);
+#endif
     });
+}
+int32_t LT_ICGetState(LT_IPCore *core,LT_ICState *out) {
+    if(out)memset(out,0,sizeof(*out));if(!core||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);out->struct_size=sizeof(*out);out->state=host.state;
+        out->last_start_error=host.lastStartError;out->bound_port=host.boundPort;out->generation=host.generation;return LT_IC_OK;});
 }
 int32_t LT_ICStop(LT_IPCore *core) {
     if(!core)return LT_IC_ARGUMENT;
     return run(^int32_t{
-        LTIPFacade *host=owner(core);if(host.closed)return LT_IC_OK;
-        [host close];host.terminal=LT_IC_ERROR;
+        LTIPFacade *host=owner(core);if(host.state==LT_IC_STATE_STOPPED)return LT_IC_OK;
+        if(!host.closed)[host close];
+        [host.events removeAllObjects];host.eventBytes=0;
+        host.state=LT_IC_STATE_STOPPED;host.terminal=LT_IC_ERROR;
         if(![host append:LT_IC_STOPPED code:@"stopped" text:@"" peer:@"" status:0 metadata:nil])return LT_IC_ERROR;
         host.terminal=0;return LT_IC_OK;
     });
@@ -415,11 +462,19 @@ int32_t LT_ICTestBindLoopback(LT_IPCore *core,uint16_t requested,uint16_t *port)
     if(port)*port=0;if(!core||!port)return LT_IC_ARGUMENT;
     return run(^int32_t{
         LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
-        if([host.engine lt_transportPumping] || host.engine.udpSocket!=-1)return LT_IC_BUSY;
-        uint16_t bound=0;int32_t status=[host.engine lt_bindUDPAddress:htonl(INADDR_LOOPBACK) port:requested boundPort:&bound];
-        if(status!=LT_IC_OK)return status;
-        if(![host.engine lt_beginPump] || ![host.engine lt_startWorker:@selector(udpServerThread:) withObject:nil]){[host close];return LT_IC_ERROR;}
-        *port=bound;return LT_IC_OK;
+        int32_t status=startTransport(host,htonl(INADDR_LOOPBACK),requested);
+        if(status==LT_IC_OK)*port=host.boundPort;return status;
+    });
+}
+int32_t LT_ICTestEnableStart(LT_IPCore *core,uint16_t requested,uint32_t exhaust){
+    if(!core||exhaust>2)return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
+        if(host.state!=LT_IC_STATE_PREPARED||host.testStartEnabled)return LT_IC_BUSY;
+        host.testStartEnabled=YES;host.testStartPort=requested;
+        if(exhaust==1){for(unsigned i=0;i<64;i++)if(![host.runtime timerWithInterval:3600 repeats:NO userInfo:nil block:^(LTIPTimer *timer){(void)timer;}])return LT_IC_ERROR;}
+        if(exhaust==2){LTIPRuntime *runtime=host.runtime;for(unsigned i=0;i<16;i++)if(![runtime startWorker:^{while(!runtime.isStopping)usleep(1000); }])return LT_IC_ERROR;}
+        return LT_IC_OK;
     });
 }
 int32_t LT_ICTestStartLoopback(LT_IPCore *core,uint16_t *port){return LT_ICTestBindLoopback(core,0,port);}
