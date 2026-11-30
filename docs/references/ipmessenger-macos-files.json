@@ -1,0 +1,462 @@
+[
+  {
+    "path": ".gitignore",
+    "bytes": 1294,
+    "sha256": "5ce2057d83de62cf09b529d44d849c1d4ba3b639590ac89f4411f15bba20167b"
+  },
+  {
+    "path": "IPMessenger.xcodeproj/project.pbxproj",
+    "bytes": 51534,
+    "sha256": "a15d43f01a73c893cb72e9498b11ba97ddc5a961f3396698d93f95693fe43e60"
+  },
+  {
+    "path": "config/Local.xcconfig.template",
+    "bytes": 518,
+    "sha256": "f764261a190e681c7edd2a3622552f8c8220275a7fdfeba0728a357d0c932e1a"
+  },
+  {
+    "path": "resource/Acknowledgement.pdf",
+    "bytes": 81207,
+    "sha256": "8a336d7fce49efc13f1a8e96a0f10e31ec7937d96c267ae691cccd9391da6bfb"
+  },
+  {
+    "path": "resource/Base.lproj/MainMenu.xib",
+    "bytes": 177369,
+    "sha256": "212f46c1e840ed895251ef87ca8f6ed50e4d37182b8e74899c8117274dad4cc2"
+  },
+  {
+    "path": "resource/Base.lproj/NoticeDialog.xib",
+    "bytes": 6090,
+    "sha256": "14b54286043e9a2407c15fd99bc512798a796b0ffc96c97cef3e8f530dbe0272"
+  },
+  {
+    "path": "resource/Base.lproj/PortChangeDialog.xib",
+    "bytes": 8066,
+    "sha256": "c14ce37f44bc8095cb5c6c1b21640e57ac45ea815655dd4ee4f771188023b7ce"
+  },
+  {
+    "path": "resource/Base.lproj/ReceiveWindow.xib",
+    "bytes": 37791,
+    "sha256": "24c7e6eabb835d406cabff8034cd74c17dfab59ec4c76974228cf846f2184221"
+  },
+  {
+    "path": "resource/Base.lproj/RefusePanel.xib",
+    "bytes": 10662,
+    "sha256": "6324a563c21956002d42bb714cde46d08524bda6a5ce790174c8e44927d39f59"
+  },
+  {
+    "path": "resource/Base.lproj/SendWindow.xib",
+    "bytes": 40700,
+    "sha256": "1e52e0f6451252ea0e0d81563509161634c008cfa676fb458967c70c0b8320af"
+  },
+  {
+    "path": "resource/Debug.entitlements",
+    "bytes": 258,
+    "sha256": "7dfc81db3e5e4a8337b49aa59b01820abcaef80bd74bada5b489e32473e17a54"
+  },
+  {
+    "path": "resource/Icons/AppIcon.icon/Assets/AppIcon_Normal.png",
+    "bytes": 601921,
+    "sha256": "f2ada3c63b7da7dea2345f175eb41834230a2b457c9a2e9a7bd959271669dd9b"
+  },
+  {
+    "path": "resource/Icons/AppIcon.icon/icon.json",
+    "bytes": 448,
+    "sha256": "fd0a9659def548f98e79aa2478f39b966a224955be76aba9358d0f4909b53b88"
+  },
+  {
+    "path": "resource/Icons/AppIcon_Absence.icon/Assets/AppIcon_AbsenceNormal.png",
+    "bytes": 597799,
+    "sha256": "8e8cdde48d1764e1079cd8088ab0be0aaabce80527133d5856e43ef08dc0d6b8"
+  },
+  {
+    "path": "resource/Icons/AppIcon_Absence.icon/icon.json",
+    "bytes": 462,
+    "sha256": "bfacd740efa0b3e5b54a98e982354e59ef7bba4a4acee684001003d874936e70"
+  },
+  {
+    "path": "resource/Icons/AppIcon_AbsenceReverse.icon/Assets/AppIcon_AbsenceReverse.png",
+    "bytes": 518111,
+    "sha256": "07f98af6829535bea7775581e081afac7e6d2d5b3dd73eca26d18ab74b268d9e"
+  },
+  {
+    "path": "resource/Icons/AppIcon_AbsenceReverse.icon/icon.json",
+    "bytes": 464,
+    "sha256": "15f7ace40ea4527c12eb5af4b056a285c9797bc50bc2f820afc87be54367ffb3"
+  },
+  {
+    "path": "resource/Icons/AppIcon_Reverse.icon/Assets/AppIcon_Reverse.png",
+    "bytes": 523242,
+    "sha256": "3d5e96d153315398c4e30bab9522dfb88bdcfb7a66c134ae5c4b6906e27a85ab"
+  },
+  {
+    "path": "resource/Icons/AppIcon_Reverse.icon/icon.json",
+    "bytes": 450,
+    "sha256": "9d42886d82aba3414eed3a2de8daebeec739f20b042633b1b11d0516d3cc72fe"
+  },
+  {
+    "path": "resource/Images.xcassets/Contents.json",
+    "bytes": 63,
+    "sha256": "0fd49ba3c3585c709678e0046a821c3c60685ec7063720d30d3a3448be3a208b"
+  },
+  {
+    "path": "resource/Images.xcassets/MenuIcon.imageset/Contents.json",
+    "bytes": 329,
+    "sha256": "cf21cd381c5311c75f2b700135e379b685fa0bc6fe4f038e0a46ed1c1cb72463"
+  },
+  {
+    "path": "resource/Images.xcassets/MenuIcon.imageset/Menu.png",
+    "bytes": 355,
+    "sha256": "e0055c1bdfee56abda93cfba3cb3946de9ec2dfd298d0af4e40d6fd50d2e2a82"
+  },
+  {
+    "path": "resource/Images.xcassets/MenuIcon.imageset/Menu@2x.png",
+    "bytes": 613,
+    "sha256": "db36415e6df4e489da11faf89ff8eff7afb6deb673803678b5934e60876c85c0"
+  },
+  {
+    "path": "resource/Info.plist",
+    "bytes": 1668,
+    "sha256": "a67991b610b2609a40a1b623f4f42cb022ea99549a2f3918ed6735038209aa43"
+  },
+  {
+    "path": "resource/Release.entitlements",
+    "bytes": 181,
+    "sha256": "97704a8960b4facceef54397a08fb5d0a456247c3627359215aa2a27df22656c"
+  },
+  {
+    "path": "resource/en.lproj/Localizable.strings",
+    "bytes": 8419,
+    "sha256": "f6217315a68283480919e4bdd171cec49aff39028869f3393a9b22775582a804"
+  },
+  {
+    "path": "resource/ja.lproj/Localizable.strings",
+    "bytes": 10781,
+    "sha256": "99492b47fb1e25ecc85f1b5c63c60557dd857e658a4df7434247ffb6a3be7906"
+  },
+  {
+    "path": "resource/ja.lproj/MainMenu.strings",
+    "bytes": 21813,
+    "sha256": "8843541d3618b2ad44cd7ad89535370919614b3db2a8ab06c84a51f40cfa918b"
+  },
+  {
+    "path": "resource/ja.lproj/NoticeDialog.strings",
+    "bytes": 563,
+    "sha256": "391fd5a3b720cdf4daccb91ed8dd98c552792cd962527858ce1c78141dc7c4c3"
+  },
+  {
+    "path": "resource/ja.lproj/PortChangeDialog.strings",
+    "bytes": 672,
+    "sha256": "646487a721352eff42d61c29a32abd4d5cdd47786da159af775de36b818a0020"
+  },
+  {
+    "path": "resource/ja.lproj/ReceiveWindow.strings",
+    "bytes": 3291,
+    "sha256": "e199e729f176efb329edaa048cf05e739f99bc5ab9e33a190ccf4d8ea204afa7"
+  },
+  {
+    "path": "resource/ja.lproj/RefusePanel.xib",
+    "bytes": 11751,
+    "sha256": "0955986071a7e09ca91d32e54400fc2de1a75e5a791ff97b4bf2251695fe7ee3"
+  },
+  {
+    "path": "resource/ja.lproj/SendWindow.strings",
+    "bytes": 3550,
+    "sha256": "eb2a03df89151598c45762b59ecdfadb2ed5959d414e7dc83721808843089f39"
+  },
+  {
+    "path": "src/AppControl.h",
+    "bytes": 4258,
+    "sha256": "ecd007478f2ef40af2c28a4bd98251f8ee41de732cf56eb91f3ec73c4c5569b6"
+  },
+  {
+    "path": "src/AppControl.m",
+    "bytes": 34974,
+    "sha256": "e3f410274e2068002c220db6df8a124c3b7da59a18acab4d61832bb882dc7633"
+  },
+  {
+    "path": "src/AttachStatusControl.h",
+    "bytes": 779,
+    "sha256": "be38a7d4f2c6a34f6ed8e5efa2f7d2e059f808dfd2dc64f57f4fd417caf87467"
+  },
+  {
+    "path": "src/AttachStatusControl.m",
+    "bytes": 6973,
+    "sha256": "7ce959ff1585ebd16b8a49e1b36391176eb6f65380cbaef04dc9e81ff87461b4"
+  },
+  {
+    "path": "src/Config.h",
+    "bytes": 6885,
+    "sha256": "08c6984d6d33a9cfc3ecae1c68b29b652cd53203a4dcb7523f1dc64a96eaec02"
+  },
+  {
+    "path": "src/Config.m",
+    "bytes": 33758,
+    "sha256": "5f09547c006f90aefe288ffcb8c068f57bcbefe0133c3d89e9bf8df09dcc1b19"
+  },
+  {
+    "path": "src/CryptoCapability.h",
+    "bytes": 1063,
+    "sha256": "4bf218fd68bba052917ba5a0d8314a64030111ac5a3b4770508c12e9fee69b48"
+  },
+  {
+    "path": "src/CryptoCapability.m",
+    "bytes": 3038,
+    "sha256": "f6385efab8528abaeb563c0e43ffd7a080bc43ea64a7e10ee2d8c47f924f6372"
+  },
+  {
+    "path": "src/CryptoManager.h",
+    "bytes": 1620,
+    "sha256": "1fdab59576e75130d3f1b0a66dc9603115540aa0ea4ec19b48af08914d4732e7"
+  },
+  {
+    "path": "src/CryptoManager.m",
+    "bytes": 23596,
+    "sha256": "cba3f7fae59e5f3fd95c95f038fd8fa5553ae82190738a8e62191cdac901a87d"
+  },
+  {
+    "path": "src/DebugLog.h",
+    "bytes": 3584,
+    "sha256": "a2f1a6bf70f8cc5c3c30e0c30b3e92f992579bfa0b8f65e78c4145b400e63d0e"
+  },
+  {
+    "path": "src/DebugLog.m",
+    "bytes": 2198,
+    "sha256": "70018187cbb40e389715c3b28cb15f8a3301594ca350a51f623132a5f0dc0ff3"
+  },
+  {
+    "path": "src/LogManager.h",
+    "bytes": 959,
+    "sha256": "4c60c84c1ecff6650fe028ec80c35893864b5d726031a8ea67e9f52a9e31878f"
+  },
+  {
+    "path": "src/LogManager.m",
+    "bytes": 6015,
+    "sha256": "9d6cc192c96c6272d891d2c38c14def994bb307961c7a8c8f09edb49a1c958b1"
+  },
+  {
+    "path": "src/MessageCenter.h",
+    "bytes": 4497,
+    "sha256": "5d804c542ecd56964e1e0abd9d65552afff182caddc0d1c01e3b3115c0684e88"
+  },
+  {
+    "path": "src/MessageCenter.m",
+    "bytes": 120639,
+    "sha256": "1d9370a64ed30407fcd39ef56e309ffe2621d36137a82b29c5b187b36a33e30e"
+  },
+  {
+    "path": "src/NSData+IPMessenger.h",
+    "bytes": 1252,
+    "sha256": "42cfacd4b029f4d62bd0ce8cceda8f07940014b0de5d4e1b569f1b939df08724"
+  },
+  {
+    "path": "src/NSData+IPMessenger.m",
+    "bytes": 6299,
+    "sha256": "803ec49d7388697cc394400baced809b97b65f9277f67baba5f492ef85d3c66f"
+  },
+  {
+    "path": "src/NSString+IPMessenger.h",
+    "bytes": 843,
+    "sha256": "b78b90bbd148a44efd1e1daa6bd04f6d6cd745e4e2c54b02d351af3e0264e3ca"
+  },
+  {
+    "path": "src/NSString+IPMessenger.m",
+    "bytes": 6265,
+    "sha256": "e58d231d7e6bd3c39e60c5624628c069be7336eed3db41cddaa638669a8f9655"
+  },
+  {
+    "path": "src/NoticeControl.h",
+    "bytes": 1013,
+    "sha256": "e3976085f4a9844ecce536cd37fa12fa41712ebadab37552d20e7c70a1a22e83"
+  },
+  {
+    "path": "src/NoticeControl.m",
+    "bytes": 3173,
+    "sha256": "2ac3605ee8e1eed4927a556498df4771624235cedc7cc5ce569986246a77e247"
+  },
+  {
+    "path": "src/PortChangeControl.h",
+    "bytes": 663,
+    "sha256": "00d6d54dcd6e3631d3a4495df242dcce4c92fc9bb4983a2304a3403fa54ff49d"
+  },
+  {
+    "path": "src/PortChangeControl.m",
+    "bytes": 1689,
+    "sha256": "bf1ff19ca8ebaf9659f5cc581f2328af72c6797639e721984f3e40d91d82e8be"
+  },
+  {
+    "path": "src/PrefControl.h",
+    "bytes": 5379,
+    "sha256": "fd84e09ab31a9b4e5cb840b6dca3e88fbc5c9c07dfa171aabaae0501046c9164"
+  },
+  {
+    "path": "src/PrefControl.m",
+    "bytes": 33217,
+    "sha256": "791ad1e2d5b03ec51a90c1c9bc34c8cab7984dcb627e399f0be103ef9fdbaacd"
+  },
+  {
+    "path": "src/RSAPublicKey.h",
+    "bytes": 1033,
+    "sha256": "96cc5886fc6e3420e3ac43cfc496e071c3278a57d3d00da6db0a058a59eed98f"
+  },
+  {
+    "path": "src/RSAPublicKey.m",
+    "bytes": 8812,
+    "sha256": "5b4165f607d4f08ac4514c6618dcdaac1f761b4bf3701b6161f2a944308b3c20"
+  },
+  {
+    "path": "src/ReceiveControl.h",
+    "bytes": 3969,
+    "sha256": "f81d1ce7ee618e0f5c2355c1b37b60f0407d2165cce5a9d1f3534ea2b5d47ee0"
+  },
+  {
+    "path": "src/ReceiveControl.m",
+    "bytes": 32601,
+    "sha256": "3c8593e00eb9f698caec40967ba89e54d01a4a36578884c4210f5c145912535e"
+  },
+  {
+    "path": "src/ReceiveMessageView.h",
+    "bytes": 584,
+    "sha256": "121ced45f3c33f116a2ad0927a34a5c1a177c3e641b245b1759ef2da7dfa75b0"
+  },
+  {
+    "path": "src/ReceiveMessageView.m",
+    "bytes": 969,
+    "sha256": "ae6e58cc3f452fcec72bb5e975e66018202e956096fd8e6c28d2d379836ef922"
+  },
+  {
+    "path": "src/RecvAttachment.h",
+    "bytes": 2027,
+    "sha256": "f06933cc4faecb4e9964232c304944aaa8d622afbad5e28cfd2520c32c1671a5"
+  },
+  {
+    "path": "src/RecvAttachment.m",
+    "bytes": 1713,
+    "sha256": "2f64d5f75bdbdbbf4574994ebe7b9918cb124466c0baeb44385f5e2d234f1196"
+  },
+  {
+    "path": "src/RecvClipboard.h",
+    "bytes": 842,
+    "sha256": "43ffdb46e82369303edf3ca9d548be11bb868304364f859d6be5af4afe1617cf"
+  },
+  {
+    "path": "src/RecvClipboard.m",
+    "bytes": 2410,
+    "sha256": "0b5bd9e3e9720e4d84900220473ab8d09b0c8102150c91bd9e8b044993733704"
+  },
+  {
+    "path": "src/RecvFile.h",
+    "bytes": 793,
+    "sha256": "23c5498026dca42176aca10e36af8d526ac25bebd7c2a3bf143231c5c4f6b8d1"
+  },
+  {
+    "path": "src/RecvFile.m",
+    "bytes": 6341,
+    "sha256": "f26ed7b48247dac42eb2ab7313b976b0264c25265fb315da329a8c5012cc204c"
+  },
+  {
+    "path": "src/RecvMessage.h",
+    "bytes": 1671,
+    "sha256": "7ce5959475aaaeb62af86d93636bc570746eaf1401dd665c2c1b6f2b2021b2a9"
+  },
+  {
+    "path": "src/RecvMessage.m",
+    "bytes": 1693,
+    "sha256": "6e92463101560408f0caca9a241129c78c8c313c12f8a47edfd16a752c07b4b7"
+  },
+  {
+    "path": "src/RefuseInfo.h",
+    "bytes": 1832,
+    "sha256": "c0417fce27ce4c3a6cacea8df1640e71ab44a6ee54bf899ac23aec0ed30bf454"
+  },
+  {
+    "path": "src/RefuseInfo.m",
+    "bytes": 4672,
+    "sha256": "9880519a283dc21aa761a34385226e5d3fdd405f82ce047dbdc5effce6d4dc07"
+  },
+  {
+    "path": "src/RetryInfo.h",
+    "bytes": 1546,
+    "sha256": "ffd429bd155f06d38e7156f6acc8c87ade2fb1165c14afd037a8039dae775347"
+  },
+  {
+    "path": "src/RetryInfo.m",
+    "bytes": 1841,
+    "sha256": "5596bde63d8306ea6e63a9989f40bb943ff937829e567530656e27892d89875d"
+  },
+  {
+    "path": "src/SendAttachment.h",
+    "bytes": 1238,
+    "sha256": "bc46ae3d468d73d4a2e8009bdde9d1f01283ea7b5919d084e06f233be11bb387"
+  },
+  {
+    "path": "src/SendAttachment.m",
+    "bytes": 4247,
+    "sha256": "004647f0d55ffe88a4540c4b352befbb195d75ecf5732fde8cb3ab365aec7e62"
+  },
+  {
+    "path": "src/SendControl.h",
+    "bytes": 3120,
+    "sha256": "9a5bb6cbd1c27efb10de75cfca49a59ba5f5c86e4bf77bb6c7f342b5d74cb578"
+  },
+  {
+    "path": "src/SendControl.m",
+    "bytes": 30318,
+    "sha256": "8938e8036e0b45b20c6f17c4926d6c36512a66e85968a2a88a3f536d63d97c83"
+  },
+  {
+    "path": "src/SendHeaderView.h",
+    "bytes": 397,
+    "sha256": "b0701007b21994471fead5ecdb9b0ec5dbf92bc5e1ea6af0248477fcafbf6436"
+  },
+  {
+    "path": "src/SendHeaderView.m",
+    "bytes": 781,
+    "sha256": "f5c7c94a1c09a385545a936bf8b8662994bd7a31a68d02058deac1e53ecf0e93"
+  },
+  {
+    "path": "src/SendMessage.h",
+    "bytes": 926,
+    "sha256": "73f48844215c00285d2a6e012579d5a6f3ef45ac0c770e078fa8ba42bada0e12"
+  },
+  {
+    "path": "src/SendMessage.m",
+    "bytes": 774,
+    "sha256": "8c6970203c9aad236753aa3080b64d20a245d71d96d8a00ed84cb99979d4fa7e"
+  },
+  {
+    "path": "src/SendMessageView.h",
+    "bytes": 397,
+    "sha256": "7c65c2c67f419e9f8303668b20194dd8aa9a4fa091c71dc9eec1b710ac3639c2"
+  },
+  {
+    "path": "src/SendMessageView.m",
+    "bytes": 2480,
+    "sha256": "db789894d15ca05e9bb63064cd1dd8c92c247892afa1f17742ef979cc39c2042"
+  },
+  {
+    "path": "src/UserInfo.h",
+    "bytes": 2874,
+    "sha256": "94310ec0174bb774d8565158e37caa552e15c6cc54faed87763284fb711b81e0"
+  },
+  {
+    "path": "src/UserInfo.m",
+    "bytes": 4569,
+    "sha256": "2d3d3a16ad744c80cdf0c06c86656525d5230f0f083ff2fc28e5ca975af863b1"
+  },
+  {
+    "path": "src/UserManager.h",
+    "bytes": 1340,
+    "sha256": "36a55038efa05ca879f690e3dec479422b0d08785aa6d3aaeed79e0a1dd511db"
+  },
+  {
+    "path": "src/UserManager.m",
+    "bytes": 4183,
+    "sha256": "38caa367f77ff2e2753329f883fb1e9ba387280b963cffa1875542d3e1624eb3"
+  },
+  {
+    "path": "src/main.m",
+    "bytes": 664,
+    "sha256": "bed45138dac8d2a9df2576f8fbcb3a1b983ebd6f3c42cb15edfffc3b7e050d00"
+  }
+]

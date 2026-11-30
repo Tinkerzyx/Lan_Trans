@@ -843,3 +843,10 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 用户确认直接复用可用模块、减少重复实现，并要求总任务/子任务编号与逐步交接。本轮新增任务13总计划及13A任务卡，roadmap已链接；阶段13A来源基线→13B独立构建→13C兼容验证→13D组合决策→13E集成→13F验收分发。当前只派发13A，未执行源码导入、构建、网络测试或GitHub写入。直接复用优先，必要时薄适配；不自行设计密码学、不削弱现有保护或规避工具限制。
 
 实际命令：pwd、git status --short、读取现有任务/roadmap/handoff/development与write-page技能；首次用python写更新因默认解释器编码报错，改用python3成功。写入上述任务文档后执行git diff --check和相对链接核对。保留原有三个tests/files修改及上轮handoff分析，不改产品代码/版本，不提交推送。下一接手方为Mac开发端，执行docs/tasks/task-013a-source-baseline.md并提交编号回执；任务12未完成项原样保留。
+
+
+## 13A执行与GitHub交接（2026-11-30，America/Los_Angeles）
+
+用户授权上传任务并继续执行。任务计划d89c3a2已成功推送main；GitHub总任务#1、13A交接任务按编号建立，本仓库Issue/PR作为交接收件箱，不新建外部邮箱。Mac在codex/task-013a-source选择性提交源码和文档，原有三个测试文件未提交修改原样保留；未声明其归属或覆盖它们。13A原始导入92文件，逐文件清单、完整BSD许可、复用清单与回执已准备。Python普通HTTPS下载官方gzip包，与用户tar解包内容的路径集合/全部SHA256一致；两个封装各自哈希见来源文档。
+
+实际执行git add/commit/push文档、git switch -c、tarfile安全路径核对及字节导入、urllib官方下载/内容比较；完成后核验导入树、git diff --check。未构建或运行应用，不改版本/产品入口/Windows源码。第三方Sparkle具体版本许可及Acknowledgement条款留13B核对，不算分发已就绪。13A交Windows做静态PR审阅，不需Windows重建/发送文件；下一Mac任务13B独立构建，先检查工具链。

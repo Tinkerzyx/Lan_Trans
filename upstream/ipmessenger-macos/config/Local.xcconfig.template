@@ -1,0 +1,10 @@
+// ローカル環境設定テンプレート
+// Local environment configuration template
+//
+// このファイルをコピーして Local.xcconfig を作成し、Team ID を設定してください
+// Copy this file to create Local.xcconfig, then set your Team ID
+// $ cp Config/Local.xcconfig.template Config/Local.xcconfig
+
+// Apple Developer Portal の Membership ページで確認できます
+// You can find your Team ID on the Membership page of the Apple Developer Portal
+DEVELOPMENT_TEAM = YOUR_TEAM_ID_HERE
