@@ -1,6 +1,6 @@
 # LanTrans 13B 独立构建回执
 
-状态：Mac本机构建、基础启动及用户窗口观察完成，待静态接收。2026-11-30；分支codex/task-013b-build，包含13A修正8cf4bbc；父任务#1、本项#4。产物为上游IPMessenger0.14.3实验版，不是LanTrans发布版。
+状态：Windows已静态接收c98e78b，未合并PR；构建与窗口依据Mac回执和用户反馈。2026-11-30；分支codex/task-013b-build，包含13A修正8cf4bbc；父任务#1、本项#4。产物为上游IPMessenger0.14.3实验版，不是LanTrans发布版。
 
 ## 构建与产物
 

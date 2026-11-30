@@ -12,3 +12,5 @@ Acknowledgement.pdf的文本提取副本见ipmessenger-macos-Acknowledgement.txt
 
 
 本次锁定Sparkle2.10.1，revision ab7d71291238df6e0492143b120c9b696a35f603；完整许可见ipmessenger-macos-Sparkle-2.10.1-LICENSE.txt。若SwiftPM原生下载长时间无进展，可从该版本Package.swift所列官方URL下载Sparkle-for-Swift-Package-Manager.zip，以LANTRANS_SPARKLE_ARCHIVE=/absolute/path/to/archive.zip bash tools/build-ipmessenger-baseline.sh提供缓存。脚本要求SHA256恰为4c2e48a3e50ebcc2c88a58a4c7264a1a99c3c31857ce754357afb9cdb323022a，然后放入SwiftPM正常缓存；仍由SwiftPM完成解包/校验，不改Package.swift或远端地址。缓存键依据[SwiftPM源码](https://github.com/swiftlang/swift-package-manager/blob/main/Sources/Workspace/Workspace%2BBinaryArtifacts.swift)；未来工具链若改变格式，应重新核对。
+
+Sparkle2.10.1的Package.swift自身也要求macOS12；后续产品最低版本须同时考虑依赖约束，不能仅依据本次SDK错误。

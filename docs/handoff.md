@@ -885,3 +885,12 @@ lsof确认LanTrans占2425，选择空闲34259启动原版；确认原版进程/U
 
 
 13B发布确认：实现4a7789f已推送，PR https://github.com/Tinkerzyx/Lan_Trans/pull/5，base为codex/task-013a-source；GitHub交接Issue#4。新增LICENSE文本副本只去除行尾空白，原依赖及上游文件未变。最终增量文档/脚本git diff --check退出0；未提交的原三个测试文件仍保留。Windows按PR做静态接收，下一Mac阶段13C离线对照。
+
+
+## 13B静态接收与13C1离线对照（2026-11-30，America/Los_Angeles）
+
+已通过gh读取Issue#4及PR#5审阅，Windows接收c98e78b的13B增量，无阻塞项；未合并或关闭任务。补充Sparkle2.10.1自身要求macOS12已纳入构建说明。新分支codex/task-013c-compat，以13B为基础。
+
+13C1直接链接13B原始对象（排除main.o）和自有离线测试main，调用原NSData/NSString及MessageCenter附件解析，不创建NSApplication或调用startupServer/密钥/文件流接口。tools/check-ipmessenger-offline.sh先刷新原对象；Python从既有公开Windows参考生成独立Base64/预期字段，数据留build/task13c。实际执行两次，第二次含刷新构建，均退出0：60向量四方向Hex/Base64一致，6组legacy附件ID/中文emoji/64位大小/类型/数量匹配；image.legacy为普通文件、clipboard=0。
+
+静态矩阵覆盖发现/身份/聊天/请求/目录/图片及12E2已知缺口。纠正潜在误解：Windows Peer对非LT3有fallback，原版不一定无法出现联系人；图片语义与现代加密附件不能据元数据通过而算兼容。13C整体未完成，尚未实体测试或正式选型；交Windows静态核对后另派13C2。回执和任务卡已新增，原三个测试修改未合入，不改产品版本或上游。bash语法、增量diff、原92文件核验通过；无新网络测试。

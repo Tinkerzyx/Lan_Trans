@@ -1,6 +1,6 @@
 # LanTrans 13B 原版独立构建
 
-状态：Mac构建和用户辅助基础启动观察已完成，待静态接收；详见[13B回执](../reviews/task-013b-independent-build.md)。父任务13；前置13A源码已在PR #3，未以本任务代替其审阅。
+状态：Mac构建和用户辅助基础启动观察已完成，Windows已静态接收c98e78b；详见[13B回执](../reviews/task-013b-independent-build.md)。父任务13；前置13A源码已在PR #3，未以本任务代替其审阅。
 
 先运行xcodebuild -version及-checkFirstLaunchStatus，确认完整Xcode。使用原始快照和隔离build/task13b/packages、DerivedData目录解析依赖，记录Sparkle解析版本、校验信息和许可。不得修改上游快照以跳过依赖。
 
