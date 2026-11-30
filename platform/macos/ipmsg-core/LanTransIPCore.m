@@ -27,8 +27,18 @@ static int32_t run(int32_t (^operation)(void)) {
     if(dispatch_get_specific(queueKey)) body(); else dispatch_sync(coreQueue(),body);
     return result;
 }
-@interface LTIPFacade : NSObject <LTIPCoreHost>
+@class LTIPFacade;
+@interface LTIPSubscription : NSObject <LTIPCoreHost>
+@property(weak) LTIPFacade *owner;
+@property(readonly) uint64_t generation;
+- (instancetype)initWithOwner:(LTIPFacade *)owner generation:(uint64_t)generation;
+@end
+@interface LTIPFacade : NSObject
 @property(strong) MessageCenter *engine;
+@property(strong) LTIPSubscription *subscription;
+@property(strong) NSLock *admission;
+@property(assign) NSUInteger pendingCount, pendingBytes;
+@property(assign) BOOL admissionClosed;
 @property(assign) uint64_t generation;
 @property(assign) uint64_t nextSequence;
 @property(assign) BOOL closed;
@@ -43,10 +53,9 @@ static int32_t run(int32_t (^operation)(void)) {
 static __weak LTIPFacade *preparedOwner;
 @implementation LTIPFacade
 - (void)dealloc { LT_ICProvidersFree(_providers); }
-- (BOOL)coreNetworkReady { return NO; } // Transport/config/crypto adapters remain gated.
-- (NSString *)coreHostName { return self.providers?@"LanTrans":@""; }
-- (uint32_t)coreIPv4Address { return 0; }
+
 - (void)close {
+    [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
     self.closed=YES; self.engine.lt_host=nil;
     [self.events removeAllObjects]; self.eventBytes=0;
@@ -64,22 +73,62 @@ static __weak LTIPFacade *preparedOwner;
     [self.events addObject:record];self.eventBytes+=bytes;return YES;
 }
 - (void)receiveCode:(NSString *)code text:(NSString *)text peer:(NSString *)peer kind:(uint32_t)kind status:(int32_t)status generation:(uint64_t)generation {
-    NSString *c=[code copy],*t=[text copy],*p=[peer copy];
-    void (^deliver)(void)=^{ @autoreleasepool { @try {
-        if(self.closed||self.generation!=generation)return;
-        if(![self append:kind code:c text:t peer:p status:status metadata:nil]) {
-            [self close]; self.terminal=LT_IC_LIMIT;
+    // Immutable subscription generation, checked before copying or scheduling.
+    const NSUInteger cBytes=[code lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    const NSUInteger tBytes=[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    const NSUInteger pBytes=[peer lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    BOOL overflow=NO;
+    [self.admission lock];
+    if(self.admissionClosed||generation!=self.subscription.generation){[self.admission unlock];return;}
+    if(cBytes>65536||tBytes>65536||pBytes>65536||cBytes+tBytes+pBytes>65536||self.pendingCount>=128||self.pendingBytes+cBytes+tBytes+pBytes>1024*1024){
+        self.admissionClosed=YES;overflow=YES;
+    } else {++self.pendingCount;self.pendingBytes+=cBytes+tBytes+pBytes;}
+    [self.admission unlock];
+    if(overflow){
+        // At most one terminal block in addition to the bounded admitted work.
+        dispatch_async(coreQueue(),^{ @autoreleasepool { @try {
+            if(self.closed||self.generation!=generation)return;
+            [self close];self.terminal=LT_IC_LIMIT;
             [self append:LT_IC_DIAGNOSTIC code:@"event_overflow" text:@"" peer:@"" status:LT_IC_LIMIT metadata:nil];
-        }
-    } @catch(NSException *error) { (void)error; [self close]; self.terminal=LT_IC_ERROR; } } };
-    if(dispatch_get_specific(queueKey))deliver();else dispatch_async(coreQueue(),deliver);
+        } @catch(NSException *error){(void)error;[self close];self.terminal=LT_IC_ERROR;} } });
+        return;
+    }
+    const NSUInteger reserved=cBytes+tBytes+pBytes;
+    @try {
+        NSString *c=[code copy],*t=[text copy],*p=[peer copy];
+        void (^deliver)(void)=^{ @autoreleasepool { @try {
+            if(self.closed||self.generation!=generation)return;
+            if(![self append:kind code:c text:t peer:p status:status metadata:nil]) {
+                [self close];self.terminal=LT_IC_LIMIT;
+                [self append:LT_IC_DIAGNOSTIC code:@"event_overflow" text:@"" peer:@"" status:LT_IC_LIMIT metadata:nil];
+            }
+        } @catch(NSException *error){(void)error;[self close];self.terminal=LT_IC_ERROR;}
+        @finally {[self.admission lock];--self.pendingCount;self.pendingBytes-=reserved;[self.admission unlock];} } };
+        if(dispatch_get_specific(queueKey))deliver();else dispatch_async(coreQueue(),deliver);
+    } @catch(NSException *error){
+        (void)error;[self.admission lock];--self.pendingCount;self.pendingBytes-=reserved;[self.admission unlock];
+        // One bounded terminal notification; never recurse on allocation failure.
+        [self.admission lock];BOOL notify=!self.admissionClosed;self.admissionClosed=YES;[self.admission unlock];
+        if(notify)dispatch_async(coreQueue(),^{ @autoreleasepool { @try {
+            if(self.closed||self.generation!=generation)return;
+            [self close];self.terminal=LT_IC_ERROR;
+            [self append:LT_IC_DIAGNOSTIC code:@"callback_copy_failed" text:@"" peer:@"" status:LT_IC_ERROR metadata:nil];
+        }@catch(NSException *failure){(void)failure;[self close];self.terminal=LT_IC_ERROR;} } });
+    }
 }
+@end
+@implementation LTIPSubscription
+- (instancetype)initWithOwner:(LTIPFacade *)owner generation:(uint64_t)generation {
+    self=[super init];if(self){_owner=owner;_generation=generation;}return self;
+}
+- (BOOL)coreNetworkReady { return NO; }
+- (NSString *)coreHostName { return @"LanTrans"; }
+- (uint32_t)coreIPv4Address { return 0; }
 - (void)coreReport:(NSString *)code text:(NSString *)text {
-    [self receiveCode:code text:text peer:@"" kind:[code isEqualToString:@"network_not_ready"]?LT_IC_BLOCKED:LT_IC_DIAGNOSTIC status:LT_IC_NOT_READY generation:self.generation];
+    [self.owner receiveCode:code text:text peer:@"" kind:[code isEqualToString:@"network_not_ready"]?LT_IC_BLOCKED:LT_IC_DIAGNOSTIC status:LT_IC_NOT_READY generation:self.generation];
 }
 - (void)coreReceivedMessage:(RecvMessage *)message {
-    // Copy original callback data, but do not call it authenticated/ready.
-    [self receiveCode:@"upstream_message_unverified" text:message.message?:@"" peer:message.fromUser.logOnName?:@"" kind:LT_IC_MESSAGE status:LT_IC_NOT_READY generation:self.generation];
+    [self.owner receiveCode:@"upstream_message_unverified" text:message.message?:@"" peer:message.fromUser.logOnName?:@"" kind:LT_IC_MESSAGE status:LT_IC_NOT_READY generation:self.generation];
 }
 @end
 static LTIPFacade *owner(LT_IPCore *core) { return (__bridge LTIPFacade *)core; }
@@ -87,7 +136,9 @@ int32_t LT_ICCreate(LT_IPCore **out) {
     if(!out)return LT_IC_ARGUMENT;*out=NULL;
     return run(^int32_t{
         LTIPFacade *host=[LTIPFacade new];host.events=[NSMutableArray new];host.engine=[MessageCenter new];
-        host.engine.lt_host=host;host.generation=1;host.nextSequence=1;
+        host.generation=1;host.nextSequence=1;host.admission=[NSLock new];
+        host.subscription=[[LTIPSubscription alloc]initWithOwner:host generation:host.generation];
+        host.engine.lt_host=host.subscription;
         if(!host.engine||!host.events)return LT_IC_ERROR;
         *out=(__bridge_retained LT_IPCore *)host;return LT_IC_OK;
     });
@@ -244,8 +295,21 @@ int32_t LT_ICTestMessage(LT_IPCore *core,const uint8_t *text,uint32_t length) {
     LTIPFacade *host=owner(core);RecvMessage *message=[RecvMessage new];message.message=value;
     struct sockaddr_in address={0};address.sin_family=AF_INET;
     message.fromUser=[UserInfo userWithHostName:@"LANTRANS-TEST" logOnName:[@"LT3-" stringByPaddingToLength:68 withString:@"a" startingAtIndex:0] address:&address];
-    [host coreReceivedMessage:message];return LT_IC_OK;
+    [host.subscription coreReceivedMessage:message];return LT_IC_OK;
+}
+void LT_ICTestPause(void){dispatch_suspend(coreQueue());}
+void LT_ICTestResume(void){dispatch_resume(coreQueue());}
+void LT_ICTestPending(LT_IPCore *core,uint32_t *count,uint32_t *bytes){
+    LTIPFacade *host=owner(core);[host.admission lock];*count=(uint32_t)host.pendingCount;*bytes=(uint32_t)host.pendingBytes;[host.admission unlock];
 }
 void LT_ICTestDrain(void){(void)run(^int32_t{return LT_IC_OK;});}
+int32_t LT_ICTestDelayedSubscription(LT_IPCore *core,uint32_t delay){
+    if(!core||delay>1000)return LT_IC_ARGUMENT;
+    LTIPSubscription *subscription=owner(core).subscription;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)delay*NSEC_PER_MSEC),dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{
+        [subscription coreReport:@"old_subscription" text:@"must_not_arrive"];
+        atomic_fetch_add(&completedTestCallbacks,1);
+    });return LT_IC_OK;
+}
 uint64_t LT_ICTestCompleted(void){return atomic_load(&completedTestCallbacks);}
 #endif

@@ -96,7 +96,8 @@ DispatchQueue.concurrentPerform(iterations:4){ _ in
     }
 }
 check(received == Set((0..<64).map{"并发\($0)"}),"All worker events serialized exactly once")
-let callbackTarget=LT_ICTestCompleted()+1
+let callbackTarget=LT_ICTestCompleted()+2
+check(LT_ICTestDelayedSubscription(first,40) == 0,"Capture actual immutable subscription before Stop")
 callback(first,"old owner",40)
 check(LT_ICStop(first) == 0,"Stop releases provider lease")
 let stopped=take(first);check(stopped.0.kind == 5 && stopped.0.generation == 2,"Stop generation")
@@ -116,3 +117,33 @@ LT_ICTestDrain()
 let terminal=take(overflow);check(terminal.0.status == 2 && terminal.1 == "event_overflow","Explicit bounded callback failure")
 check(LT_ICStart(overflow) == 5,"Overflow closes admission");LT_ICFree(overflow)
 print("PASS providers: isolated existing Store/key reuse, original LT3 binding, single owner, full V2 text/peer/status, concurrent exact events, Stop/Free late callback isolation")
+
+// Deterministic pending-admission tests: hold the actual core work queue, so
+// no callback can drain and hide an unbounded dispatch backlog.
+for byteBudget in [false,true] {
+    let bounded=make()
+    LT_ICTestPause()
+    let payload=byteBudget ? String(repeating:"x",count:60000) : "x"
+    for _ in 0..<256 { callback(bounded,payload) }
+    var count:UInt32=0,bytes:UInt32=0
+    LT_ICTestPending(bounded,&count,&bytes)
+    let expected:UInt32=byteBudget ? 17 : 128
+    check(count == expected && bytes <= 1024*1024,"Pending admission bounded before queue resumes")
+    LT_ICTestResume();LT_ICTestDrain()
+    LT_ICTestPending(bounded,&count,&bytes)
+    check(count == 0 && bytes == 0,"Every accepted reservation returned after overflow/drain")
+    let error=take(bounded)
+    check(error.0.status == 2 && error.1 == "event_overflow","One explicit terminal admission failure")
+    check(read(bounded).0 == 2,"Terminal state remains explicit after consuming overflow event")
+    LT_ICFree(bounded)
+}
+let stoppedAdmission=make()
+check(LT_ICStop(stoppedAdmission) == 0,"Close admission")
+_ = take(stoppedAdmission)
+LT_ICTestPause()
+for _ in 0..<256 { callback(stoppedAdmission,"late") }
+var pendingCount:UInt32=0,pendingBytes:UInt32=0
+LT_ICTestPending(stoppedAdmission,&pendingCount,&pendingBytes)
+check(pendingCount == 0 && pendingBytes == 0,"Stopped owner queues no delayed work")
+LT_ICTestResume();LT_ICTestDrain();LT_ICFree(stoppedAdmission)
+print("PASS B1: suspended-queue count/byte admission, budget release, fixed subscription generation and closed-owner rejection")

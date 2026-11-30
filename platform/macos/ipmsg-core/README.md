@@ -57,3 +57,11 @@ V1事件仍32字节，新LT_ICEvent2为64字节、abi_version=2，复制code/tex
 测试库libLanTransIPCore-test.a以LANTRANS_IPCORE_TESTING独立编译，固定TEST身份和临时Store入口仅存在该库；生产库nm检查无LT_ICTest符号。测试库的公开Prepare拒绝生产路径，测试需显式调用隔离测试入口。测试使用真实ChatStore/MacCrypto实现生成临时密钥，重开同目录验证同一公钥；没有读取实际机器身份或用户存储。测试路径用POSIX realpath规范化，保持Store现有拒符号链接规则，不改保护逻辑。
 
 Start仍总返回NOT_READY。原Config/UserManager/CryptoManager单例、端点/定时器/UDP-TCP线程和加密适配尚未完成，不能简单改coreNetworkReady为YES。接收13E2A后，13E2B要把这些接点实际统一到原内核会话并保持单一身份库，然后才在LanTrans界面验证发现/文字。12E2和文件/目录合同未因本步自动完成。
+
+## 13E2B1 回调准入与订阅归属
+
+MessageCenter现在弱持LTIPSubscription而不是直接持Facade。订阅在创建时固定generation，弱持原owner；coreReport/coreReceivedMessage转发其不变代次，不读取停止后的owner新代次。当前句柄停止后不重启，未来每次实际网络订阅/任务必须持当次订阅票据，不能让旧任务通过原引擎重新查询新host。原socket/timer尚未启动，不把本步写成真实网络线程已适配。
+
+receiveCode在复制正文和dispatch之前，通过NSLock预留pending预算：最多128个数据回调、每条64KiB、待投递合计1MiB。已完成事件队列仍独立最多128条/4MiB，两者预算分别明确，相加有界；NS/dispatch对象固定开销不按UTF8负载计算。回调超限原子关闭准入，至多再调度一个终止block；后续回调不继续投递，不无限排队。已获准的工作在执行/因关闭或旧代次拒绝/异常时finally归还预算；复制失败也归还预算并只安排一次终止，不递归重试分配。Stop/Free先关闭准入。
+
+测试库增加暂停/恢复实际串行队列与只读pending计数，均不进入生产库。消费暂停时分别灌256条小回调和256条60000字节回调，实际预留恰为128条和17条（加code开销后不超过1MiB），恢复后计数/字节归零、明确overflow终止。Stop后再暂停灌256条，预留保持0。延迟实际LTIPSubscription在Stop/Free后执行并完成计数，不能写入新owner。

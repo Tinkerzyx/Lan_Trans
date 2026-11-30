@@ -965,3 +965,11 @@ C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2�
 新增13E2B Mac实施卡，分B1任务开始时代次和pending投递有界准入、B2原配置/单例线程归属、B3同一ChatStore密码学信任/协议、B4 LanTrans界面实际接线及有界联网验证。不是另派Windows重审计划；Mac下一步B1交代码，Windows之后审实际增量。用户不重启/发送；原内核网络/配置尚未接好不开放ready。
 
 本轮只文档编排及GitHub核对，diff/相对链接检查，未构建/联网/读私密存储，不改生产或原三个测试修改。任务13E2整体仍未完成，完整head和发布位置由对应Issue正文记录。
+
+## 13E2B1订阅代次与pending准入代码（2026-11-30，America/Los_Angeles）
+
+13E2A P2源码及精确CI46421603697/c8bd3d6双端success已核对；按其条件接收已在Issue#18/PR#19回报。用户要求Mac继续实施，分支codex/task-013e2b1-admission。
+
+真实MessageCenter host换创建时代次固定的LTIPSubscription，pending在复制/dispatch之前按128条/单条64KiB/1MiB锁定预留；事件数组128/4MiB独立上限。超限关准入、单终止block，Stop/Free关准入，finally和复制异常归还预算，不递归重试。原网络/定时器仍未启用，不冒称已全部接线。
+
+完整check-ipmsg-core.sh退出0，新增暂停实际串行队列灌256条的数量/字节准入确定性用例，实际预留128/17条、恢复后0预算；停止后0准入、真实订阅延迟完成隔离通过，原C11/Swift/提供器回归继续通过。无用户存储/联网/客户端操作，原三个测试修改保留。交Windows审B1实现和新精确CI，接收后MacB2配置/单例线程，再B3密码学/B4界面。回执task-013e2b1-callback-admission.md，完整SHA及PR由发布正文列出。
