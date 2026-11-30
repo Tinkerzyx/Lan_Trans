@@ -862,3 +862,5 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 用户反馈已安装打开，实测完整Xcode27.2/27B52、首次初始化检查退出0、arm64、SDK27.2，系统选择路径为/Applications/Xcode.app/Contents/Developer。新分支codex/task-013b-build，以a589cff为基线。执行原项目xcodebuild -list，停在Sparkle解析/获取，未进入编译；build/task13b/project-list.log保留。同期git ls-remote未返回，curl正常GitHub HTTPS检查15秒退出28，未据此断言原因。停止本轮等待进程，无网络设置/上游代码/产品版本变更。
 
 新增13B任务卡和阶段回执，下一步GitHub连通后继续依赖解析与独立arm64构建；Xcode不用重复安装。Windows继续13A静态审阅，本轮无新Windows运行任务。原三个测试修改未合入。远程同步状态以实际push结果为准。
+
+13B本地记录提交67f0ff4；本次push亦持续未返回，已停止该次推送，未确认远程分支创建或发布成功。下一轮先核对远程实际状态再补传，不将本地提交当作上传成功。清理本轮工程列举命令遗留的下载子进程；原始源码92文件哈希再次核对一致。
