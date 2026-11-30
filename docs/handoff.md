@@ -794,3 +794,13 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 用户随后更新当前工具权限环境并明确要求再试。Agent用原命令`& $env:ComSpec /d /c tools\Start-Windows-Gui-Test.cmd`再尝试一次，实际退出0；未设置/覆盖ExecutionPolicy、提权或换解释器/路径。正常启动器显示本机连接信息/公钥指纹，仅现场核对，不将地址/指纹入Git。
 
 进程元数据确认恰好一个进程路径匹配已核对的build/gui-acceptance/LanTrans-0.3.4.exe，窗口标题LanTrans Ver. 0.3.4、Responding=true、HasExited=false；窗口清单也返回同路径及标题，没有读取会话正文/用户历史。进一步置前台的界面操作被工具拒绝，未重试或改用其他界面入口，不声称已接管或直接看到会话。Windows固定材料及正常启动已确认；Mac同源码就绪、完整指纹核对仍待反馈，JSON未发送/未接收，不标12E通过或执行12F。此前退出1是历史条件下的事实，保留而不改写；Agent没有修改系统策略。详细阶段记录见12E回执，文档正常推送skip ci。
+
+### 12E现场失败后：用户授权日志分析，确认原生栈保护失败及容量缺陷
+
+用户反馈两端联系人正常，Mac发送原来触发问题的JSON，Windows点击接收、选目录并确认后退出。该文件不是固定gui-900.json，准确名称/内容/大小/hash未读取；用户反馈与Agent直接证据分开，Mac实际构建/指纹比对及接收目标仍未知。固定合成单例未完成，不进入12F，不重发。
+
+用户明确要求先获取日志、在本机分析后再提交，新增范围为该应用对应时段的必要错误摘要及相关二进制/源码。EventLogReader精确过滤Application、LanTrans EXE、最近两小时、1000/1001，只匹配14:31:30/34两条：LanTrans.Engine.dll，c0000409，BEX64，细分参数2，故障RVA0x1c63d1。实际DLL此处反汇编为mov ecx,2 / int29h，SDK FAST_FAIL_STACK_COOKIE_CHECK_FAILURE=2，确认原生栈cookie失败。故障模块SHA256=070628b224497ea237554ad3044af6728a59fbe128a1c6295f8a876b854a9b58，离线解压固定EXE内嵌引擎得到相同hash；当前本地开发DLL/PDB的hash及CodeView身份不同，未拿错符号栈冒充现场。
+
+进一步确认源码容量缺陷：recvdlg.cpp:1381–1382的midbuf/tcpbuf各MAX_BUF=1024，却交给MakeEncryptMsg/MakeMsg；合法RSA2048/SHA256/hex光密钥与签名已占1024字符，最小封装1068，普通自建请求示例1228。当前tests/ipdict_file_pair.py固定base64能力且断言base64，没有覆盖此分支。CheckVerify已有公钥能力保留及Mac普通聊天/文件不同能力宣告路径也需补回归，但未读取用户信任/身份存储，尚不能断言现场协商hex或具体缓存状态。因此本次故障类别和一处确定源码缺陷已确认，具体现场写坏点仍为高优先候选，未修复、未声明唯一根因。
+
+完整脱敏分析见 [Windows退出专项分析](reviews/task-012e-windows-crash-analysis.md)，阶段回执已更新。Get-WinEvent模块首次加载失败不是“无事件”；改用Windows事件API同一精确查询后成功。静态dumpbin/SDK/Python资源与长度分析均成功，不加载或执行引擎；未读原始转储、用户JSON/正文/私钥、其他应用日志，未抓包/重启/重发或改代码/策略/版本。下一步可直接单点修正Windows请求输出容量，并补生产接收逻辑的合法hex/base64、空/900字节合成文件及已缓存能力回归，再做修复后实机验证；不靠扩大C# catch或强制base64掩盖容量问题。此次只提交已完成的分析及证据，skip ci。
