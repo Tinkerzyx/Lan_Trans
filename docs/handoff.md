@@ -823,3 +823,23 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 最初API请求403限流（remaining=0）与浏览器工具停止导致结果尚未核实，**提交/推送本身一直成功**。额度恢复后API独立核对[原CI 46370953108](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46370953108)精确head=466366cd483509127e5893b21996d5704f51a60c、completed/success、Windows/macOS两job及全部步骤success。新增Verify bounded production receive requests with base64 and hex步骤success，脚本调用测试程序并检查非零退出，故生产构造/安全容量合同回归通过；未下载逐行日志，不虚构各组wire_bytes输出。原12B/12C、Windows完整基线及Mac既有app/包检查分别success，不当作Mac12E2已实现或现场故障已恢复。
 
 本次Windows GUI artifact15354482718、Mac普通artifact15354382231、Windows普通artifact15354168741均API核对上传且未过期，同head，7天保留。完整链接/期限/实现边界见 [12E1回执](reviews/task-012e1-windows-request-capacity.md)。Mac包尚无12E2，不要求用户拿它做最终复测；远端main核对当前仍为466366c，待对方12E2正常合流后生成新同源码两端包，再另行安排定向复测。原现场唯一破坏点仍未锁定、用户故障未标修复，不重发旧文件或执行12F。本轮最后仅提交回执/交接，skip ci；API证据留build/task12e1-ci-*.json，旧stash未恢复。
+
+
+## macOS IPMessenger 源码路线评估（2026-11-29，America/Los_Angeles）
+
+用户本轮要求分析 Downloads/IPMessenger0E3src.tar，提出改写及 GitHub 推进方案；未要求实施替换或发布。当前 HEAD=1f92abb，工作区已有 tests/files/FileIntegration.swift、FilePeerTests.py、ImagePeerTests.py 修改，本轮保留。VERSION.txt=0.3.4，未升版。
+
+实际执行：读取 docs/development.md、docs/handoff.md、AGENTS.md 和 wire-protocol.md；git status --short、git remote -v、git rev-parse --short HEAD；tar -tf/-tvf 清点归档；Python tarfile 检查成员路径与链接后仅解压到临时目录；rg/sed/wc 静态检查 MessageCenter、CryptoManager、工程和 Info.plist；xcode-select -p 返回 /Library/Developer/CommandLineTools。最初 Python 不支持 extractall(filter=...)，后续手动校验路径时修正 /var 与 /private/var 的解析差异，最终解压成功。归档 SHA256=b000308bd29b6ff9f30bd86dbc26ccd8e7ce33e4dec4d6bb367be8e620c4c070。未编译或运行归档代码、安装依赖、启动网络测试、修改产品代码或提交推送。
+
+结论：包内 MARKETING_VERSION=0.14.3、部署目标11.5，Objective-C/AppKit/XIB，MessageCenter.m 3651行，网络/用户/界面耦合；有RSA/AES/SHA256、Base64/Hex消息处理、递归目录与剪贴板附件实现。IPDict能力常量存在，但未找到IP2字典编解码路径；TCP附件请求构造与处理为传统明文路径，不能代替现有LanTrans加密附件合同。默认用户名/指纹身份不同于LT3设备token。Sparkle通过SPM引用，Info.plist保留原作者更新源和公钥；正式集成必须改为LanTrans发布配置。CLT存在不等于原Xcode工程构建通过。
+
+官网 https://ipmsg.ishwt.net/en/about/ 明示BSD-3-Clause，下载页 https://ipmsg.ishwt.net/en/download/ 列出0.14.3、Apple Silicon/Intel和Xcode26.6源码。网页说明是上游依据，尚未逐字节证明本地tar与官方发布包一致。引入时保留版权、完整许可和第三方声明。
+
+建议：同仓库短分支开展有界技术验证，保留Windows及现有Mac基线；先追溯来源、独立构建，再验证原Mac/IPMsg与原Windows、原Mac/IPMsg与LanTrans Windows、现LanTrans Mac与LanTrans Windows三个组合。依据身份、加密消息、加密附件、目录/图片和取消恢复结果，决定整体引擎适配或模块抽取。优先考虑目录/系统集成复用；沿用现有SwiftUI及共享协议资产。GitHub建议一个总Issue、来源/构建/兼容矩阵/架构决策/目录集成/验收六个小任务与对应PR；本轮仅提出安排，未创建远程Issue或PR。下一步是源码来源归档和独立构建验证，不直接替换生产路径。现有12E1/12E2及现场验收状态不因本分析改变。
+
+
+## 任务13编号与逐步交接安排（2026-11-30，America/Los_Angeles）
+
+用户确认直接复用可用模块、减少重复实现，并要求总任务/子任务编号与逐步交接。本轮新增任务13总计划及13A任务卡，roadmap已链接；阶段13A来源基线→13B独立构建→13C兼容验证→13D组合决策→13E集成→13F验收分发。当前只派发13A，未执行源码导入、构建、网络测试或GitHub写入。直接复用优先，必要时薄适配；不自行设计密码学、不削弱现有保护或规避工具限制。
+
+实际命令：pwd、git status --short、读取现有任务/roadmap/handoff/development与write-page技能；首次用python写更新因默认解释器编码报错，改用python3成功。写入上述任务文档后执行git diff --check和相对链接核对。保留原有三个tests/files修改及上轮handoff分析，不改产品代码/版本，不提交推送。下一接手方为Mac开发端，执行docs/tasks/task-013a-source-baseline.md并提交编号回执；任务12未完成项原样保留。
