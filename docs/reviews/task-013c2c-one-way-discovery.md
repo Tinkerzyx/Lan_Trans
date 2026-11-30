@@ -19,3 +19,5 @@ core/EngineService.cpp:71附近Peer对非LT3用户名有Encode(username+换行+h
 ## 下一步
 
 交Windows端13C2C-F1静态核对原生fallback至WPF联系人/消息展示路径和最小适配建议；不改变代码、放宽Contact.IsDeviceId、伪造身份或关闭保护。当前不要求用户手填IP、重复刷新/重启或发送。确认后Mac端汇总13C3：原版只适合作为有适配的复用候选，身份/信任与展示必须纳入13D组合决策，再另派适配/复测。
+
+F1已由Windows审阅接收9d828e8ce9d8caeaa31389a34c36b7f8f14e3720，无阻塞文档项。确认完整fallback/Snapshot/Runtime/NativeEngine/ApplyState链路，未取得本次网络到达证据。13C3综合已完成，进入13D组合决策；停止原版现场重试。
