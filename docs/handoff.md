@@ -957,3 +957,11 @@ C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2�
 ## 13E2A Windows P2测试竞态修正（2026-11-30，America/Los_Angeles）
 
 定时检查读Issue#18/PR#19，Windows对263a7a提出并发末事件Pop可返回EMPTY而测试未接受。已修正测试正常处理EMPTY，保留只有成功消费计数及64条完整唯一集合；新增确定性单事件双Read/双Pop，依次OK/EMPTY，生产合同不变。完整check-ipmsg-core.sh退出0，日志check-e2-review-fix.log。旧实现CI46419041577精确SHA双端success已核实，不代替新修正CI。真实任务捕获代次与pending投递有界准入留13E2B，当前不联网/不改产品，三个原测试修改保留。
+
+## 13E2A P2源码接收及13E2B实施编排（2026-11-30，America/Los_Angeles）
+
+已读取Windows最新Issue#18/PR#19：P2在c8bd3d6612f8b3299ec9453e8007986f64f0129c源码复审通过，无新增修改项；最终接收仅待CI46421603697精确该SHA成功。当前独立查询仍in_progress，不预填通过。
+
+新增13E2B Mac实施卡，分B1任务开始时代次和pending投递有界准入、B2原配置/单例线程归属、B3同一ChatStore密码学信任/协议、B4 LanTrans界面实际接线及有界联网验证。不是另派Windows重审计划；Mac下一步B1交代码，Windows之后审实际增量。用户不重启/发送；原内核网络/配置尚未接好不开放ready。
+
+本轮只文档编排及GitHub核对，diff/相对链接检查，未构建/联网/读私密存储，不改生产或原三个测试修改。任务13E2整体仍未完成，完整head和发布位置由对应Issue正文记录。
