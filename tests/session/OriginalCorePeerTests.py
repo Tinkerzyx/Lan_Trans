@@ -1,0 +1,51 @@
+"""Actual Swift transport/model and C bridge against independent crypto peer."""
+from pathlib import Path
+import socket,subprocess,sys,tempfile,time
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'chat'))
+from ChatPeerTests import Harness,LOCAL,REMOTE,CAPS,open_envelope,parse
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+def main(binary):
+ with tempfile.TemporaryDirectory(prefix='lantrans-swift-session-') as tmp:
+  root=Path(tmp).resolve();peer=Harness.__new__(Harness)
+  peer.key=rsa.generate_private_key(public_exponent=65537,key_size=2048);peer.public=None
+  peer.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);peer.sock.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,131072);peer.sock.bind(('127.0.0.1',0));peer.sock.settimeout(.1)
+  with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as port:port.bind(('127.0.0.1',0));bind=port.getsockname()[1]
+  peer.target=('127.0.0.1',bind)
+  p=subprocess.Popen([binary,'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+  seen={};incoming_round=0;public=None;end=time.monotonic()+60
+  try:
+   while p.poll() is None and time.monotonic()<end:
+    try:frame,source=peer.sock.recvfrom(65535)
+    except socket.timeout:continue
+    assert source==peer.target
+    if not frame.startswith(b'IP2:'):
+     f=frame.split(b':',5);mode=int(f[4])&255
+     if mode in (1,3):peer.v1(3|0x03c00000,b'Independent Windows-like peer')
+     elif mode==0x72:
+      peer.answer();peer.v1(0x72,b'40500004')
+     elif mode==0x73:
+      caps,k=f[5].split(b'\0')[0].split(b':');e,n=k.split(b'-');value=rsa.RSAPublicNumbers(int(e,16),int(n,16)).public_key()
+      if public is not None:assert public.public_numbers()==value.public_numbers()
+      public=value;peer.public=value
+     continue
+    assert public is not None
+    signed,_=open_envelope(frame,peer.key,public);d=dict(parse(signed));packet=int(d[b'PKT'],16)
+    if packet not in seen:
+     seen[packet]=frame
+     continue # withhold initial receipt, require identical cached retry
+    assert seen[packet]==frame
+    if len(seen)>=3:continue # timeout case: never acknowledge
+    peer.v1(0x21,str(packet).encode())
+    incoming_round+=1
+    text='独立对端 👋\n'+('第一轮' if incoming_round==1 else '第二轮')
+    incoming=peer.seal(100+incoming_round,text.encode());peer.sock.sendto(incoming,peer.target);peer.sock.sendto(incoming,peer.target)
+    seen[packet]=frame
+   code=p.wait(timeout=5);output=p.stdout.read().decode()
+   assert code==0,output
+   assert len(seen)==3 and 'PASS actual Swift original-core' in output
+   print(output.strip())
+  finally:
+   if p.poll() is None:p.terminate();p.wait(timeout=5)
+   peer.sock.close()
+if __name__=='__main__':main(sys.argv[1])

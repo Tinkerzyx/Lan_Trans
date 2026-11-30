@@ -32,7 +32,18 @@ final class SessionTransport: SessionClient {
             guard generation < UInt64.max else { DispatchQueue.main.async { completion(0, 2) }; return }
             generation += 1
             var result = LT_ICCreate(&handle)
+#if LANTRANS_ORIGINAL_CORE_TEST
+            let args = ProcessInfo.processInfo.arguments
+            func arg(_ key: String) -> String? { guard let i = args.firstIndex(of: key), i + 1 < args.count else { return nil }; return args[i + 1] }
+            if result == 0, let store = arg("--test-store"), let bind = UInt16(arg("--test-bind") ?? ""), let target = UInt16(arg("--test-target") ?? "") {
+                let bytes = Array(store.utf8)
+                result = bytes.withUnsafeBufferPointer { LT_ICTestPrepare(handle, $0.baseAddress, UInt32($0.count)) }
+                if result == 0 { result = LT_ICTestAnnouncementTarget(handle, target) }
+                if result == 0 { result = LT_ICTestEnableStart(handle, bind, 0) }
+            } else { result = 1 }
+#else
             if result == 0 { result = LT_ICPrepare(handle) }
+#endif
             let name = Array("LanTrans Mac".utf8)
             if result == 0 { result = name.withUnsafeBufferPointer { LT_ICSetProfile(handle, $0.baseAddress, UInt32($0.count)) } }
             if result == 0 { result = LT_ICStart(handle) }
