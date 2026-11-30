@@ -973,3 +973,9 @@ C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2�
 真实MessageCenter host换创建时代次固定的LTIPSubscription，pending在复制/dispatch之前按128条/单条64KiB/1MiB锁定预留；事件数组128/4MiB独立上限。超限关准入、单终止block，Stop/Free关准入，finally和复制异常归还预算，不递归重试。原网络/定时器仍未启用，不冒称已全部接线。
 
 完整check-ipmsg-core.sh退出0，新增暂停实际串行队列灌256条的数量/字节准入确定性用例，实际预留128/17条、恢复后0预算；停止后0准入、真实订阅延迟完成隔离通过，原C11/Swift/提供器回归继续通过。无用户存储/联网/客户端操作，原三个测试修改保留。交Windows审B1实现和新精确CI，接收后MacB2配置/单例线程，再B3密码学/B4界面。回执task-013e2b1-callback-admission.md，完整SHA及PR由发布正文列出。
+
+## 13E2B2配置/对象归属实现（2026-11-30，America/Los_Angeles）
+
+用户要求继续，基于已接收B1/705cf8e5cbd367410127337b452688765785aeb8新分支codex/task-013e2b2-context。真实MessageCenter共享Config/Users读取改实例注入，Facade每会话纯内存Config/原UserManager，旧NSUserDefaults初始化和save禁用，全局中心/用户/包号入口拒绝，发送/请求包号改实例；通知用固定订阅，Stop断通知和上下文，释放对象。
+
+实际check-ipmsg-core.sh最终退出0，原发现编码器输出两个隔离显示名、原UserManager添加/通知、联系人1/0隔离、四旧入口拒绝和Stop互不污染验证通过，原C11/Swift/Store/B1回归仍通过。nullable属性编译错误已修正。没有联网/用户存储/客户端操作，三个原测试修改保留，不升版。原thread/timer/延迟应答/取消尚未完成，Start仍关，不把本配置子范围写成B2/13E2整体完成；下一Mac代码段继续原任务生命周期，再密码学/界面。交Windows只审实际代码范围与新CI，完整发布SHA/链接见Issue/PR。

@@ -147,3 +147,31 @@ LT_ICTestPending(stoppedAdmission,&pendingCount,&pendingBytes)
 check(pendingCount == 0 && pendingBytes == 0,"Stopped owner queues no delayed work")
 LT_ICTestResume();LT_ICTestDrain();LT_ICFree(stoppedAdmission)
 print("PASS B1: suspended-queue count/byte admission, budget release, fixed subscription generation and closed-owner rejection")
+
+func setProfile(_ handle:OpaquePointer,_ name:String)->Int32 {
+    let bytes=Array(name.utf8)
+    return bytes.withUnsafeBufferPointer{LT_ICSetProfile(handle,$0.baseAddress,UInt32($0.count))}
+}
+func entry(_ handle:OpaquePointer)->Data {
+    var n:UInt32=0
+    check(LT_ICCopyEntryProfile(handle,nil,0,&n) == 3 && n>0,"Original entry encoder capacity query")
+    var bytes=[UInt8](repeating:0,count:Int(n))
+    check(bytes.withUnsafeMutableBufferPointer{LT_ICCopyEntryProfile(handle,$0.baseAddress,UInt32($0.count),&n)} == 0,"Original entry encoder with injected Config")
+    return Data(bytes.prefix(Int(n)))
+}
+let profileA=make(),profileB=make()
+check(setProfile(profileA,"LanTrans 甲👋") == 0 && setProfile(profileB,"LanTrans 乙") == 0,"Separate session profiles")
+check(setProfile(profileA,"bad\nname") == 1,"Control characters cannot enter discovery metadata")
+check(entry(profileA).range(of:Data("NN:LanTrans 甲👋".utf8)) != nil,"Original UTF8 entry uses LanTrans profile")
+check(entry(profileB).range(of:Data("NN:LanTrans 乙".utf8)) != nil,"Second Config independent")
+check(LT_ICTestAddUser(profileA) == 0,"Actual original UserManager append")
+LT_ICTestDrain()
+let usersChanged=take(profileA);check(usersChanged.1 == "users_changed","Original notification now session host event")
+var usersA:UInt32=0,usersB:UInt32=0,blockedA:UInt32=0,blockedB:UInt32=0
+check(LT_ICTestContext(profileA,&usersA,&blockedA) == 0 && LT_ICTestContext(profileB,&usersB,&blockedB) == 0,"Context ownership")
+check(usersA == 1 && usersB == 0 && blockedA == 4 && blockedB == 4,"Global singleton and legacy persistence disabled")
+check(LT_ICStop(profileA) == 0,"Drop Config/users ownership on stop")
+check(setProfile(profileA,"late") == 5,"Stopped context rejects profile")
+check(entry(profileB).range(of:Data("NN:LanTrans 乙".utf8)) != nil,"Stopping first does not mutate other Config")
+LT_ICFree(profileA);LT_ICFree(profileB)
+print("PASS B2: original discovery encoder injected Config, isolated UserManager, host notifications, forbidden global/persistence paths")

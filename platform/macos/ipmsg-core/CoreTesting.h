@@ -14,6 +14,8 @@ int32_t LT_ICTestMessage(LT_IPCore *,const uint8_t *text,uint32_t length);
 void LT_ICTestPause(void);
 void LT_ICTestResume(void);
 void LT_ICTestPending(LT_IPCore *,uint32_t *count,uint32_t *bytes);
+int32_t LT_ICTestContext(LT_IPCore *,uint32_t *count,uint32_t *globalBlocks);
+int32_t LT_ICTestAddUser(LT_IPCore *);
 void LT_ICTestDrain(void);
 uint64_t LT_ICTestCompleted(void);
 int32_t LT_ICTestDelayedSubscription(LT_IPCore *,uint32_t delay_ms);

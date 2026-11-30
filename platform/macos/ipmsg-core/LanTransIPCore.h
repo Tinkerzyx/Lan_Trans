@@ -25,6 +25,10 @@ void LT_ICFree(LT_IPCore *core);
 int32_t LT_ICPrepare(LT_IPCore *core);
 int32_t LT_ICCopyIdentity(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
 int32_t LT_ICCopyPublicKey(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
+/* In-memory display profile only, not an identity override. Entry bytes use
+   the original encoder for offline inspection; no send or legacy persistence. */
+int32_t LT_ICSetProfile(LT_IPCore *,const uint8_t *name,uint32_t length);
+int32_t LT_ICCopyEntryProfile(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
 int32_t LT_ICStart(LT_IPCore *core);
 /* Stop discards queued events, advances generation, detaches host, then emits
    STOPPED. Idempotent. Stopped handles reject start/parse. No network I/O was started. */

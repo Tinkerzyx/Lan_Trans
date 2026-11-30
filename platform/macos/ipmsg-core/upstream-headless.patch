@@ -2,8 +2,16 @@
 +++ b/MessageCenter.h
 @@ -9,0 +10 @@
 +#import "CoreHost.h"
-@@ -81,0 +83,3 @@
+@@ -10,0 +12,2 @@
++@class Config;
++@class UserManager;
+@@ -81,0 +85,8 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
++- (void)lt_bindContext:(Config *)config users:(UserManager *)users;
++- (Config *)lt_config;
++- (UserManager *)lt_users;
++- (NSInteger)lt_nextPacketNo;
++- (NSData *)makeEntryMessageData;
 +- (void)lt_bindIdentity:(NSData *)identity;
 +- (NSData *)lt_identity;
 --- a/MessageCenter.m
@@ -17,35 +25,90 @@
 @@ -21 +21 @@
 -#import "NoticeControl.h"
 +
-@@ -527 +527 @@
+@@ -399,0 +400,3 @@
++@property(strong) Config *lt_configValue;
++@property(strong) UserManager *lt_usersValue;
++@property(assign) NSInteger lt_packetNo;
+@@ -449,9 +452 @@
+-+ (instancetype)sharedCenter
+-{
+-	static MessageCenter*	sharedCenter = nil;
+-	static dispatch_once_t	once;
+-	dispatch_once(&once, ^{
+-		sharedCenter = [[MessageCenter alloc] init];
+-	});
+-	return sharedCenter;
+-}
+++ (instancetype)sharedCenter { [NSException raise:@"LTIPNoGlobalCenter" format:@"Use the session engine"]; return nil; }
+@@ -460,11 +455 @@
+-+ (NSInteger)nextPacketNo
+-{
+-	static NSInteger packetNo = 0;
+-	@synchronized (MessageCenter.sharedCenter) {
+-		NSInteger now = (UInt32)[[NSDate date] timeIntervalSinceReferenceDate];
+-		if (now > packetNo) {
+-			packetNo = now;
+-		}
+-		return packetNo++;
+-	}
+-}
+++ (NSInteger)nextPacketNo { [NSException raise:@"LTIPNoGlobalPackets" format:@"Use the session packet allocator"]; return 0; }
+@@ -473,12 +458 @@
+-+ (BOOL)isAttachmentAvailable
+-{
+-	MessageCenter* mc = MessageCenter.sharedCenter;
+-	if ([mc.tcpServerLock tryLock]) {
+-		// ロックが取れたということはサーバがいない
+-		[mc.tcpServerLock unlock];
+-		return NO;
+-	} else {
+-		// ロックが取れなければサーバがいる
+-		return YES;
+-	}
+-}
+++ (BOOL)isAttachmentAvailable { return NO; }
+@@ -527 +501 @@
 -		_selfLogOnName	= [NSUserName() copy];
 +		_selfLogOnName	= @"";
-@@ -553,0 +554,5 @@
+@@ -553,0 +528,15 @@
++- (void)lt_bindContext:(Config *)config users:(UserManager *)users { self.lt_configValue=config;self.lt_usersValue=users; }
++- (Config *)lt_config { if(!self.lt_configValue)[NSException raise:@"LTIPContextMissing" format:@"No session config"];return self.lt_configValue; }
++- (UserManager *)lt_users { if(!self.lt_usersValue)[NSException raise:@"LTIPContextMissing" format:@"No session users"];return self.lt_usersValue; }
++- (NSInteger)lt_nextPacketNo {
++    @synchronized(self){NSInteger now=(UInt32)[[NSDate date] timeIntervalSinceReferenceDate];
++        if(now>self.lt_packetNo)self.lt_packetNo=now;
++        if(self.lt_packetNo>=INT32_MAX)[NSException raise:@"LTIPPacketLimit" format:@"Reconnect session"];
++        return self.lt_packetNo++;
++    }
++}
 +- (void)lt_bindIdentity:(NSData *)identity {
 +    self.selfLogOnName = [[NSString alloc] initWithData:identity encoding:NSASCIIStringEncoding];
 +}
 +- (NSData *)lt_identity { return [self.selfLogOnName dataUsingEncoding:NSASCIIStringEncoding]; }
 +
-@@ -555,0 +561,5 @@
+@@ -555,0 +545,5 @@
 +    if (!self.lt_host || ![self.lt_host coreNetworkReady]) {
 +        LTIPReport(self.lt_host, @"network_not_ready", @"");
 +        return NO;
 +    }
 +
-@@ -591 +601 @@
+@@ -557 +551 @@
+-	self.portNo = Config.sharedConfig.portNo;
++	self.portNo = self.lt_config.portNo;
+@@ -591 +585 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -593,5 +603 @@
+@@ -593,5 +587 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.UDPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.UDPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -599 +605 @@
+@@ -599 +589 @@
 -			[NSApp terminate:self];
 +
-@@ -612,21 +618,5 @@
+@@ -612,21 +602,5 @@
 -		while (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
 -			ERR(@"Startup:Message:bind error(errno=%d)", errno);
 -			// Dockアイコンバウンド
@@ -72,37 +135,43 @@
 +            return NO;
 +        }
 +
-@@ -661 +651 @@
+@@ -661 +635 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -663,5 +653 @@
+@@ -663,5 +637 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -683 +669 @@
+@@ -683 +653 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -685,5 +671 @@
+@@ -685,5 +655 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketBind.title", nil);
 -			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.TCPSocketBind.msg", nil), self.portNo];
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -702 +684 @@
+@@ -702 +668 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -704,5 +686 @@
+@@ -704,5 +670 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketListen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketListen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -1118,29 +1096,5 @@
+@@ -937 +899 @@
+-	Config* cfg = Config.sharedConfig;
++	Config* cfg = self.lt_config;
+@@ -944 +906 @@
+-	for (UserInfo* user in UserManager.sharedManager.users) {
++	for (UserInfo* user in self.lt_users.users) {
+@@ -1118,29 +1080,5 @@
 -			// 再送確認
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle		= NSAlertStyleCritical;
@@ -137,38 +206,80 @@
 +            @synchronized (self.sendList) { [self.sendList removeObjectForKey:retryKey]; }
 +            return;
 +        }
-@@ -1340 +1294 @@
+@@ -1322 +1260 @@
+-	Config*	config = Config.sharedConfig;
++	Config*	config = self.lt_config;
+@@ -1335 +1273 @@
+-		pNo = MessageCenter.nextPacketNo;
++		pNo = [self lt_nextPacketNo];
+@@ -1340 +1278 @@
 -								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, AppControlGetHostName(), cmd];
 +								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, [self.lt_host coreHostName], cmd];
-@@ -1602 +1556 @@
+@@ -1566 +1504 @@
+-	Config*			config	= Config.sharedConfig;
++	Config*			config	= self.lt_config;
+@@ -1602 +1540 @@
 -	[utf8Str appendFormat:@"HN:%@\n", AppControlGetHostName()];
 +	[utf8Str appendFormat:@"HN:%@\n", [self.lt_host coreHostName]];
-@@ -1862 +1816 @@
+@@ -1616 +1554 @@
+-	Config*			config	= Config.sharedConfig;
++	Config*			config	= self.lt_config;
+@@ -1804 +1742 @@
+-	UserInfo* fromUser = [UserManager.sharedManager userForLogOnUser:logOnUser
++	UserInfo* fromUser = [self.lt_users userForLogOnUser:logOnUser
+@@ -1812 +1750 @@
+-	Config* config = Config.sharedConfig;
++	Config* config = self.lt_config;
+@@ -1862 +1800 @@
 -				UInt32 ipAddress = AppControlGetIPAddress();
 +				UInt32 ipAddress = [self.lt_host coreIPv4Address];
-@@ -2148,5 +2102 @@
+@@ -1866 +1804 @@
+-					NSUInteger	userNum	= UserManager.sharedManager.users.count;
++					NSUInteger	userNum	= self.lt_users.users.count;
+@@ -1890 +1828 @@
+-			[UserManager.sharedManager appendUser:fromUser];
++			[self.lt_users appendUser:fromUser];
+@@ -1901 +1839 @@
+-		[UserManager.sharedManager removeUser:fromUser];
++		[self.lt_users removeUser:fromUser];
+@@ -2148,5 +2086 @@
 -			dispatch_async(dispatch_get_main_queue(), ^{
 -				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
 -											 message:fromUser.summaryString
 -												date:nil];
 -			});
 +			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2203,5 +2153 @@
+@@ -2177 +2111 @@
+-		[UserManager.sharedManager appendUser:fromUser];
++		[self.lt_users appendUser:fromUser];
+@@ -2203,5 +2137 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
 -										 message:appendix
 -											date:nil];
 -		});
 +		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2388,3 +2334 @@
+@@ -2388,3 +2318 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			[(AppControl*)NSApp.delegate receiveMessage:recvMsg];
 -		});
 +		[self.lt_host coreReceivedMessage:recvMsg];
-@@ -2949 +2893 @@
+@@ -2408 +2336 @@
+-				Config* config = Config.sharedConfig;
++				Config* config = self.lt_config;
+@@ -2446 +2374 @@
+-							[UserManager.sharedManager appendUser:newUser];
++							[self.lt_users appendUser:newUser];
+@@ -2533 +2461 @@
+-	UserInfo* user = [UserManager.sharedManager userForLogOnUser:logOnUser
++	UserInfo* user = [self.lt_users userForLogOnUser:logOnUser
+@@ -2947 +2875 @@
+-															MessageCenter.nextPacketNo,
++															[self lt_nextPacketNo],
+@@ -2949 +2877 @@
 -															AppControlGetHostName(),
 +															[self.lt_host coreHostName],
-@@ -3420,0 +3365 @@
+@@ -3420,0 +3349 @@
 +    attach.lt_host = self.lt_host;
 --- a/RecvAttachment.h
 +++ b/RecvAttachment.h
@@ -203,7 +314,374 @@
 -#import <Sparkle/SPUUpdater.h>
 @@ -17 +14,0 @@
 -#import "AppControl.h"
-@@ -615,41 +612,5 @@
+@@ -119,9 +116 @@
+-+ (Config*)sharedConfig
+-{
+-	static Config* sharedConfig = nil;
+-	static dispatch_once_t	once;
+-	dispatch_once(&once, ^{
+-		sharedConfig = [[Config alloc] init];
+-	});
+-	return sharedConfig;
+-}
+++ (Config*)sharedConfig { [NSException raise:@"LTIPNoGlobalConfig" format:@"Use the session config"]; return nil; }
+@@ -135,264 +124,8 @@
+-- (id)init
+-{
+-	self = [super init];
+-	if (!self) {
+-		return nil;
+-	}
+-
+-	NSUserDefaults*	defaults = NSUserDefaults.standardUserDefaults;
+-	NSArray*		array;
+-	NSMutableArray*	mutableArray;
+-	NSDictionary*	dic;
+-	NSString*		str;
+-	float			fVal;
+-	NSSize			size;
+-
+-	DBG(@"======== Init Config start ========");
+-
+-	// デフォルト値の設定
+-	NSDictionary* defaultValueDic = @{
+-		// 全般
+-		GEN_USER_NAME			: NSFullUserName(),
+-		GEN_GROUP_NAME			: @"",
+-		GEN_PASSWORD			: @"",
+-		GEN_USE_STATUS_BAR		: @NO,
+-		// ネットワーク
+-		NET_PORT_NO				: @2425,
+-		NET_DIALUP				: @NO,
+-		// 送信
+-		SEND_QUOT_STR			: @">",
+-		SEND_DOCK_SEND			: @NO,
+-		SEND_SEAL_CHECK			: @NO,
+-		SEND_HIDE_REPLY			: @YES,
+-		SEND_OPENSEAL_CHECK		: @YES,
+-		SEND_MULTI_USER_CHECK	: @YES,
+-		// 受信
+-		RECV_SOUND				: @"",
+-		RECV_QUOT_CHECK			: @YES,
+-		RECV_NON_POPUP			: @NO,
+-		RECV_BOUND_IN_NONPOPUP	: @(IPMSG_BOUND_ONECE),
+-		RECV_ABSENCE_NONPOPUP	: @NO,
+-		RECV_CLICKABLE_URL		: @YES,
+-		// ログ
+-		LOG_STD_ON				: @YES,
+-		LOG_STD_CHAIN			: @YES,
+-		LOG_STD_FILE			: @"~/Documents/ipmsg_log.txt",
+-		LOG_ALT_ON				: @YES,
+-		LOG_ALT_SELECTION		: @NO,
+-		LOG_ALT_FILE			: @"~/Documents/ipmsg_alt_log.txt",
+-		// 送信ウィンドウ
+-		SNDSEARCH_USER			: @YES,
+-		SNDSEARCH_GROUP			: @YES,
+-		SNDSEARCH_HOST			: @NO,
+-		SNDSEARCH_LOGON			: @NO
+-	};
+-	[defaults registerDefaults:defaultValueDic];
+-	#if IPMSG_LOG_TRC
+-		// デバッグ用ログ出力
+-		TRC(@"defaultValues[%ld]=(", defaultValueDic.count);
+-		for (id key in defaultValueDic.keyEnumerator) {
+-			id val = defaultValueDic[key];
+-			if ([val isKindOfClass:NSString.class]) {
+-				TRC(@"\t%@=\"%@\"", key, val);
+-			} else {
+-				TRC(@"\t%@=%@", key, val);
+-			}
+-		}
+-		TRC(@")");
+-	#endif
+-
+-	// 不在文のデフォルト値
+-	mutableArray = [NSMutableArray<NSDictionary*> array];
+-	for (NSInteger i = 0; i < 8; i++) {
+-		NSString* key1	= [NSString stringWithFormat:@"Pref.Absence.Def%ld.Title", i];
+-		NSString* key2	= [NSString stringWithFormat:@"Pref.Absence.Def%ld.Message", i];
+-		[mutableArray addObject:@{
+-			@"Title"	: NSLocalizedString(key1, nil),
+-			@"Message"	: NSLocalizedString(key2, nil)
+-		}];
+-	}
+-	_defaultAbsences = [[NSArray<NSDictionary*> alloc] initWithArray:mutableArray];
+-	#if IPMSG_LOG_TRC
+-		// デバッグ用ログ出力
+-		TRC(@"defaultAbsences[%ld]=(", _defaultAbsences.count);
+-		for (NSDictionary* dic in _defaultAbsences) {
+-			NSString* t = dic[@"Title"];
+-			NSString* m = dic[@"Message"];
+-			NSString* str = [m stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+-			TRC(@"\t\"%@\"（\"%@\"）", t, str);
+-		}
+-		TRC(@")");
+-	#endif
+-
+-	// フォントのデフォルト値
+-	_defaultMessageFont = [NSFont systemFontOfSize:[NSFont systemFontSize]];
+-	TRC(@"defaultMessageFont=%@", _defaultMessageFont);
+-
+-	// 全般
+-	_userName					= [[defaults stringForKey:GEN_USER_NAME] copy];
+-	_groupName					= [[defaults stringForKey:GEN_GROUP_NAME] copy];
+-	_password					= [[defaults stringForKey:GEN_PASSWORD] copy];
+-	_rsa1024PublicKeyExponent	= (UInt32)[defaults integerForKey:GEN_RSA1024EXP];
+-	_rsa1024PublicKeyModulus	= [defaults dataForKey:GEN_RSA1024MOD];
+-	_rsa2048PublicKeyExponent	= (UInt32)[defaults integerForKey:GEN_RSA2048EXP];
+-	_rsa2048PublicKeyModulus	= [defaults dataForKey:GEN_RSA2048MOD];
+-	_useStatusBar				= [defaults boolForKey:GEN_USE_STATUS_BAR];
+-	// ネットワーク
+-	_portNo						= [defaults integerForKey:NET_PORT_NO];
+-	_dialup						= [defaults boolForKey:NET_DIALUP];
+-	dic							= [defaults dictionaryForKey:NET_BROADCAST];
+-	_broadcastHostList			= [[NSMutableArray alloc] initWithArray:dic[@"Host"]];
+-	_broadcastIPList			= [[NSMutableArray alloc] initWithArray:dic[@"IPAddress"]];
+-	// 送信
+-	_quoteString				= [[defaults stringForKey:SEND_QUOT_STR] copy];
+-	_openNewOnDockClick			= [defaults boolForKey:SEND_DOCK_SEND];
+-	_sealCheckDefault			= [defaults boolForKey:SEND_SEAL_CHECK];
+-	_hideReceiveWindowOnReply	= [defaults boolForKey:SEND_HIDE_REPLY];
+-	_noticeSealOpened			= [defaults boolForKey:SEND_OPENSEAL_CHECK];
+-	_allowSendingToMultiUser	= [defaults boolForKey:SEND_MULTI_USER_CHECK];
+-	str							= [defaults stringForKey:SEND_MSG_FONT_NAME];
+-	fVal						= [defaults floatForKey:SEND_MSG_FONT_SIZE];
+-	if (str && (fVal > 0)) {
+-		sendWindowMessageFont	= [NSFont fontWithName:str size:fVal];
+-	}
+-	// 受信
+-	str							= [defaults stringForKey:RECV_SOUND];
+-	_receiveSound				= [NSSound soundNamed:str];
+-	_quoteCheckDefault			= [defaults boolForKey:RECV_QUOT_CHECK];
+-	_nonPopup					= [defaults boolForKey:RECV_NON_POPUP];
+-	_nonPopupWhenAbsence		= [defaults boolForKey:RECV_ABSENCE_NONPOPUP];
+-	_iconBoundModeInNonPopup	= [defaults integerForKey:RECV_BOUND_IN_NONPOPUP];
+-	_useClickableURL			= [defaults boolForKey:RECV_CLICKABLE_URL];
+-	str							= [defaults stringForKey:RECV_MSG_FONT_NAME];
+-	fVal						= [defaults floatForKey:RECV_MSG_FONT_SIZE];
+-	if (str && (fVal > 0)) {
+-		recvWindowMessageFont	= [NSFont fontWithName:str size:fVal];
+-	}
+-	// 不在
+-	array						= [defaults arrayForKey:ABSENCE];
+-	if (!array) {
+-		array					= _defaultAbsences;
+-	}
+-	_absenceList				= [[NSMutableArray alloc] initWithArray:array];
+-	_absenceIndex				= -1;
+-	// 通知拒否
+-	array						= [defaults arrayForKey:REFUSE];
+-	_refuseList					= [self convertRefuseDefaultsToInfo:array];
+-	// ログ
+-	_standardLogEnabled			= [defaults boolForKey:LOG_STD_ON];
+-	_logChainedWhenOpen			= [defaults boolForKey:LOG_STD_CHAIN];
+-	_standardLogFile			= [defaults stringForKey:LOG_STD_FILE];
+-	_alternateLogEnabled		= [defaults boolForKey:LOG_ALT_ON];
+-	_logWithSelectedRange		= [defaults boolForKey:LOG_ALT_SELECTION];
+-	_alternateLogFile			= [defaults stringForKey:LOG_ALT_FILE];
+-
+-	// 送受信ウィンドウ
+-	size.width					= [defaults floatForKey:SNDWIN_SIZE_W];
+-	size.height					= [defaults floatForKey:SNDWIN_SIZE_H];
+-	_sendWindowSize				= size;
+-	_sendWindowSplit			= [defaults floatForKey:SNDWIN_SIZE_SPLIT];
+-	_sendSearchByUserName		= [defaults boolForKey:SNDSEARCH_USER];
+-	_sendSearchByGroupName		= [defaults boolForKey:SNDSEARCH_GROUP];
+-	_sendSearchByHostName		= [defaults boolForKey:SNDSEARCH_HOST];
+-	_sendSearchByLogOnName		= [defaults boolForKey:SNDSEARCH_LOGON];
+-	sendUserListColDisp			= [[NSMutableDictionary alloc] init];
+-	dic							= [defaults dictionaryForKey:SNDWIN_USERLIST_COL];
+-	if (dic) {
+-		[sendUserListColDisp setDictionary:dic];
+-	}
+-	size.width					= [defaults floatForKey:RCVWIN_SIZE_W];
+-	size.height					= [defaults floatForKey:RCVWIN_SIZE_H];
+-	self.receiveWindowSize		= size;
+-
+-	#ifdef IPMSG_LOG_DBG_ENABLED
+-		// デバッグ用ログ出力
+-		unsigned int propCount;
+-		objc_property_t* props = class_copyPropertyList(self.class, &propCount);
+-		DBG(@"properties[%u]=(", propCount);
+-		for (NSInteger i = 0; i < propCount; i++) {
+-			const char*	name	= property_getName(props[i]);
+-			id			val		= [self valueForKey:[NSString stringWithUTF8String:name]];
+-			if ([val isKindOfClass:NSArray.class]) {
+-				DBG(@"\t%s=(", name);
+-				for (id obj in (NSArray*)val) {
+-					if ([obj isKindOfClass:NSString.class]) {
+-						DBG(@"\t\t\"%@\",", obj);
+-					} else if ([obj isKindOfClass:NSDictionary.class]) {
+-						NSDictionary* dic = obj;
+-						DBG(@"\t\t{");
+-						for (id dicKey in dic.allKeys) {
+-							NSString* dicVal = dic[dicKey];
+-							if ([dicVal isKindOfClass:NSString.class]) {
+-								NSString* strVal = [(NSString*)dicVal stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+-								DBG(@"\t\t\t%@ = \"%@\",", dicKey, strVal);
+-							} else {
+-								DBG(@"\t\t\t%@ = %@,", dicKey, dicVal);
+-							}
+-						}
+-						DBG(@"\t\t},");
+-					} else {
+-						DBG(@"\t\t%@,", obj);
+-					}
+-				}
+-				DBG(@"\t);");
+-			} else if ([val isKindOfClass:NSString.class]) {
+-				DBG(@"\t%s=\"%@\";", name, val);
+-			} else {
+-				DBG(@"\t%s=%@;", name, val);
+-			}
+-		}
+-		free(props);
+-		DBG(@")");
+-	#endif
+-
+-	#ifdef IPMSG_LOG_TRC_ENABLED
+-		unsigned int ivarCount;
+-		Ivar* ivars = class_copyIvarList(self.class, &ivarCount);
+-		TRC(@"ivars[%u]=(", ivarCount);
+-		for (NSInteger i = 0; i < ivarCount; i++) {
+-			const char*	name	= ivar_getName(ivars[i]);
+-			id			val		= [self valueForKey:[NSString stringWithUTF8String:name]];
+-			if ((strcmp(name, "_absenceList") == 0) ||
+-				(strcmp(name, "_defaultAbsences") == 0)) {
+-				TRC(@"\t%s=(", name);
+-				for (dic in val) {
+-					NSString* t = dic[@"Title"];
+-					NSString* m = dic[@"Message"];
+-					str = [m stringByReplacingOccurrencesOfString:@"\n" withString:@"\\n"];
+-					TRC(@"\t\t\"%@\"（\"%@\"）", t, str);
+-				}
+-				TRC(@"\t);");
+-			} else if (strcmp(name, "_refuseList") == 0) {
+-				TRC(@"\t%s=(", name);
+-				for (RefuseInfo* ri in val) {
+-					TRC(@"\t\t\"%@\"", ri);
+-				}
+-				TRC(@"\t);");
+-			} else {
+-				array = [[val description] componentsSeparatedByString:@"\n"];
+-				if (array.count > 1) {
+-					NSInteger num = 0;
+-					for (NSString* s in array) {
+-						num++;
+-						if (num == 1) {
+-							TRC(@"\t%s=%@", name, s);
+-						} else if (num == array.count) {
+-							TRC(@"\t%@;", s);
+-						} else {
+-							TRC(@"\t%@", s);
+-						}
+-					}
+-				} else if ([val isKindOfClass:NSString.class]) {
+-					TRC(@"\t%s=\"%@\";", name, val);
+-				} else {
+-					TRC(@"\t%s=%@;", name, val);
+-				}
+-			}
+-		}
+-		free(ivars);
+-		TRC(@")");
+-	#endif
+-
+-	DBG(@"======== Init Config complated ========");
+-
+-	return self;
++- (id)init {
++    self=[super init];if(self){
++        _userName=@"LanTrans";_groupName=@"";_password=@"";_portNo=2425;
++        _broadcastHostList=[NSMutableArray new];_broadcastIPList=[NSMutableArray new];
++        _absenceList=[NSMutableArray new];_refuseList=[NSMutableArray new];
++        _defaultAbsences=@[];_quoteString=@">";
++        _standardLogEnabled=NO;_alternateLogEnabled=NO;
++    }return self;
+@@ -404,81 +137 @@
+-- (void)save
+-{
+-	NSUserDefaults*	def		= [NSUserDefaults standardUserDefaults];
+-	NSBundle*		mb		= [NSBundle mainBundle];
+-	NSString*		ver		= [mb objectForInfoDictionaryKey:@"CFBundleVersion"];
+-	NSString*		verstr	= [mb objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+-
+-	// 全般
+-	[def setObject:ver forKey:GEN_VERSION];
+-	[def setObject:verstr forKey:GEN_VERSION_STR];
+-	[def setObject:self.userName forKey:GEN_USER_NAME];
+-	[def setObject:self.groupName forKey:GEN_GROUP_NAME];
+-	[def setObject:self.password forKey:GEN_PASSWORD];
+-	[def setInteger:self.rsa1024PublicKeyExponent forKey:GEN_RSA1024EXP];
+-	[def setObject:self.rsa1024PublicKeyModulus forKey:GEN_RSA1024MOD];
+-	[def setInteger:self.rsa2048PublicKeyExponent forKey:GEN_RSA2048EXP];
+-	[def setObject:self.rsa2048PublicKeyModulus forKey:GEN_RSA2048MOD];
+-	[def setBool:self.useStatusBar forKey:GEN_USE_STATUS_BAR];
+-
+-	// ネットワーク
+-	[def setInteger:self.portNo forKey:NET_PORT_NO];
+-	[def setBool:self.dialup forKey:NET_DIALUP];
+-	[def setObject:@{@"Host":self.broadcastHostList,
+-					 @"IPAddress":self.broadcastIPList}
+-			forKey:NET_BROADCAST];
+-
+-	// 送信
+-	[def setObject:self.quoteString forKey:SEND_QUOT_STR];
+-	[def setBool:self.openNewOnDockClick forKey:SEND_DOCK_SEND];
+-	[def setBool:self.sealCheckDefault forKey:SEND_SEAL_CHECK];
+-	[def setBool:self.hideReceiveWindowOnReply forKey:SEND_HIDE_REPLY];
+-	[def setBool:self.noticeSealOpened forKey:SEND_OPENSEAL_CHECK];
+-	[def setBool:self.allowSendingToMultiUser forKey:SEND_MULTI_USER_CHECK];
+-	if (self.sendMessageFont) {
+-		[def setObject:self.sendMessageFont.fontName forKey:SEND_MSG_FONT_NAME];
+-		[def setFloat:self.sendMessageFont.pointSize forKey:SEND_MSG_FONT_SIZE];
+-	}
+-	// 受信
+-	[def setObject:self.receiveSoundName forKey:RECV_SOUND];
+-	[def setBool:self.quoteCheckDefault forKey:RECV_QUOT_CHECK];
+-	[def setBool:self.nonPopup forKey:RECV_NON_POPUP];
+-	[def setBool:self.nonPopupWhenAbsence forKey:RECV_ABSENCE_NONPOPUP];
+-	[def setInteger:self.iconBoundModeInNonPopup forKey:RECV_BOUND_IN_NONPOPUP];
+-	[def setBool:self.useClickableURL forKey:RECV_CLICKABLE_URL];
+-	if (self.receiveMessageFont) {
+-		[def setObject:self.receiveMessageFont.fontName forKey:RECV_MSG_FONT_NAME];
+-		[def setFloat:self.receiveMessageFont.pointSize forKey:RECV_MSG_FONT_SIZE];
+-	}
+-
+-	// 不在
+-	@synchronized (self.absenceList) {
+-		[def setObject:self.absenceList forKey:ABSENCE];
+-	}
+-	// 通知拒否
+-	@synchronized (self.refuseList) {
+-		NSArray<NSDictionary*>* array = [self convertRefuseInfoToDefaults:self.refuseList];
+-		[def setObject:array forKey:REFUSE];
+-	}
+-	// ログ
+-	[def setBool:self.standardLogEnabled forKey:LOG_STD_ON];
+-	[def setBool:self.logChainedWhenOpen forKey:LOG_STD_CHAIN];
+-	[def setObject:self.standardLogFile forKey:LOG_STD_FILE];
+-	[def setBool:self.alternateLogEnabled forKey:LOG_ALT_ON];
+-	[def setBool:self.logWithSelectedRange forKey:LOG_ALT_SELECTION];
+-	[def setObject:self.alternateLogFile forKey:LOG_ALT_FILE];
+-
+-	// 送受信ウィンドウ位置／サイズ
+-	[def setFloat:self.sendWindowSize.width forKey:SNDWIN_SIZE_W];
+-	[def setFloat:self.sendWindowSize.height forKey:SNDWIN_SIZE_H];
+-	[def setFloat:self.sendWindowSplit forKey:SNDWIN_SIZE_SPLIT];
+-	[def setBool:self.sendSearchByUserName forKey:SNDSEARCH_USER];
+-	[def setBool:self.sendSearchByGroupName forKey:SNDSEARCH_GROUP];
+-	[def setBool:self.sendSearchByHostName forKey:SNDSEARCH_HOST];
+-	[def setBool:self.sendSearchByLogOnName forKey:SNDSEARCH_LOGON];
+-	[def setObject:sendUserListColDisp forKey:SNDWIN_USERLIST_COL];
+-	[def setFloat:self.receiveWindowSize.width forKey:RCVWIN_SIZE_W];
+-	[def setFloat:self.receiveWindowSize.height forKey:RCVWIN_SIZE_H];
+-
+-	// 保存
+-	[def synchronize];
+-}
++- (void)save { [NSException raise:@"LTIPNoLegacyPersistence" format:@"Persistence belongs to the LanTrans provider"]; }
+@@ -615,41 +268,5 @@
 -- (BOOL)updateAutomaticCheck
 -{
 -	// Sparkle 2: AppDelegateからupdaterを取得
@@ -250,3 +728,29 @@
 +- (void)setUpdateAutomaticCheck:(BOOL)b { (void)b; }
 +- (NSTimeInterval)updateCheckInterval { return 0; }
 +- (void)setUpdateCheckInterval:(NSTimeInterval)interval { (void)interval; }
+--- a/UserManager.h
++++ b/UserManager.h
+@@ -27,0 +28 @@
++@property(copy,nullable) void (^lt_usersChanged)(void);
+--- a/UserManager.m
++++ b/UserManager.m
+@@ -42,11 +42 @@
+-+ (instancetype)sharedManager
+-{
+-	static UserManager*		sharedManager = nil;
+-	static dispatch_once_t	once;
+-
+-	dispatch_once(&once, ^{
+-		sharedManager = [[UserManager alloc] init];
+-	});
+-
+-	return sharedManager;
+-}
+++ (instancetype)sharedManager { [NSException raise:@"LTIPNoGlobalUsers" format:@"Use the session users"]; return nil; }
+@@ -145,5 +135 @@
+-- (void)fireUserListChangeNotice
+-{
+-	NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
+-	[nc postNotificationName:kIPMsgUserListChangedNotification object:nil];
+-}
++- (void)fireUserListChangeNotice { if(self.lt_usersChanged)self.lt_usersChanged(); }

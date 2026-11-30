@@ -1,0 +1,13 @@
+# LanTrans 13E2B2 配置与联系人上下文回执
+
+状态：配置/对象归属子范围代码和本机检查完成，原线程生命周期尚未完成。基线705cf8e5cbd367410127337b452688765785aeb8已获Windows接收，CI46423593277精确SHA双端success。分支codex/task-013e2b2-context。
+
+实际变化：Facade持各自Config/UserManager，原MessageCenter所有Config和UserManager共享读取换实例上下文。原Config初始化不读NSUserDefaults，只内存默认值/空集合，旧save/sharedConfig直接拒绝。MessageCenter/UserManager单例和全局包号入口拒绝，实际sendTo/文件请求包号换实例同步分配。原UserManager通知换捕获不可变会话订阅的块；Stop关闭准入、断通知、清用户、断上下文并释放，不污染其他会话。SetProfile接有界显示名，不提供身份覆盖；CopyEntryProfile调用原发现编码器而非重写格式。
+
+运行bash tools/check-ipmsg-core.sh最终退出0。新增两个会话中文/emoji显示名经原makeEntryMessageData的NN字段核对、控制字符拒绝、实际原UserManager添加/通知到宿主事件、1/0联系人隔离、四个旧全局/保存入口确定拒绝、停止一方不改另一方配置；原C11/Swift/Store/B1回归继续通过。初次编译因新增通知属性未声明nullable导致nil清理警告提升为错误，补nullable后通过。原弃用警告保留。
+
+build/ipmsg-core/check-b2.log与build.log为本地忽略日志。原92文件集合/hash由构建入口验证；语法和增量diff通过。未访问生产身份/用户Store，无联网、启动客户端或消息文件发送。原上游只在build副本打派生补丁，不改正式界面/旧MacSession/版本/三份已有测试修改。
+
+边界：原Config中未使用UI偏好仍不算已接产品配置，内存显示名未持久化。原线程/定时器/延迟任务尚未统一取消等待，CryptoManager旧调用仍在门槛后的代码中；Start仍NOT_READY，不能说B2全部完成或生产可以联网。下一步Mac继续B2运行任务归属/停止，再B3密码学和B4 LanTrans界面发现文字。12E2/附件合同不自动关闭。
+
+Windows只审本子范围源补丁、实际上下文读取/通知/释放、旧入口拒绝和原编码器测试与新精确CI；无需Windows运行Mac库、启动或发送。反馈Issue/PR完整SHA，接收后Mac继续上述唯一下一代码段，不重复原版现场或计划审阅。

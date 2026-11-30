@@ -6,6 +6,8 @@
 #import "RecvFile.h"
 #import "RecvClipboard.h"
 #import "UserInfo.h"
+#import "UserManager.h"
+#import "Config.h"
 #include <string.h>
 #ifdef LANTRANS_IPCORE_TESTING
 #import "CoreTesting.h"
@@ -35,6 +37,8 @@ static int32_t run(int32_t (^operation)(void)) {
 @end
 @interface LTIPFacade : NSObject
 @property(strong) MessageCenter *engine;
+@property(strong) Config *config;
+@property(strong) UserManager *users;
 @property(strong) LTIPSubscription *subscription;
 @property(strong) NSLock *admission;
 @property(assign) NSUInteger pendingCount, pendingBytes;
@@ -58,6 +62,8 @@ static __weak LTIPFacade *preparedOwner;
     [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
     self.closed=YES; self.engine.lt_host=nil;
+    self.users.lt_usersChanged=nil;[self.users removeAllUsers];
+    [self.engine lt_bindContext:nil users:nil];self.users=nil;self.config=nil;
     [self.events removeAllObjects]; self.eventBytes=0;
     LT_ICProvidersFree(self.providers); self.providers=NULL;
     if(preparedOwner==self)preparedOwner=nil;
@@ -139,6 +145,10 @@ int32_t LT_ICCreate(LT_IPCore **out) {
         host.generation=1;host.nextSequence=1;host.admission=[NSLock new];
         host.subscription=[[LTIPSubscription alloc]initWithOwner:host generation:host.generation];
         host.engine.lt_host=host.subscription;
+        host.config=[Config new];host.users=[UserManager new];
+        [host.engine lt_bindContext:host.config users:host.users];
+        LTIPSubscription *ticket=host.subscription;
+        host.users.lt_usersChanged=^{[ticket coreReport:@"users_changed" text:@""];};
         if(!host.engine||!host.events)return LT_IC_ERROR;
         *out=(__bridge_retained LT_IPCore *)host;return LT_IC_OK;
     });
@@ -191,6 +201,25 @@ int32_t LT_ICCopyPublicKey(LT_IPCore *core,uint8_t *output,uint32_t capacity,uin
     int32_t result=run(^int32_t{if(owner(core).closed||!owner(core).providers)return LT_IC_NOT_READY;return LT_ICProvidersPublicKey(owner(core).providers,output,capacity,length);});
     if(result!=LT_IC_OK && result!=LT_IC_BUFFER){*length=0;}
     return result;
+}
+int32_t LT_ICSetProfile(LT_IPCore *core,const uint8_t *name,uint32_t length) {
+    if(!core||!name||!length||length>256||memchr(name,0,length))return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;
+        NSString *value=[[NSString alloc]initWithBytes:name length:length encoding:NSUTF8StringEncoding];
+        if(!value || [value rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location!=NSNotFound)return LT_IC_ARGUMENT;
+        host.config.userName=value;return LT_IC_OK;
+    });
+}
+int32_t LT_ICCopyEntryProfile(LT_IPCore *core,uint8_t *output,uint32_t capacity,uint32_t *length) {
+    if(length)*length=0;if(!core||!length||(!output&&capacity))return LT_IC_ARGUMENT;
+    int32_t result=run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;
+        NSData *bytes=[host.engine makeEntryMessageData];if(!bytes||bytes.length>65536)return LT_IC_ERROR;
+        *length=(uint32_t)bytes.length;if(capacity<bytes.length)return LT_IC_BUFFER;
+        if(bytes.length)memcpy(output,bytes.bytes,bytes.length);return LT_IC_OK;
+    });
+    if(result!=LT_IC_OK&&result!=LT_IC_BUFFER)*length=0;return result;
 }
 int32_t LT_ICStart(LT_IPCore *core) {
     if(!core)return LT_IC_ARGUMENT;
@@ -301,6 +330,27 @@ void LT_ICTestPause(void){dispatch_suspend(coreQueue());}
 void LT_ICTestResume(void){dispatch_resume(coreQueue());}
 void LT_ICTestPending(LT_IPCore *core,uint32_t *count,uint32_t *bytes){
     LTIPFacade *host=owner(core);[host.admission lock];*count=(uint32_t)host.pendingCount;*bytes=(uint32_t)host.pendingBytes;[host.admission unlock];
+}
+int32_t LT_ICTestContext(LT_IPCore *core,uint32_t *count,uint32_t *globalBlocks){
+    if(!core||!count||!globalBlocks)return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;
+        *count=(uint32_t)host.users.users.count;*globalBlocks=0;
+        @try{(void)[Config sharedConfig];}@catch(NSException *e){(void)e;++*globalBlocks;}
+        @try{(void)[UserManager sharedManager];}@catch(NSException *e){(void)e;++*globalBlocks;}
+        @try{(void)[MessageCenter sharedCenter];}@catch(NSException *e){(void)e;++*globalBlocks;}
+        @try{[host.config save];}@catch(NSException *e){(void)e;++*globalBlocks;}
+        return LT_IC_OK;
+    });
+}
+int32_t LT_ICTestAddUser(LT_IPCore *core){
+    if(!core)return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;
+        struct sockaddr_in address={0};address.sin_family=AF_INET;
+        UserInfo *user=[UserInfo userWithHostName:@"TEST" logOnName:@"TEST-ONLY" address:&address];
+        [host.engine.lt_users appendUser:user];return LT_IC_OK;
+    });
 }
 void LT_ICTestDrain(void){(void)run(^int32_t{return LT_IC_OK;});}
 int32_t LT_ICTestDelayedSubscription(LT_IPCore *core,uint32_t delay){
