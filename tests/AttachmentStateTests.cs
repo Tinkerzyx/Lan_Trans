@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Xml.Linq;
 using LanTrans;
 
@@ -57,7 +57,8 @@ internal static class AttachmentStateTests {
             "<message><files marker='new'/><extra/></message>");
         Check("empty old list remains empty when update node is missing", "<message><files/></message>",
             "<message><body>new body</body></message>",
-            "<message><body>new body</body><files/></message>");
+            // SetElementValue creates an explicit empty value; DeepEquals distinguishes its node form.
+            "<message><body>new body</body><files></files></message>");
         Check("whitespace update remains nonempty", previous,
             "<message><files xml:space='preserve'> </files><body>new body</body></message>",
             "<message><files xml:space='preserve'> </files><body>new body</body></message>");
