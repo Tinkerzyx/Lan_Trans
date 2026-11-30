@@ -51,3 +51,10 @@ Windows job `141651855150` 的 `Prepare and verify GUI acceptance materials with
 新的[GUI验收操作卡](../gui-acceptance-card.md)随 Windows 材料上传；[Mac原操作说明](../macos-app.md)已转到本卡，并将旧完整矩阵标为后续参考。卡中列出同源码包对齐方式、后续获准时只发送一次合成900字节JSON的操作，以及收到卡片/点保存/选目录/传输/落盘/是否退出等待填结果。
 
 所有实机栏仍为**未执行**。PNG 样本可供后续图片消息复测，不表示 PNG/JPEG/GIF/BMP 已实机覆盖；其他文件、图片、取消、连续/新 offer 等矩阵仍留12F。原始JSON退出原因未确认，12D完成仅表示材料就绪；等待接收后再安排12E，不据CI或材料校验宣布真实故障已解决。
+
+
+## Mac接收审核（2026-11-29，America/Los_Angeles）
+
+已同步6f1f5f8/3666371，核对启动卡、准备脚本、900字节夹具、材料检查源码和CI接线。独立API确认精确head=6f1f5f8ac279885582e010947f80fd462169aef8的CI46359702441 completed/success，两端job及所有步骤success；三个artifact均同源码、expired=false。证据留本机build/macos-task12d-ci.json和macos-task12d-artifacts.json。未下载日志/包或执行本机脚本/应用，材料内容依据CI成功检查，不冒称本机打开包。
+
+按材料准备范围接收，启动策略限制不变。当前只派发12E一次合成JSON复测，实际结果尚未产生。操作卡图片说明已澄清平台差异：Mac图片明确保存后预览，Windows图片按既有本机缓存流程；这不影响本次普通JSON单例，图片仍留12F。

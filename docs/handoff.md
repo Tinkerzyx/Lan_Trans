@@ -755,3 +755,12 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 artifact API确认三个实际上传且未过期、同完整源码SHA的包：[Windows GUI验收包](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349309998)、[Mac普通zip](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349608758)、[Windows原普通构建](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46359702441/artifacts/15349489535)。保留7天，分别UTC 2026-12-07 05:32:43、05:31:28、05:32:45过期；完整名称、API大小及证据边界见 [12D回执](reviews/task-012d-gui-acceptance-kit.md)。本轮只取得元数据，未下载/解压包、重试受限日志接口、增加认证权限或换入口。
 
 新增docs/gui-acceptance-card.md并更新Mac操作卡：用同源码材料、后续获准时只发一次合成JSON、逐阶段记录结果；所有现场结果栏保持未执行，其他文件/图片四格式矩阵留后续。本机仅编辑/静态检查和正常Git交付，git diff --check退出0；未执行脚本/构建/材料校验，未读取地址、指纹、用户存储或运行日志，未安装依赖/修改策略/启动客户端/实机通信。旧stash保留。12D本轮只交材料，待派发端接收后再安排12E，未提前执行12E/F；原始JSON退出原因仍未确认，任务12整体不标通过。最后仅补回执使用skip ci，不冒充新运行。
+
+
+## 接收12D并派发12E（2026-11-29，America/Los_Angeles）
+
+同步6f1f5f8/3666371，静态审核启动策略参数移除、材料生成与检查及CI接线；独立API核对CI46359702441的精确SHA、两端job/所有步骤success和三项同源码未过期artifact。材料准备按范围接收，未下载/运行应用、读取日志或执行本机脚本。操作卡图片流程的平台差异已澄清，不改普通JSON操作。
+
+派发12E：固定同源码Windows/Mac包、900字节自建JSON，只由已就绪参与者做一次Mac发送/Windows接收保存，记录阶段、目标核对与进程是否持续运行。未就绪等待；受限/失败停止，不自动重发或展开定位/矩阵。实际结果仍全部未执行，不能据材料或CI宣布原始退出已解决。当前还剩定向复测和完整矩阵两个收口阶段，新失败需另增单点修复轮次。
+
+本次仅提交接收/任务与操作卡文档，检查相对链接和git diff --check，不改应用代码/版本、不新增运行验证，文档提交使用skip ci。

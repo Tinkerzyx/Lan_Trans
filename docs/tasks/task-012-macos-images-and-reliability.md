@@ -1,6 +1,6 @@
 # 任务 12：连续文件传输收口与图片消息
 
-状态：**Mac 实现与本地验证完成，交 Windows 审阅；未归档，真实 JSON 接收闪退与两机 GUI 验收仍待解决。** 任务12A/B/C已接收，当前只执行 [任务12D：验收入口与材料](task-012d-gui-acceptance-kit.md)，后续复测/验收见 [三个收口阶段](../task-012-closeout.md)，尚未派发的实机步骤不自动执行。
+状态：**Mac 实现与本地验证完成，交 Windows 审阅；未归档，真实 JSON 接收闪退与两机 GUI 验收仍待解决。** 任务12A/B/C/D已接收，当前只执行 [任务12E：一次JSON定向复测](task-012e-json-gui-retest.md)，后续复测/验收见 [三个收口阶段](../task-012-closeout.md)，尚未派发的实机步骤不自动执行。
 
 ## 原始派发要求（历史验收依据）
 
@@ -36,4 +36,4 @@ Mac 更新普通 app 和纯界面操作卡。先用现有文字/文件界面组�
 
 实现e1f0eab5ae0da409d8f850a03a9053fe3b6ad54a，原[双平台CI 46290705658](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46290705658)精确head、两项job与所有步骤success。本机原回归、真正C11、实际Swift/TCP、20组双向连续、图片四格式与限制、ASan/UBSan、普通app/zip及原生合成窗口观察通过；资源上限/命令/截图/产物与未测项详见handoff文末和macos-app.md。
 
-交Windows Agent审阅，尚未验收归档。用户报告Mac发送约0.9KB JSON使Windows接收端闪退；真实DLL的合成文件兼容性回归通过，但未复现/修复真实WPF崩溃。Windows Agent当前先执行任务12D；定向复测、必要诊断与完整GUI验收后续安排，不能用自动检查成功覆盖真实失败。Mac本步无需用户编译或终端操作。
+交Windows Agent审阅，尚未验收归档。用户报告Mac发送约0.9KB JSON使Windows接收端闪退；真实DLL的合成文件兼容性回归通过，但未复现/修复真实WPF崩溃。Windows Agent当前按12E协调一次合成JSON定向复测；必要诊断及完整GUI矩阵后续安排，不能用自动检查成功覆盖真实失败。Mac本步无需用户编译或终端操作。
