@@ -38,6 +38,10 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
     if(_outbound.count+slots<=128 && _bytes+slots*60000<=4*1024*1024)return YES;
     [self closeOnLane];LTIPReport(_host,@"chat_output_limit",@"");return NO;
 }
+- (void)reportStatus:(NSString *)code packet:(uint32_t)packet {
+    if([_host respondsToSelector:@selector(coreChatStatus:peer:packet:)])[_host coreChatStatus:code peer:_peer packet:packet];
+    else LTIPReport(_host,code,[NSString stringWithFormat:@"%u",packet]);
+}
 - (int32_t)drain {
     LT_Chat *chat=LT_ICChatState(_context.get());LT_ChatEvent event{};uint32_t n=0;
     while(true){
@@ -57,8 +61,8 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
             if(!text){[self closeOnLane];return LT_IC_ERROR;}
             if(![_host respondsToSelector:@selector(coreAuthenticatedText:peer:)]){[self closeOnLane];return LT_IC_ERROR;}
             [_host coreAuthenticatedText:text peer:_peer];
-        }else if(event.kind==LT_CHAT_DELIVERED)LTIPReport(_host,@"chat_delivered",[NSString stringWithFormat:@"%u",event.packet]);
-        else if(event.kind==LT_CHAT_FAILED)LTIPReport(_host,@"chat_timeout",[NSString stringWithFormat:@"%u",event.packet]);
+        }else if(event.kind==LT_CHAT_DELIVERED)[self reportStatus:@"chat_delivered" packet:event.packet];
+        else if(event.kind==LT_CHAT_FAILED)[self reportStatus:@"chat_timeout" packet:event.packet];
         if(LT_ChatConsume(chat)!=LT_C_OK){[self closeOnLane];return LT_IC_ERROR;}
     }
     return LT_IC_OK;
@@ -76,13 +80,15 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
         self->_context.reset(context);self->_peer=[[NSString alloc]initWithData:p encoding:NSASCIIStringEncoding];return LT_IC_OK;
     }];
 }
-- (int32_t)sendText:(NSData *)text {
+- (int32_t)sendText:(NSData *)text {uint32_t packet=0;return [self sendText:text packet:&packet];}
+- (int32_t)sendText:(NSData *)text packet:(uint32_t *)out {
+    if(!out)return LT_IC_ARGUMENT;*out=0;
     if(text.length>LT_CHAT_BODY)return LT_IC_ARGUMENT;NSData *copy=[text copy];
     return [self run:^int32_t{
         if(self->_closed||!self->_context)return LT_IC_NOT_READY;
         if(![self room:2])return LT_IC_LIMIT;
         uint32_t packet=0;auto status=LT_ChatSend(LT_ICChatState(self->_context.get()),(const uint8_t *)copy.bytes,(uint32_t)copy.length,nowMs(),&packet);
-        return status==LT_C_OK?[self drain]:mapped(status);
+        if(status!=LT_C_OK)return mapped(status);int32_t result=[self drain];if(result==LT_IC_OK)*out=packet;return result;
     }];
 }
 - (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort {

@@ -63,6 +63,10 @@ int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
    EXIT best effort on orderly Stop/Free. BUSY on duplicate start or occupied port.
    Bind failure remains PREPARED and retryable; failures after bind close the
    whole session (FAILED); Stop/Free then create+Prepare a new handle. */
+/* Same send contract, returns original Chat packet only on successful queueing.
+   Output zero on failure. V2 chat_delivered/chat_timeout text is decimal packet,
+   peer span is exact68-byte identity. Queueing is not delivery. */
+int32_t LT_ICSendTextTracked(LT_IPCore *,const uint8_t *,uint32_t,const uint8_t *,uint32_t,uint32_t *packet);
 int32_t LT_ICStart(LT_IPCore *core);
 /* Unauthenticated discovery presence, independent of explicit trust/Chat state.
    At most512 records. Arrays are length-delimited UTF8/ASCII without NUL.

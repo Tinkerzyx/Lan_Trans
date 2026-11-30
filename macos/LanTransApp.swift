@@ -57,6 +57,12 @@ struct ChatWindow: View {
                         VStack(alignment: .leading, spacing: 4) { Text(contact.name).font(.headline); Text(model.ready ? "已连接" : "离线或连接中").font(.caption).foregroundColor(.secondary) }
                     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.08)).cornerRadius(10)
                 } else { Text("连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
+#if LANTRANS_ORIGINAL_CORE
+                Text("已发现设备（未认证）").font(.caption).foregroundColor(.secondary)
+                ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(model.discoveredContacts) { row in
+                    Text("\(row.name.isEmpty ? "未命名设备" : row.name) · \(row.online ? (row.away ? "离开" : "在线") : "离线")").font(.caption)
+                } } }.frame(maxHeight: 150)
+#endif
                 Spacer()
                 Button("诊断详情…") { model.loadDiagnostics(); model.showDiagnostics = true }.buttonStyle(.plain).foregroundColor(.secondary)
                 Text("本次窗口内保留 · 最多 500 条").font(.caption).foregroundColor(.secondary)

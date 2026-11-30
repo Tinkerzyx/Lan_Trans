@@ -1,6 +1,13 @@
 import Foundation
 
+struct PresenceContact: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let online: Bool
+    let away: Bool
+}
 struct SessionEvent {
+    var contacts: [PresenceContact] = []
     var generation: UInt64
     var kind: UInt32
     var packet: UInt32 = 0

@@ -4,7 +4,7 @@ import Darwin
 
 // Same UI protocol, one serial owner of the original core; no MacSession network loop.
 final class SessionTransport: SessionClient {
-    var supportsTextSend: Bool { false }
+    var supportsTextSend: Bool { true }
     var onEvent: ((SessionEvent) -> Void)?
     let reportURL = FileManager.default.temporaryDirectory.appendingPathComponent("LanTrans-core-report.txt")
     private let io = DispatchQueue(label: "LanTrans.original-core.ui")
@@ -15,6 +15,7 @@ final class SessionTransport: SessionClient {
     private var proposal: LT_ICPeerOffer?
     private var peer = ""
     private var ready = false
+    private var previousContacts: [PresenceContact] = []
     private var incoming: UInt32 = 0
     private var lastDiagnostic = ""
     private func emit(_ event: SessionEvent) {
@@ -38,7 +39,7 @@ final class SessionTransport: SessionClient {
             let gen = generation, code = result
             DispatchQueue.main.async { completion(gen, code) }
             guard result == 0 else { if let h = handle { LT_ICFree(h) }; handle = nil; return }
-            proposal = nil; peer = ""; ready = false
+            proposal = nil; peer = ""; ready = false; previousContacts = []
             emit(SessionEvent(generation: gen, kind: 1, phase: 3))
             let source = DispatchSource.makeTimerSource(queue: io)
             source.schedule(deadline: .now(), repeating: .milliseconds(100))
@@ -48,6 +49,15 @@ final class SessionTransport: SessionClient {
     }
     private func drain() {
         guard let h = handle else { return }
+        var contacts: [PresenceContact] = []
+        for index in 0..<512 {
+            var row = LT_ICPresence()
+            guard LT_ICPresenceAt(h, UInt32(index), &row) == 0 else { break }
+            let id = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
+            let name = withUnsafeBytes(of: row.name) { String(decoding: $0.prefix(Int(row.name_length)), as: UTF8.self) }
+            contacts.append(PresenceContact(id: id, name: name, online: row.flags & 1 != 0, away: row.flags & 2 != 0))
+        }
+        if contacts != previousContacts { previousContacts = contacts; emit(SessionEvent(contacts: contacts, generation: generation, kind: 12)) }
         // Every poll is bounded; only the explicitly selected IPv4 can become this UI's peer.
         for index in 0..<32 {
             var row = LT_ICPeerOffer()
@@ -76,6 +86,8 @@ final class SessionTransport: SessionClient {
             if code == "chat_authenticated", ready, sourcePeer == peer {
                 incoming &+= 1
                 emit(SessionEvent(generation: generation, kind: 6, packet: incoming, text: text, peerID: peer))
+            } else if ready, sourcePeer == peer, let packet = UInt32(text), code == "chat_delivered" || code == "chat_timeout" {
+                emit(SessionEvent(generation: generation, kind: code == "chat_delivered" ? 7 : 8, packet: packet, peerID: peer))
             } else { lastDiagnostic = code }
         }
         var state = LT_ICState()
@@ -88,14 +100,23 @@ final class SessionTransport: SessionClient {
             let result = withUnsafeBytes(of: row.peer) { p in withUnsafeBytes(of: row.fingerprint) { f in
                 LT_ICConfirmPeer(h, p.bindMemory(to: UInt8.self).baseAddress, 68, row.ticket, f.bindMemory(to: UInt8.self).baseAddress, 64)
             } }
-            if result == 0 { ready = true; emit(SessionEvent(generation: gen, kind: 4)); emit(SessionEvent(generation: gen, kind: 1, phase: 8)) }
+            if result == 0 { ready = true; emit(SessionEvent(generation: gen, kind: 4)) }
             else { finish(reason: "trust_offer_expired", failed: true) }
         }
     }
     func send(_ text: String, generation gen: UInt64, completion: @escaping (UInt64, Int32) -> Void) {
-        // Until packet-correlated SEND events are exposed, keep UI draft intact.
-        // Enabling queue-only sends here would strand the existing delivery cards.
-        DispatchQueue.main.async { completion(0, 5) }
+        io.async { [self] in
+            var packet: UInt32 = 0
+            let bytes = Array(text.utf8), identity = Array(peer.utf8)
+            let result: Int32
+            if gen != generation || !ready || handle == nil { result = 5 }
+            else { result = identity.withUnsafeBufferPointer { p in bytes.withUnsafeBufferPointer { t in
+                LT_ICSendTextTracked(handle, p.baseAddress, UInt32(p.count), t.baseAddress, UInt32(t.count), &packet)
+            } } }
+            let request = UInt64(packet)
+            DispatchQueue.main.async { completion(request, result) }
+            if result == 0 { emit(SessionEvent(generation: gen, kind: 5, packet: packet, request: request, text: text, peerID: peer)) }
+        }
     }
     func disconnect(_ gen: UInt64) { io.async { [self] in if gen == generation { finish(reason: "disconnected") } } }
     private func finish(reason: String, failed: Bool = false) {
@@ -109,7 +130,7 @@ final class SessionTransport: SessionClient {
             var state = LT_ICState(), stats = LT_ICReceiveStats()
             let code = LT_ICGetState(handle, &state)
             _ = LT_ICGetReceiveStats(handle, &stats)
-            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件与发送回执界面接线仍待完成。"
+            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件接线仍待完成。"
             DispatchQueue.main.async { completion(text) }
         }
     }

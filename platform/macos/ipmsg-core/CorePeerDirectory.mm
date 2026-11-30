@@ -182,9 +182,11 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (NSArray<NSDictionary *> *)snapshots {
     __block NSArray *rows=@[];(void)[self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;[self expire];NSMutableArray *copy=[NSMutableArray new];for(NSData *p in self->_order)[copy addObject:self->_records[p]];rows=[copy copy];return LT_IC_OK;}];return rows;
 }
-- (int32_t)sendToPeer:(NSData *)peer text:(NSData *)text {
+- (int32_t)sendToPeer:(NSData *)peer text:(NSData *)text {uint32_t packet=0;return [self sendToPeer:peer text:text packet:&packet];}
+- (int32_t)sendToPeer:(NSData *)peer text:(NSData *)text packet:(uint32_t *)packet {
+    if(!packet)return LT_IC_ARGUMENT;*packet=0;
     if(peer.length!=68||text.length>LT_CHAT_BODY)return LT_IC_ARGUMENT;NSData *p=[peer copy],*body=[text copy];
-    return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;LTIPChatLane *lane=self->_records[p][@"lane"];if(!lane)return LT_IC_NOT_READY;if(![self room:2])return LT_IC_LIMIT;return [lane sendText:body];}];
+    return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;LTIPChatLane *lane=self->_records[p][@"lane"];if(!lane)return LT_IC_NOT_READY;if(![self room:2])return LT_IC_LIMIT;return [lane sendText:body packet:packet];}];
 }
 - (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint {
     if(_control.count>=64||((command&255)!=2&&![self room:1]))return NO;

@@ -158,6 +158,9 @@ static __weak LTIPFacade *preparedOwner;
 - (void)coreReport:(NSString *)code text:(NSString *)text {
     [self.owner receiveCode:code text:text peer:@"" kind:[code isEqualToString:@"network_not_ready"]?LT_IC_BLOCKED:LT_IC_DIAGNOSTIC status:LT_IC_NOT_READY generation:self.generation];
 }
+- (void)coreChatStatus:(NSString *)code peer:(NSString *)peer packet:(uint32_t)packet {
+    [self.owner receiveCode:code text:[NSString stringWithFormat:@"%u",packet] peer:peer kind:LT_IC_DIAGNOSTIC status:LT_IC_OK generation:self.generation];
+}
 - (void)coreAuthenticatedText:(NSString *)text peer:(NSString *)peer {
     [self.owner receiveCode:@"chat_authenticated" text:text peer:peer kind:LT_IC_MESSAGE status:LT_IC_OK generation:self.generation];
 }
@@ -286,6 +289,11 @@ int32_t LT_ICConfirmPeer(LT_IPCore *core,const uint8_t *peer,uint32_t pn,uint64_
 int32_t LT_ICSendTextTo(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const uint8_t *text,uint32_t length) {
     if(!core||!peer||pn!=68||(!text&&length)||length>16384)return LT_IC_ARGUMENT;
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;return [host.chatLane sendToPeer:[NSData dataWithBytes:peer length:pn] text:[NSData dataWithBytes:text length:length]];});
+}
+int32_t LT_ICSendTextTracked(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const uint8_t *text,uint32_t length,uint32_t *packet){
+    if(packet)*packet=0;if(!core||!packet||!peer||pn!=68||(!text&&length)||length>16384)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
+        return [host.chatLane sendToPeer:[NSData dataWithBytes:peer length:pn] text:[NSData dataWithBytes:text length:length] packet:packet];});
 }
 // coreQueue only. Registered work never synchronously calls back to coreQueue.
 static int32_t startTransport(LTIPFacade *host,uint32_t address,uint16_t port) {

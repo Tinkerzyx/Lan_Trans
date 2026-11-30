@@ -63,6 +63,7 @@ struct ImagePreviewItem: Identifiable {
     @Published var fileSubmitting = false
     @Published var ip = ""
     @Published var draft = ""
+    @Published var discoveredContacts: [PresenceContact] = []
     @Published var contact: Contact?
     @Published var messages: [ChatMessage] = []
     @Published var status = "未连接"
@@ -144,10 +145,12 @@ struct ImagePreviewItem: Identifiable {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }
             }
+        case 12: discoveredContacts = e.contacts
         case 10:
             clearPreviews()
             fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
+            discoveredContacts = []
             active = false; ready = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
             for i in messages.indices where messages[i].generation == e.generation && messages[i].delivery == "待发" { messages[i].delivery = "未确认送达" }
             pendingRequests.removeAll()

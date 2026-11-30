@@ -15,6 +15,7 @@
 - (instancetype)initWithProviders:(LT_ICProviders *)providers host:(id<LTIPCoreHost>)host;
 - (int32_t)configurePeer:(NSData *)token publicKey:(NSData *)der endpoint:(LT_DEndpoint)endpoint startPacket:(uint32_t)packet;
 - (int32_t)sendText:(NSData *)text;
+- (int32_t)sendText:(NSData *)text packet:(uint32_t *)packet;
 - (int32_t)tick;
 // YES means claimed by this path, including a rejected packet: never fall back.
 // IP2 is always claimed; v1 receipts only once a trusted context is configured.
