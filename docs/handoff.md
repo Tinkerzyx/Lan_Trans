@@ -718,3 +718,15 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 12C只处理12A指出的第二个问题：UpdateConversation重绘失败后的缓存失效/重试，成功后才提交界面缓存键。明确区分“旧成功内容”和“本次部分绘制”：失败后即使内容变回旧版本也要重绘，不能只把赋值移到末尾而保留过期命中。要求最小生产辅助方法、内存模拟委托测试与现有CI，已知本地脚本限制继续保留，不再次在受限环境运行。任务单/当前入口/README已同步，Windows Agent执行代码修复并回传，本机不代替其实现。
 
 本轮未修改生产修复或产品版本；修改了CI/测试入口及期望，首次失败和最终成功分别保留。后续文档接收/派发提交使用skip ci，不将文档提交描述为重新运行了全部检查。原始JSON退出、实体GUI双机、原生原因仍待后续，不新增故障归因。
+
+## Windows 任务 12C：会话重绘失败后重试（2026-11-30，Asia/Shanghai）
+
+已快进同步派发基线 `81be0d8ce8ed4739f247100f8dee399722f4abb7`。实现提交 `ecbf2f55c3a361f09a24e8f4bc5145c109e05b34` 已正常推送 main：UpdateConversation 实际调用新的 ConversationRenderState.Update，在可能修改消息面板前使缓存失效，包住原有清空、逐项绘制及 ScrollToEnd，完整成功后才提交新键。没有捕获或替换绘制异常，失败继续进入现有处理路径；同样内容或回到更早成功内容均能重绘。既有主动失效入口保持，未改消息/时间解析、提示、附件接收、12B生产逻辑、原生代码、版本或安全设置。
+
+新增 tests/ConversationRenderStateTests.cs / tests/conversation-render-state.ps1，直接编译并调用生产辅助方法，九个内存模拟委托场景覆盖成功提交、相同成功内容跳过、清空/逐项/收尾异常、原异常继续传播、相同内容重试、A成功/B失败/返回A及主动失效重绘。新增一个 Windows CI 步骤 Verify offline conversation render retry regression；保留原12B单测。新测试不加载WPF、客户端或引擎，不读取用户数据或收发网络数据；输出仅 build/conversation-render-state-tests。
+
+本机执行策略限制保留，本轮没有尝试运行测试脚本或编译器，没有更换入口执行受限动作、构建/启动客户端、测试网络收发、读取本机运行日志或用户文件。静态检查和 git diff --check 退出0。原有stash未恢复。
+
+已通过GitHub API独立核对精确head=`ecbf2f55c3a361f09a24e8f4bc5145c109e05b34`的[CI 46357162046](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46357162046)：整体completed/success，Windows/macOS两job及每个步骤均completed/success。新增重绘单测步骤实际命令`.\tests\conversation-render-state.ps1`成功，该入口编译真实生产方法及九场景测试、以测试程序退出码结束，成功表示编译及九场景检查返回0；原12B XML单测步骤继续success。Windows既有客户端/核心/协议/文件/portable基线与Mac既有工具链/聊天/app/包检查单独均success，不当作新增单测在本机运行或实体GUI验收。API原元数据仅留忽略目录build/task12c-ci-run.json、task12c-ci-jobs.json。
+
+云端Windows job日志下载接口返回403 Forbidden、命令退出1，保留权限限制，未增加认证或换入口读取。因此未逐行取得PASS/9-of-9文本，单测成功依据是API步骤结果及已提交入口的退出码约定，不虚构日志内容。此项是日志下载失败而非CI失败；默认工具环境首次API读取SSL失败亦未通过修改TLS/证书/系统设置处理，随后获准状态查询正常返回元数据。完整边界见 [12C回执](reviews/task-012c-conversation-render-retry.md)。本次后续只补文档使用skip ci，不将其算作新一轮测试。原始JSON实机退出原因、实体GUI双机及原生原因仍待后续独立安排，任务12整体不标通过。
