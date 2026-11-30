@@ -688,3 +688,11 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 唯一运行尝试为 `powershell -NoProfile -File tests/attachment-state.ps1`，实际退出 **1**，脚本在编译前被 Windows PowerShell 拒绝：`cannot be loaded because running scripts is disabled on this system`，CategoryInfo=SecurityError、FullyQualifiedErrorId=UnauthorizedAccess。因此**没有修复前失败/修复后通过的实际单测结果，也未确认编译通过**。没有覆盖或修改执行策略，没有换入口、提权重跑或安装依赖；修正完成后未再次执行。仅静态核对和 git diff --check 退出0。
 
 详细回执见 [任务12B](reviews/task-012b-attachment-list-merge.md)。源码和测试交付，运行验证待具备现有策略许可的环境接续；不能将策略拒绝算作缺陷回归失败或将源码修正算作单测通过。正常推送可能触发现有自动CI，本轮未查询或确认新CI，历史结果不替代本次验证，且本次没有将独立单测接入CI。未启动客户端/引擎，未做网络收发、日志/用户文件读取或系统设置修改。JSON实机退出原因、签名缓存问题和实体GUI双机验收继续待后续独立安排，任务12整体不标通过。
+
+## Mac 接收12B源码并补充CI验证入口（2026-11-29，America/Los_Angeles）
+
+已快进接收fcfe97b/c0cbc3d，审阅AttachmentState.MergeFiles、ApplyState实际调用及八个内存XML单测。源码修正与交接已收到，Windows本地脚本在编译前被策略拒绝的事实保留；本机没有操作那台电脑、改变策略或使用其他本地入口重试。当前尚不标单测通过。
+
+将既有tests/attachment-state.ps1纳入仓库现有Windows CI，在该CI按原有权限与执行环境运行纯托管内存XML检查，不新增权限/依赖或启动客户端。补入tests/fixtures/AttachmentStateBefore12B.cs，摘录1cb0343的旧合并表达式作为明确标注的最小测试夹具；同八个场景应有两个缺失节点用例失败、退出1，脚本核对具体失败和6/8结果后，再编译真实生产辅助方法，要求8/8通过。旧夹具不是运行完整旧客户端，也不作为用户闪退已复现的证据。普通应用不编译tests夹具。
+
+本轮改动仅CI与离线单测入口/夹具，不再修改生产修复。云端实际结果、精确SHA及后续小任务待验证后补回执；此前基线CI不等于这八个场景已执行。
