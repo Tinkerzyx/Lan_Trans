@@ -59,10 +59,31 @@ int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
 /* Explicit, synchronous startup after Prepare: exclusive IPv4 UDP 0.0.0.0:2425,
    original receive worker and pump. No legacy startup/TCP/automatic trust.
    OK means local transport running, not peer presence/delivery or full product readiness.
-   No proactive ENTRY/EXIT until C3. BUSY on duplicate start or occupied port.
+   Proactive ENTRY immediately/every10s to active IPv4 broadcasts, bounded peers;
+   EXIT best effort on orderly Stop/Free. BUSY on duplicate start or occupied port.
    Bind failure remains PREPARED and retryable; failures after bind close the
    whole session (FAILED); Stop/Free then create+Prepare a new handle. */
 int32_t LT_ICStart(LT_IPCore *core);
+/* Unauthenticated discovery presence, independent of explicit trust/Chat state.
+   At most512 records. Arrays are length-delimited UTF8/ASCII without NUL.
+   flags: online=1, away=2, configured=4 (not an authentication claim).
+   last_seen_ms is monotonic process time, not a wall-clock timestamp. */
+typedef struct LT_ICPresence {
+    uint32_t struct_size, flags, options, reserved;
+    uint64_t last_seen_ms;
+    uint8_t ipv4[4];
+    uint16_t port, name_length, host_length, reserved16;
+    uint8_t peer[68], name[256], host[256];
+} LT_ICPresence;
+typedef struct LT_ICReceiveStats {
+    uint32_t struct_size, reserved;
+    uint64_t admitted, dropped;
+} LT_ICReceiveStats;
+int32_t LT_ICPresenceCount(LT_IPCore *,uint32_t *);
+int32_t LT_ICPresenceAt(LT_IPCore *,uint32_t,LT_ICPresence *);
+int32_t LT_ICGetReceiveStats(LT_IPCore *,LT_ICReceiveStats *);
+/* Profile/away announcements have no identity or trust side effects. */
+int32_t LT_ICSetAway(LT_IPCore *,uint32_t away);
 enum { LT_IC_STATE_NEW=0, LT_IC_STATE_PREPARED=1, LT_IC_STATE_STARTING=2,
        LT_IC_STATE_RUNNING=3, LT_IC_STATE_FAILED=4, LT_IC_STATE_STOPPED=5 };
 typedef struct LT_ICState {

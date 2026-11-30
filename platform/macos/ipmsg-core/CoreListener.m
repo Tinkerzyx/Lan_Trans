@@ -5,10 +5,34 @@
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <unistd.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 @interface MessageCenter (LTIPListenerSocket)
 @property(assign) int udpSocket;
 @end
+NSArray<NSDictionary *> *LTIPBroadcastEndpoints(void) {
+    struct ifaddrs *list=NULL;if(getifaddrs(&list)<0)return nil;
+    NSMutableArray *out=[NSMutableArray new];
+    @try {for(struct ifaddrs *p=list;p;p=p->ifa_next){
+        if(!p->ifa_addr||p->ifa_addr->sa_family!=AF_INET||!p->ifa_dstaddr||
+           (p->ifa_flags&(IFF_UP|IFF_BROADCAST))!=(IFF_UP|IFF_BROADCAST)||(p->ifa_flags&IFF_LOOPBACK))continue;
+        struct sockaddr_in *address=(struct sockaddr_in *)p->ifa_dstaddr;
+        if(address->sin_family!=AF_INET||!address->sin_addr.s_addr)continue;
+        NSDictionary *endpoint=@{@"address":[NSData dataWithBytes:&address->sin_addr.s_addr length:4],@"port":@2425};
+        if(![out containsObject:endpoint]){if(out.count>=16)return nil;[out addObject:endpoint];}
+    }return [out copy];} @finally {freeifaddrs(list);}
+}
 @implementation MessageCenter (LTIPListener)
+- (void)lt_sendGoodbyePackets:(NSArray<NSDictionary *> *)packets {
+    if(self.udpSocket<0||!self.lt_runtime.isStopping)return;
+    for(NSDictionary *record in packets){
+        NSData *packet=record[@"packet"],*address=record[@"owner"][@"address"];
+        if(address.length!=4||!packet.length||packet.length>4096)continue;
+        struct sockaddr_in to={0};to.sin_family=AF_INET;to.sin_port=htons([record[@"owner"][@"port"]unsignedShortValue]);memcpy(&to.sin_addr,address.bytes,4);
+        // Quiesced original socket; no retry or waiting during shutdown.
+        (void)sendto(self.udpSocket,packet.bytes,packet.length,MSG_DONTWAIT,(struct sockaddr *)&to,sizeof(to));
+    }
+}
 - (int32_t)lt_bindUDPAddress:(uint32_t)address port:(uint16_t)port boundPort:(uint16_t *)boundPort {
     if(!boundPort)return LT_IC_ARGUMENT;
     *boundPort=0;

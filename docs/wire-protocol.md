@@ -119,3 +119,7 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 发现/公钥交换仍沿用现有v1：GETPUBKEY mode0x72 body为hex能力；ANSPUBKEY mode0x73 body为`cap:10001-`后512个hex模数字符（RSA2048），已有codec现由ChatStore辅助函数供旧MacSession及原内核适配共用。新适配仅声明原chat能力0x40500004/发现0x03c00000，接收兼容Win完整能力额外位，不据此开放其他套件/文件。来源端点取实际recvfrom，发现和key reply不是认证消息，仍走明确指纹确认。
 
 原UDP收包/同socket pump已以临时回环对端验证密文、既有Chat语义、同封装重试及v1 receipt，不改变其wire字段。LT_ChatPendingUntil是本地只读C接口，控制队列/租约期限也只在本地；不把它或160字节peer快照作为网络格式。公开生产Start未开启，证据与未测边界见 [B3B2B回执](reviews/task-013e2b3b2b-discovery-pump.md)，不是实体Windows/Mac通过。
+
+### 13E2B3B2C3 发现生命周期复用
+
+原内核适配复用已有共享Discovery的10秒ENTRY刷新/45秒离线及来源匹配EXIT，wire仍v1 mode1/2/3/4，发现能力0x03c00000、离开选项0x100，GETPUBKEY/明确指纹门槛不变；运行时profile/away用mode4，不追加新字段。发现presence不是认证或Chat configured。正式Stop同原fd最多48个去重目的地MSG_DONTWAIT尽力EXIT，无送达保证。接收200包/秒全局、160包/秒每IPv4及64来源表是本地资源策略，不是网络协议字段；C快照616/24字节同样只属于本地ABI。真实测试只loopback，不宣告当前Windows GUI/LAN互通。

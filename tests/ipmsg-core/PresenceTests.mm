@@ -1,0 +1,76 @@
+#import <Cocoa/Cocoa.h>
+#import "CorePeerDirectory.h"
+#include "CoreTesting.h"
+#include "shared/engine/WirePacket.h"
+#include <arpa/inet.h>
+#include <poll.h>
+#include <unistd.h>
+#include <cassert>
+#include <chrono>
+#include <filesystem>
+#include <string>
+#include <vector>
+static uint64_t ms(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
+static NSData *packet(uint32_t command,const char *name="peer",uint32_t sequence=700){std::string s="1:"+std::to_string(sequence)+":LT3-"+std::string(64,'b')+":PEER:"+std::to_string(command)+":"+name;s.push_back(0);return [NSData dataWithBytes:s.data() length:s.size()];}
+static LT_WirePacket frame(NSData *data){LT_WirePacket f{};assert(!LT_WireParseV1((const uint8_t*)data.bytes,uint32_t(data.length),&f));return f;}
+@interface PresenceHost : NSObject <LTIPCoreHost>
+@property(assign) uint32_t diagnostics,changes;
+@end
+@implementation PresenceHost
+- (BOOL)coreNetworkReady{return NO;}
+- (NSString *)coreHostName{return @"TEST";}
+- (uint32_t)coreIPv4Address{return 0;}
+- (void)coreReport:(NSString *)code text:(NSString *)text{(void)text;if([code isEqual:@"presence_changed"])self.changes++;else self.diagnostics++;}
+- (void)coreReceivedMessage:(RecvMessage *)message{(void)message;abort();}
+@end
+@interface TimedDirectory : LTIPPeerDirectory
+@property(assign) uint64_t time;
+@end
+@implementation TimedDirectory
+- (uint64_t)clock{return self.time;}
+@end
+static void clear(LTIPPeerDirectory *d){while([d takeOutbound]){}}
+static NSDictionary *contact(LTIPPeerDirectory *d){NSArray *rows=[d presenceSnapshots];assert(rows.count==1);return rows[0];}
+struct UDP {
+ int fd;uint16_t port;
+ UDP(){fd=socket(AF_INET,SOCK_DGRAM,0);assert(fd>=0);sockaddr_in a{};a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);assert(!bind(fd,(sockaddr*)&a,sizeof(a)));socklen_t n=sizeof(a);assert(!getsockname(fd,(sockaddr*)&a,&n));port=ntohs(a.sin_port);}
+ ~UDP(){close(fd);}
+ void send(NSData *data,uint16_t target){sockaddr_in a{};a.sin_family=AF_INET;a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);a.sin_port=htons(target);assert(sendto(fd,data.bytes,data.length,0,(sockaddr*)&a,sizeof(a))==(ssize_t)data.length);}
+ NSData *receive(uint16_t sourcePort,uint32_t mode){uint64_t end=ms()+3000;while(ms()<end){pollfd p{fd,POLLIN,0};int ready=poll(&p,1,100);if(ready<=0)continue;uint8_t b[4096];sockaddr_in a{};socklen_t n=sizeof(a);ssize_t used=recvfrom(fd,b,sizeof(b),0,(sockaddr*)&a,&n);assert(used>0&&ntohs(a.sin_port)==sourcePort);NSData *data=[NSData dataWithBytes:b length:used];if((frame(data).command&255)==mode)return data;}assert(false);return nil;}
+};
+int main(){@autoreleasepool {
+ static_assert(sizeof(LT_ICPresence)==616,"presence ABI");static_assert(offsetof(LT_ICPresence,peer)==36,"presence peer offset");static_assert(sizeof(LT_ICReceiveStats)==24,"receive ABI");
+ char temp[]="/tmp/lantrans-presence.XXXXXX";assert(mkdtemp(temp));char *canonical=realpath(temp,nullptr);assert(canonical);std::string root(canonical);free(canonical);std::string path=root+"/directory";
+ LT_ICProviders *providers=nullptr;const char *reason=nullptr;assert(!LT_ICProvidersCreateTest((const uint8_t*)path.data(),uint32_t(path.size()),&providers,&reason));
+ PresenceHost *host=[PresenceHost new];TimedDirectory *d=[[TimedDirectory alloc]initWithProviders:providers host:host];
+ uint32_t ip=htonl(INADDR_LOOPBACK);NSArray *targets=@[@{@"address":[NSData dataWithBytes:&ip length:4],@"port":@43000}];[d setDisplayName:@"C3 名字"];
+ assert(![d startAnnouncements:targets refreshInterfaces:NO]);NSDictionary *entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&255)==1&&[entry[@"owner"][@"port"]unsignedIntValue]==43000);clear(d);
+ d.time=9999;assert(![d tick]&&![d takeOutbound]);d.time=10000;assert(![d tick]);entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&255)==1);clear(d);
+ assert([d routePacket:packet(0x03c00001) address:ip port:43001]);assert([contact(d)[@"online"]boolValue]&&![contact(d)[@"configured"]boolValue]&&[d snapshots].count==0);clear(d);
+ // Bounded diagnostics plus per-IP160 and global200 packet admission.
+ NSData *bad=[@"malformed" dataUsingEncoding:NSUTF8StringEncoding];for(unsigned i=0;i<200;i++)assert([d routePacket:bad address:ip port:43001]);
+ for(unsigned i=0;i<80;i++){uint32_t other=htonl(0x7f000002+i);assert([d routePacket:bad address:other port:43002]);}
+ uint64_t admitted=0,dropped=0;[d receiveAdmitted:&admitted dropped:&dropped];assert(admitted==200&&dropped==81&&host.diagnostics<=8);assert([contact(d)[@"online"]boolValue]);
+ d.time=11000;for(unsigned i=0;i<65;i++)assert([d routePacket:bad address:htonl(0x0a000001+i) port:44000]);[d receiveAdmitted:&admitted dropped:&dropped];assert(admitted==264&&dropped==82);
+ d.time=12000;assert([d routePacket:packet(0x03c00002) address:ip port:43002]);assert([contact(d)[@"online"]boolValue]);
+ d.time=13000;assert([d routePacket:packet(0x03c00104,"away") address:ip port:43001]);assert(([contact(d)[@"options"]unsignedIntValue]&0x100)&&[contact(d)[@"online"]boolValue]);clear(d);
+ d.time=14000;assert([d routePacket:packet(0x03c00002) address:ip port:43001]);assert(![contact(d)[@"online"]boolValue]);
+ d.time=15000;assert([d routePacket:packet(0x03c00003,"back") address:ip port:43001]);assert([contact(d)[@"online"]boolValue]&&!([contact(d)[@"options"]unsignedIntValue]&0x100));clear(d);
+ d.time=59999;assert(![d tick]&&[contact(d)[@"online"]boolValue]);clear(d);d.time=60000;assert(![d tick]&&![contact(d)[@"online"]boolValue]);clear(d);
+ assert(![d setAway:YES]);entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&0x100)&&(frame(entry[@"packet"]).command&255)==4);clear(d);
+ for(unsigned i=0;i<100;i++)[d setDisplayName:@"changed profile"];
+ NSArray *exit=[d goodbyePackets];assert(exit.count==2);for(NSDictionary *record in exit)assert((frame(record[@"packet"]).command&255)==2);assert([d goodbyePackets].count==0);[d stop];LT_ICProvidersFree(providers);
+ // Untargeted discovery control has no peer identity; test output must zero it.
+ LT_IPCore *offline=nullptr;assert(!LT_ICCreate(&offline));path=root+"/output";assert(!LT_ICTestPrepare(offline,(const uint8_t*)path.data(),uint32_t(path.size())));NSData *discovery=packet(0x03c00001);const uint8_t loopback[4]={127,0,0,1};assert(!LT_ICTestDatagram(offline,(const uint8_t*)discovery.bytes,uint32_t(discovery.length),loopback,4,45001));
+ LT_ICPeerOffer outputOwner{};std::vector<uint8_t> output(60000);uint32_t used=0;assert(!LT_ICTestOutput(offline,&outputOwner,output.data(),60000,&used));uint8_t zeroPeer[68]={};assert(!memcmp(outputOwner.peer,zeroPeer,68)&&outputOwner.port==45001);LT_ICFree(offline);
+ // Public lifecycle through original worker/pump, real bounded loopback ENTRY/EXIT.
+ UDP peer;LT_IPCore *core=nullptr;assert(!LT_ICCreate(&core));path=root+"/facade";assert(!LT_ICTestPrepare(core,(const uint8_t*)path.data(),uint32_t(path.size())));
+ const uint8_t name[]="C3 public";assert(!LT_ICSetProfile(core,name,sizeof(name)-1)&&!LT_ICSetAway(core,1)&&!LT_ICTestAnnouncementTarget(core,peer.port)&&!LT_ICTestEnableStart(core,0,0)&&!LT_ICStart(core));LT_ICState running{};assert(!LT_ICGetState(core,&running));NSData *actual=peer.receive(running.bound_port,1);assert(frame(actual).command&0x100);
+ peer.send(packet(0x03c00001),running.bound_port);uint64_t end=ms()+3000;uint32_t count=0;while(ms()<end){assert(!LT_ICPresenceCount(core,&count));if(count)break;usleep(1000);}assert(count==1);LT_ICPresence row{};assert(!LT_ICPresenceAt(core,0,&row)&&row.struct_size==616&&(row.flags&1)&&!(row.flags&4)&&row.port==peer.port&&row.name_length==4);
+ peer.send(packet(0x03c00104,"away"),running.bound_port);end=ms()+3000;while(ms()<end){assert(!LT_ICPresenceAt(core,0,&row));if(row.flags&2)break;usleep(1000);}assert((row.flags&3)==3);
+ peer.send(packet(0x03c00002),running.bound_port);end=ms()+3000;while(ms()<end){assert(!LT_ICPresenceAt(core,0,&row));if(!(row.flags&1))break;usleep(1000);}assert(!(row.flags&1));
+ peer.send(packet(0x03c00001,""),running.bound_port);end=ms()+3000;while(ms()<end){assert(!LT_ICPresenceAt(core,0,&row));if(!row.name_length&&(row.flags&1))break;usleep(1000);}assert(!row.name_length&&(row.flags&1));
+ assert(!LT_ICSetAway(core,0));actual=peer.receive(running.bound_port,4);assert(!(frame(actual).command&0x100));
+ LT_ICReceiveStats traffic{};assert(!LT_ICGetReceiveStats(core,&traffic)&&traffic.admitted>=3&&!traffic.dropped);assert(!LT_ICStop(core));actual=peer.receive(running.bound_port,2);assert((frame(actual).command&255)==2);memset(&row,0x5a,sizeof(row));assert(LT_ICPresenceAt(core,0,&row)==LT_IC_NOT_READY&&!row.struct_size);LT_ICFree(core);
+ std::filesystem::remove_all(root);puts("PASS C3 presence: shared10s/45s discovery, source-bound EXIT, NOTIFY/away/profile, untrusted presence, bounded200/global160/source admission/diagnostics, recovery, actual original UDP ENTRY and quiesced EXIT; loopback only");
+}return 0;}

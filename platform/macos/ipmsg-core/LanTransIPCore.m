@@ -59,9 +59,11 @@ static int32_t run(int32_t (^operation)(void)) {
 @property(assign) uint32_t state;
 @property(assign) int32_t lastStartError;
 @property(assign) uint16_t boundPort;
+@property(assign) BOOL away;
 #ifdef LANTRANS_IPCORE_TESTING
 @property(assign) BOOL testStartEnabled;
 @property(assign) uint16_t testStartPort;
+@property(strong) NSArray *testAnnouncementTargets;
 #endif
 @property(assign) int32_t terminal;
 @property(assign) LT_ICProviders *providers;
@@ -79,7 +81,9 @@ static __weak LTIPFacade *preparedOwner;
     [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
     self.closed=YES;self.state=LT_IC_STATE_FAILED;self.boundPort=0;
-    [self.engine shutdownServer]; // Delayed work and workers finish before context/socket release.
+    [self.runtime stopAndWait]; // No pump/receive work may race best-effort EXIT.
+    @try {[self.engine lt_sendGoodbyePackets:[self.chatLane goodbyePackets]];}
+    @finally {[self.engine shutdownServer];} // fd closes only after EXIT attempt.
     [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
     self.engine.lt_host=nil;
     self.engine.lt_runtime=nil;self.runtime=nil;
@@ -207,6 +211,7 @@ static int32_t prepare(LTIPFacade *host,const uint8_t *testPath,uint32_t testLen
         host.chatLane=[[LTIPPeerDirectory alloc]initWithProviders:host.providers host:host.subscription];
         host.engine.lt_chatLane=host.chatLane;
         [host.chatLane setDisplayName:host.config.userName];
+        [host.chatLane setAway:host.away];
         if(!host.chatLane){[host close];return LT_IC_ERROR;}
         if(![host append:LT_IC_PREPARED code:@"providers_ready" text:@"" peer:@"" status:0 metadata:nil]){[host close];return LT_IC_LIMIT;}
         host.state=LT_IC_STATE_PREPARED;return LT_IC_OK;
@@ -254,7 +259,7 @@ int32_t LT_ICCopyEntryProfile(LT_IPCore *core,uint8_t *output,uint32_t capacity,
 static void copyOffer(NSDictionary *r,LT_ICPeerOffer *out) {
     LT_ICPeerOffer result={0};result.struct_size=sizeof(result);result.known=[r[@"known"]unsignedIntValue];result.ticket=[r[@"ticket"]unsignedLongLongValue];
     result.port=[r[@"port"]unsignedShortValue];result.configured=r[@"lane"]?1:0;
-    memcpy(result.ipv4,[r[@"address"]bytes],4);memcpy(result.peer,[r[@"peer"]bytes],68);memcpy(result.fingerprint,[r[@"fingerprint"]bytes],64);*out=result;
+    memcpy(result.ipv4,[r[@"address"]bytes],4);if([r[@"peer"]length]==68)memcpy(result.peer,[r[@"peer"]bytes],68);memcpy(result.fingerprint,[r[@"fingerprint"]bytes],64);*out=result;
 }
 int32_t LT_ICOfferPeer(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,const uint8_t *address,uint32_t an,uint16_t port,LT_ICPeerOffer *out) {
     if(out)memset(out,0,sizeof(*out));
@@ -297,9 +302,17 @@ static int32_t startTransport(LTIPFacade *host,uint32_t address,uint16_t port) {
             [host append:LT_IC_DIAGNOSTIC code:@"listener_bind_failed" text:@"" peer:@"" status:status metadata:nil];return status;}
         if(![host.engine lt_beginPump]||![host.engine lt_startWorker:@selector(udpServerThread:) withObject:nil]){
             status=LT_IC_ERROR;
-        } else if([host append:LT_IC_DIAGNOSTIC code:@"transport_running" text:@"" peer:@"" status:LT_IC_OK metadata:nil]) {
+        } else {
+#ifdef LANTRANS_IPCORE_TESTING
+            NSArray *targets=host.testAnnouncementTargets?:@[];BOOL refresh=NO;
+#else
+            NSArray *targets=LTIPBroadcastEndpoints();BOOL refresh=YES;
+#endif
+            if(!targets||[host.chatLane startAnnouncements:targets refreshInterfaces:refresh]!=LT_IC_OK)status=LT_IC_ERROR;
+            else if([host append:LT_IC_DIAGNOSTIC code:@"transport_running" text:@"" peer:@"" status:LT_IC_OK metadata:nil]) {
             host.boundPort=bound;host.lastStartError=LT_IC_OK;host.state=LT_IC_STATE_RUNNING;return LT_IC_OK;
         } else status=LT_IC_LIMIT;
+        }
     } @catch(NSException *error){(void)error;status=LT_IC_ERROR;}
     // Runtime registration may already have published work. Only the Stop barrier
     // can safely release fd/directory/Store; a partially started handle is terminal.
@@ -322,6 +335,27 @@ int32_t LT_ICStart(LT_IPCore *core) {
         return startTransport(host,htonl(INADDR_ANY),2425);
 #endif
     });
+}
+int32_t LT_ICSetAway(LT_IPCore *core,uint32_t away){
+    if(!core||away>1)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;host.away=away!=0;
+        return host.chatLane?[host.chatLane setAway:host.away]:LT_IC_OK;});
+}
+int32_t LT_ICPresenceCount(LT_IPCore *core,uint32_t *out){
+    if(out)*out=0;if(!core||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;*out=(uint32_t)[host.chatLane presenceSnapshots].count;return LT_IC_OK;});
+}
+int32_t LT_ICPresenceAt(LT_IPCore *core,uint32_t index,LT_ICPresence *out){
+    if(out)memset(out,0,sizeof(*out));if(!core||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSArray *rows=[host.chatLane presenceSnapshots];if(index>=rows.count)return LT_IC_EMPTY;
+        NSDictionary *r=rows[index];out->struct_size=sizeof(*out);out->flags=([r[@"online"]boolValue]?1:0)|(([r[@"options"]unsignedIntValue]&0x100)?2:0)|([r[@"configured"]boolValue]?4:0);out->options=[r[@"options"]unsignedIntValue];out->last_seen_ms=[r[@"seen"]unsignedLongLongValue];
+        memcpy(out->ipv4,[r[@"address"]bytes],4);out->port=[r[@"port"]unsignedShortValue];memcpy(out->peer,[r[@"peer"]bytes],68);
+        NSData *name=r[@"name"],*hostname=r[@"host"];out->name_length=(uint16_t)name.length;out->host_length=(uint16_t)hostname.length;
+        if(name.length)memcpy(out->name,name.bytes,name.length);if(hostname.length)memcpy(out->host,hostname.bytes,hostname.length);return LT_IC_OK;});
+}
+int32_t LT_ICGetReceiveStats(LT_IPCore *core,LT_ICReceiveStats *out){
+    if(out)memset(out,0,sizeof(*out));if(!core||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;out->struct_size=sizeof(*out);[host.chatLane receiveAdmitted:&out->admitted dropped:&out->dropped];return LT_IC_OK;});
 }
 int32_t LT_ICGetState(LT_IPCore *core,LT_ICState *out) {
     if(out)memset(out,0,sizeof(*out));if(!core||!out)return LT_IC_ARGUMENT;
@@ -465,6 +499,10 @@ int32_t LT_ICTestBindLoopback(LT_IPCore *core,uint16_t requested,uint16_t *port)
         int32_t status=startTransport(host,htonl(INADDR_LOOPBACK),requested);
         if(status==LT_IC_OK)*port=host.boundPort;return status;
     });
+}
+int32_t LT_ICTestAnnouncementTarget(LT_IPCore *core,uint16_t port){
+    if(!core||!port)return LT_IC_ARGUMENT;return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;if(host.state==LT_IC_STATE_RUNNING)return LT_IC_BUSY;
+        uint32_t address=htonl(INADDR_LOOPBACK);host.testAnnouncementTargets=@[@{@"address":[NSData dataWithBytes:&address length:4],@"port":@(port)}];return LT_IC_OK;});
 }
 int32_t LT_ICTestEnableStart(LT_IPCore *core,uint16_t requested,uint32_t exhaust){
     if(!core||exhaust>2)return LT_IC_ARGUMENT;

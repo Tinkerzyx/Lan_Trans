@@ -85,3 +85,10 @@ xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall 
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/startup-test
 build/ipmsg-core/startup-test
+
+xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -DLANTRANS_IPCORE_TESTING -I . -I "$stage/src" -I platform/macos/ipmsg-core \
+    -include platform/macos/ipmsg-core/CoreNames.h tests/ipmsg-core/PresenceTests.mm \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/presence-test
+build/ipmsg-core/presence-test

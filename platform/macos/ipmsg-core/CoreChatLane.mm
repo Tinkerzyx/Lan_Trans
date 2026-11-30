@@ -16,6 +16,8 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
     BOOL _closed;
     NSMutableArray<NSDictionary *> *_outbound;
     NSUInteger _bytes;
+    uint64_t _rejectWindow;
+    uint32_t _rejectCount;
 }
 @end
 @implementation LTIPChatLane
@@ -98,7 +100,7 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
         LT_DEndpoint source{};memcpy(source.address,&networkAddress,4);source.port=hostPort;
         uint32_t outcome=0;
         int32_t status=LT_ChatReceiveEx(LT_ICChatState(self->_context.get()),(const uint8_t *)copy.bytes,(uint32_t)copy.length,&source,nowMs(),&outcome);
-        if(status!=LT_C_OK){LTIPReport(self->_host,@"chat_packet_rejected",@"");return mapped(status);}
+        if(status!=LT_C_OK){uint64_t now=nowMs();if(now-self->_rejectWindow>=1000){self->_rejectWindow=now;self->_rejectCount=0;}if(self->_rejectCount<8){++self->_rejectCount;LTIPReport(self->_host,@"chat_packet_rejected",@"");}return mapped(status);}
         return [self drain];
     }];return handled;
 }

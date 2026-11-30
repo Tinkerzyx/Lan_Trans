@@ -119,3 +119,11 @@ Facade现在绑定CorePeerDirectory，单Store下最多32提议/8配置lane，�
 新StartupTests覆盖：端口冲突后同句柄重试、运行快照/完整port、并发8线程重复Start+state、Stop屏障/代次/不可重启/释放端口；真实timer满导致pump失败、真实worker满导致pump已登记后worker失败，完整fail-closed、failed诊断、端口释放、新prepared owner在旧失败句柄Free之前可取得Store；队列满不绑定。C11校验新固定ABI；原真实UDP发现/key/显式确认/密文/重试/回执/16KiB基线保持。
 
 下一Mac C3周期ENTRY/EXIT、presence/接收节流与完整B3B2C收口，再B4原LanTrans UI及有界实体互通。附件文件/目录/图片及12E2替换回归/13F仍待。B3B2C/B3/13E2整体未完成，C2不等于产品ready。原92源/Windows app core win7/版本/三个既有tests/files修改保持；未发行，不自动增版本。
+
+## 13E2B3B2C3 周期发现、presence与接收节流（2026-11-30）
+
+C2 d343568cb470624658bbc227e6406435d92cc19a实现范围已被Windows接收，CI46486267142双端success；C1源码通过但自身Mac CI仍待，整链未最终接收。当前C3复用共享Discovery的10秒ENTRY/45秒过期、源端点EXIT/NOTIFY/离开状态；生产原单socket周期公告、有序Stop屏障后尽力EXIT、独立未认证presence616字节及traffic24字节快照、200全局/160每IPv4/64来源表与诊断节流。信任/Store/Chat仍走既有明确确认路径。
+
+完整实现/边界/测试见 `docs/reviews/task-013e2b3b2c3-presence.md`。实际 `bash tools/check-ipmsg-core.sh` 与 `bash tools/check-discovery.sh`退出0，日志分别`build/ipmsg-core/check-presence.log`/`discovery-c3.log`；原92源、生产符号、全部旧基线及新原socket上线/退出/快照/压力/恢复通过，只有loopback，无生产Store/实际LAN广播或客户端操作。新同SHA CI/Windows审阅待核，三个旧tests/files修改未纳入。下一Mac B4原LanTrans UI接新transport及明确确认控制，再另派有界实体双端发现文字；附件文件目录图片、12E2替换回归/13F仍待，不能称整条任务或产品验收完成。
+
+依赖CI补核：C1 run46485093283随后completed/failure（Windows success、Mac cancelled）；已对原完整beeaf7b297b2443ecbc8ea36301dc011b98454c5执行`gh run rerun 46485093283 --failed`，新尝试queued，未最终通过。此前“仍排队”是旧状态，依赖链等待本精确重跑。
