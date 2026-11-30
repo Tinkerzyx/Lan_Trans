@@ -90,6 +90,8 @@ jobs:
         run: bash tools/check-macos.sh --swift
       - name: Build extracted upstream Mac core and verify providers C11 Swift events
         run: bash tools/check-ipmsg-core.sh
+      - name: Build original-core UI candidate and offline adapter smoke
+        run: bash tools/check-original-core-ui.sh
       - name: Verify portable v1 and IPDict fixtures and C11 ABI
         run: bash tools/check-portable.sh
       - name: Verify bounded discovery UDP loopback

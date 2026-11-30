@@ -85,7 +85,7 @@ struct ImagePreviewItem: Identifiable {
         client.onEvent = { [weak self] event in self?.apply(event) }
     }
     var draftBytes: Int { draft.utf8.count }
-    var canSend: Bool { ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
+    var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     func connect() {
         guard !active, !closed else { return }
         clearPreviews(); generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
@@ -119,6 +119,9 @@ struct ImagePreviewItem: Identifiable {
         if disconnecting && e.kind != 10 { return }
         switch e.kind {
         case 1:
+#if LANTRANS_ORIGINAL_CORE
+            if e.phase == 8 { status = "原内核接入候选：已确认，发送接线待完成"; break }
+#endif
             status = ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"].indices.contains(Int(e.phase)) ? ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"][Int(e.phase)] : "正在连接…"
         case 2:
             if let previous = contact, previous.id != e.peerID { clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }

@@ -20,6 +20,7 @@ struct SessionEvent {
 protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
     var reportURL: URL { get }
+    var supportsTextSend: Bool { get }
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
     func disconnect(_ generation: UInt64)
     func trust(_ generation: UInt64, accept: Bool)
@@ -29,8 +30,10 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    var supportsTextSend: Bool { true }
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }
 }
+#if !LANTRANS_ORIGINAL_CORE
 final class SessionTransport: SessionClient {
     var onEvent: ((SessionEvent) -> Void)?
     let reportURL: URL
@@ -126,3 +129,5 @@ final class SessionTransport: SessionClient {
     }
     func close() { io.async { [self] in timer?.cancel(); timer = nil; if let h = handle { LT_MSFree(h); handle = nil } } }
 }
+
+#endif

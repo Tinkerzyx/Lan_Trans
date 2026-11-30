@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+bash tools/build-ipmsg-core.sh
+output="$root/build/macos-original-core-app"
+app="$output/LanTrans.app"
+identifier=com.tinkerzyx.lantrans.original-core.dev
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library -D LANTRANS_ORIGINAL_CORE -import-objc-header platform/macos/ipmsg-core/LanTransIPCore.h macos/SessionTransport.swift macos/OriginalCoreTransport.swift macos/ImagePreview.swift macos/ChatModel.swift macos/LanTransApp.swift build/ipmsg-core/libLanTransIPCore.a -Xlinker -ObjC -lc++ -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit -framework ImageIO -framework CoreGraphics -framework SwiftUI -o "$app/Contents/MacOS/LanTrans"
+version="$(tr -d '\r\n' < "$root/VERSION.txt")"
+python3 - "$app/Contents/Info.plist" "$version" "$identifier" <<'PY'
+import plistlib,sys
+p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans connects to the local network device you select for encrypted chat and file transfer.'}
+with open(sys.argv[1],'wb') as f:plistlib.dump(p,f)
+PY
+swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans.ico" "$output/LanTrans.iconset"
+iconutil -c icns "$output/LanTrans.iconset" -o "$app/Contents/Resources/LanTrans.icns"
+cp "$root/upstream/ipmsg-master/readme.txt" "$app/Contents/Resources/IPMessenger-Notice.txt"
+printf 'LanTrans local development build. Upstream BSD license and notices: IPMessenger-Notice.txt.\n' > "$app/Contents/Resources/Notices.txt"
+ditto "$root/upstream/ipmessenger-macos" "$app/Contents/Resources/IPMessenger-macOS-Source"
+# Local ad-hoc signing only; no release, Developer ID or notarization.
+codesign --force --sign - "$app"
+if true; then ditto -c -k --sequesterRsrc --keepParent "$app" "$output/LanTrans-macOS.zip"; fi
+printf '%s\n' "$app"
