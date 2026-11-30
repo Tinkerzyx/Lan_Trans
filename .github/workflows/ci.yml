@@ -48,6 +48,23 @@ jobs:
         run: python tests/local_key_fingerprint.py
       - name: Verify portable codecs and C11 ABI with MSVC
         run: .\tools\check-portable.ps1
+      - name: Prepare and verify GUI acceptance materials without launching client
+        run: |
+          $version = [IO.File]::ReadAllText((Join-Path $PWD 'VERSION.txt')).Trim()
+          $output = Join-Path $PWD 'build\gui-acceptance'
+          [IO.Directory]::CreateDirectory($output) | Out-Null
+          Copy-Item -LiteralPath (Join-Path $PWD "dist\LanTrans-$version.exe") -Destination (Join-Path $output "LanTrans-$version.exe")
+          & .\tools\Prepare-Gui-Acceptance.ps1 -SkipBuild -SourceSha $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tests/gui_acceptance_kit.py --source-sha $env:GITHUB_SHA
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Save Windows GUI acceptance kit
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: LanTrans-windows-GUI-acceptance-${{ github.sha }}
+          path: build/gui-acceptance/
+          if-no-files-found: error
+          retention-days: 7
       - name: Save portable Windows build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

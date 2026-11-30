@@ -10,7 +10,7 @@ bash tools/build-macos-app.sh
 
 普通产物为 `build/macos-app/LanTrans.app` 和 `build/macos-app/LanTrans-macOS.zip`。构建需要已有 CLT/Swift/SDK；**使用构建后的 app 不需要 Terminal、Python、Node 或编译工具**，可以复制到含中文/空格的目录后打开。zip 用系统 ditto 保留可执行权限，CI 同样上传普通 zip artifact；不把 build/ 应用或用户材料提交 Git。
 
-派发端接收后安排的纯界面操作卡：
+当前先执行12D材料准备，不启动客户端或提前进行12E/12F。后续接收后的一次900字节JSON复测及待填结果见 [GUI验收操作卡](gui-acceptance-card.md)，使用同源码CI的Windows验收artifact和Mac普通zip；若Windows启动脚本被现有策略拒绝就停止，不改策略或换入口。以下完整操作卡保留作后续矩阵参考，当前各实机项均未执行：
 
 1. Windows 从托盘退出旧实例后双击 `tools/Start-Windows-Gui-Test.cmd`，启动当前明确的 GUI 测试构建；Mac 双击 `LanTrans.app`，填写 Windows Wi-Fi／以太网 IPv4，点击“连接”。无需用户运行编译或开发测试命令；旧终端探针应退出以释放 2425。
 2. 首次出现“核对首次连接的公钥”，逐一对照 Windows 指纹入口显示的完整 64 字符。可“复制指纹”，一致后才点“核对一致并接受”；也可“拒绝”。已有同 pin 无须重复确认，同身份换钥阻断。系统权限由用户正常选择。
