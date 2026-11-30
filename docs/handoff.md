@@ -894,3 +894,12 @@ lsof确认LanTrans占2425，选择空闲34259启动原版；确认原版进程/U
 13C1直接链接13B原始对象（排除main.o）和自有离线测试main，调用原NSData/NSString及MessageCenter附件解析，不创建NSApplication或调用startupServer/密钥/文件流接口。tools/check-ipmessenger-offline.sh先刷新原对象；Python从既有公开Windows参考生成独立Base64/预期字段，数据留build/task13c。实际执行两次，第二次含刷新构建，均退出0：60向量四方向Hex/Base64一致，6组legacy附件ID/中文emoji/64位大小/类型/数量匹配；image.legacy为普通文件、clipboard=0。
 
 静态矩阵覆盖发现/身份/聊天/请求/目录/图片及12E2已知缺口。纠正潜在误解：Windows Peer对非LT3有fallback，原版不一定无法出现联系人；图片语义与现代加密附件不能据元数据通过而算兼容。13C整体未完成，尚未实体测试或正式选型；交Windows静态核对后另派13C2。回执和任务卡已新增，原三个测试修改未合入，不改产品版本或上游。bash语法、增量diff、原92文件核验通过；无新网络测试。
+
+
+## 13C2A操作卡与统一交接格式（2026-11-30，America/Los_Angeles）
+
+用户明确要求完整交接：任务/对象/状态、PR链接、40位SHA、范围、是否运行/发送、Issue与PR双处反馈、下一方/下一步。已写入任务13通用约定，新增13C2任务卡和全未执行的阶段记录。13C1审阅851d8d9已接收无阻塞，当前只交Windows审阅端13C2A；接收后Mac协调端分别派两端13C2B准备，均就绪后13C2C仅发现和两条合成中文文字。
+
+材料固定源851d8d98e5d4c2649497800d0f515796bd27570b；Win LanTrans0.3.4与原Mac IPMessenger0.14.3，同端口2425。原Mac34259不算就绪，旧Mac LanTrans由用户正常退出；不强退、不覆盖身份。静态检查Windows旧启动卡发现任务12 JSON提示，本新任务预先用已核验EXE正常打开，不运行旧卡或在策略拒绝后换入口。附件和图片不测，身份/加密不可直接核验单列。
+
+实际命令：git status/log/branch，读development/handoff及任务/启动器源码，创建codex/task-013c2-plan并编辑文档，检查链接和增量diff。未构建/启动/端口探测/现场发送，不改版本/上游/产品，三个既有测试修改保留。后续发布完整SHA和PR由Issue/PR正文载明。

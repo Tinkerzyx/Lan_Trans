@@ -1,6 +1,6 @@
 # LanTrans 13C1 离线兼容对照
 
-状态：Mac执行完成，待Windows静态接收。前置13B已由Windows接收c98e78b，PR#5未合并；本分支以13B为基础，保持独立增量。
+状态：Windows已静态接收851d8d98e5d4c2649497800d0f515796bd27570b，无阻塞项；下一阶段13C2A操作卡审阅。前置13B已由Windows接收c98e78b，PR#5未合并；本分支以13B为基础，保持独立增量。
 
 范围：先核对原Mac IPMessenger与LanTrans Windows/Mac现有合同，调用原始代码解析既有Windows合成参考；不启动应用、发送数据或改变产品网络路径。不覆盖13C2实体互通及13C3最终对比。
 
