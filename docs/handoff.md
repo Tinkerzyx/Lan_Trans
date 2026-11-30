@@ -855,3 +855,12 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 13A发布确认：实现提交6273552已推送codex/task-013a-source，PR https://github.com/Tinkerzyx/Lan_Trans/pull/3；总Issue #1、交接Issue #2均已创建。Windows端静态审阅范围见PR，不派发构建或网络现场任务。使用仓库名与LanTrans/13A标识隔离交接，无外部邮箱或跨仓库消息。
 
 顺带进行13B工具链预检：xcode-select -p返回/Library/Developer/CommandLineTools；xcrun --find xcodebuild失败（unable to find utility），/Applications/Xcode*.app无匹配，SDK版本27.2。尚无可用完整Xcode证据，未尝试构建、安装、切换路径或启动应用。13B下一步需先具备完整Xcode，再按原工程解析依赖并构建；本预检不标13B完成。
+
+
+## 接收Windows 13A反馈并修正文档（2026-11-30，America/Los_Angeles）
+
+通过gh issue view 2 --comments及gh pr view 3取得实际反馈。Windows已审阅a589cff并接收来源/92文件原样快照/许可记录/复用清单，PR仍OPEN；合流前要求更新发布状态和diff检查范围。已同步总任务、13A任务/回执与图片复用边界；上游剪贴板图片仅确认接收显示，双向语义留13C。
+
+Mac复核：git diff --check d89c3a2...HEAD -- docs退出0；上游差异检查及全量退出2，仅.gitignore:54、AppControl.m:140、Config.m:536/600四处既有空白诊断。此前“git diff --check通过”的笼统记录仅适用于当时文档范围，在此明确更正；保留上游字节不改。Windows同样记录docs=0、全量=2。
+
+本轮GitHub读取成功，但git fetch普通入口超时（低速15秒）；不把API可读等同Git传输恢复。Mac另分支已有13B预检：Xcode27.2就绪，Sparkle下载受阻，13B未通过。Windows当前无需新增构建/发送任务；后续接手是13B依赖/独立构建。原有测试修改保留。
