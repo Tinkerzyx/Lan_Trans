@@ -850,6 +850,37 @@ bool MsgMng::MakeEncryptMsg(Host *host, ULONG packet_no, char *msgstr, bool is_e
 	return true;
 }
 
+bool MsgMng::MakeRecvPacket(Host *host, ULONG packet_no, ULONG command, char *body,
+	char *out, size_t capacity, int *packet_len)
+{
+	if (packet_len) *packet_len = 0;
+	if (out && capacity) out[0] = 0;
+	const ULONG mode = GET_MODE(command);
+	if (!out || !capacity || !packet_len || !body ||
+		(mode != IPMSG_GETFILEDATA && mode != IPMSG_GETDIRFILES) ||
+		bool(command & IPMSG_ENCRYPTOPT) != bool(host) ||
+		strnlen(body, MAX_PATH_U8) >= MAX_PATH_U8) return false;
+
+	// Both legacy encoders budget against MAX_UDPBUF, including the v1 header.
+	// Keep their full output off the stack; never truncate a signed request to
+	// fit a caller's smaller buffer. The ordinary request body is ASCII and
+	// bounded by the existing MAX_PATH_U8 construction buffer.
+	DynBuf encrypted(RECV_REQUEST_CAPACITY), packet(RECV_REQUEST_CAPACITY);
+	if (!encrypted.Buf() || !packet.Buf()) return false;
+	const char *payload = body;
+	if (host) {
+		if (!MakeEncryptMsg(host, packet_no, body, false, NULL, NULL, encrypted)) return false;
+		payload = encrypted;
+	}
+	int length = 0;
+	MakeMsg(packet, packet_no, command, payload, NULL, NULL, &length);
+	if (length <= 0 || length > RECV_REQUEST_CAPACITY ||
+		size_t(length) > capacity || packet.Buf()[length - 1] != 0) return false;
+	memcpy(out, packet.Buf(), size_t(length));
+	*packet_len = length;
+	return true;
+}
+
 bool MsgMng::GetWrappedMsg(MsgBuf *msg, MsgBuf *wmsg)
 {
 	if (msg->wrdict.key_num() <= 0) {

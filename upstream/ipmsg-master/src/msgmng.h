@@ -221,6 +221,11 @@ public:
 				return	MakeMsg(udp_msg, MakePacketNo(), command, msg, exMsg, ipdict, packet_len);
 			}
 	bool	MakeMsg(IPDict *ipdict, DynBuf *buf);
+	// MakeEncryptMsg/MakeMsg require MAX_UDPBUF output storage. File receive
+	// callers use this bounded constructor instead of smaller stack buffers.
+	enum { RECV_REQUEST_CAPACITY = MAX_UDPBUF };
+	bool	MakeRecvPacket(Host *host, ULONG packet_no, ULONG command, char *body,
+						char *out, size_t capacity, int *packet_len);
 	bool	MakeEncryptMsg(Host *host, ULONG packet_no, char *msg_str, bool is_extenc,
 							char *share_str, char *ulist_str, char *buf);
 	bool	UdpSend(Addr host_addr, int port_no, const char *udp_msg);

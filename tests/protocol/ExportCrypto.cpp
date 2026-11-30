@@ -73,9 +73,15 @@ static Bytes unwrap(Context &recipient,const IPDict &envelope) {
     key.resize(n);require(n==32,"Reference session key length");return key;
 }
 #include "FileOfferReference.h"
+#include "ReceiveRequestCapacity.h"
 int main(int argc,char **argv) {
     try {
         require(argc==4,"Usage: ExportCrypto generate|verify keys.txt vectors.txt");
+        if(std::string(argv[1])=="receive-capacity") {
+            ReferenceApp app;
+            receiveRequestCapacity(load(argv[2]));
+            return 0;
+        }
         if(std::string(argv[1])=="files-generate"||std::string(argv[1])=="files-verify"){
             ReferenceApp app;fileOfferReference(std::string(argv[1])=="files-generate",argv[3]);return 0;
         }

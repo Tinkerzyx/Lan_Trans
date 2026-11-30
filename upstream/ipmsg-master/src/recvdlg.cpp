@@ -1378,9 +1378,8 @@ bool TRecvDlg::ConnectRecvFile(void)
 bool TRecvDlg::StartRecvFile(void)
 {
 	char	cmdbuf[MAX_PATH_U8];
-	char	midbuf[MAX_BUF];
-	char	tcpbuf[MAX_BUF];
-	char	*targ_buf = cmdbuf;
+	DynBuf	tcpbuf(MsgMng::RECV_REQUEST_CAPACITY);
+	Host	*encryptHost = NULL;
 	int		cmd = fileObj->isDir ? IPMSG_GETDIRFILES : IPMSG_GETFILEDATA;
 	int		pkt_no = msgMng->MakePacketNo();
 	int		pkt_len = 0;
@@ -1426,11 +1425,7 @@ bool TRecvDlg::StartRecvFile(void)
 			}
 			cmd |= IPMSG_ENCFILEOPT;
 		}
-		if (!msgMng->MakeEncryptMsg(host, pkt_no, cmdbuf, false, NULL, NULL, midbuf)) {
-			SetTransferError("无法建立文件传输会话，请刷新联系人后重试");
-			return EndRecvFile(), false;
-		}
-		targ_buf = midbuf;
+		encryptHost = host;
 	}
 	else if (cmd == IPMSG_GETFILEDATA) {
 		strcat(cmdbuf,"0:"); // append file-offset
@@ -1438,7 +1433,11 @@ bool TRecvDlg::StartRecvFile(void)
 
 	if (msg.command & IPMSG_UTF8OPT) cmd |= IPMSG_UTF8OPT;
 
-	msgMng->MakeMsg(tcpbuf, pkt_no, cmd, targ_buf, NULL, NULL, &pkt_len);
+	if (!tcpbuf.Buf() || !msgMng->MakeRecvPacket(encryptHost, pkt_no, cmd, cmdbuf,
+		tcpbuf, tcpbuf.Size(), &pkt_len)) {
+		SetTransferError("无法建立完整的文件传输请求，请刷新联系人后重试");
+		return EndRecvFile(), false;
+	}
 	msgMng->ConnectDone(hWnd, fileObj->conInfo);
 
 //fileObj->offset = fileObj->woffset = OFFSET;

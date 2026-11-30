@@ -38,6 +38,8 @@ jobs:
         run: .\tests\export-ipdict.ps1
       - name: Verify actual Windows IPDict signatures and encrypted reference frames
         run: .\tests\export-crypto.ps1
+      - name: Verify bounded production receive requests with base64 and hex
+        run: .\tests\receive-request-capacity.ps1
       - name: Verify Mac synthetic envelopes with actual Windows engine
         run: .\tests\export-crypto.ps1 -ExternalVectors tests/protocol/mac-crypto-reference.txt
       - name: Verify actual Windows IPDict chat negotiation and receipt behavior
