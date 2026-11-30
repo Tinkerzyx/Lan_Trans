@@ -257,7 +257,7 @@ namespace LanTrans {
                 if (pendingImages.TryGetValue(id, out cached)) {
                     updated.SetAttributeValue("imagePath", cached); updated.SetAttributeValue("imageState", "ready"); pendingImages.Remove(id);
                 }
-                if (existed && String.IsNullOrEmpty((string)updated.Element("files")) && previous.Element("files") != null) updated.Element("files").Value = previous.Element("files").Value;
+                if (existed) AttachmentState.MergeFiles(previous, updated);
                 if (!existed || previous.ToString(SaveOptions.DisableFormatting) != updated.ToString(SaveOptions.DisableFormatting)) { history[id] = updated; historyDirty = true; }
                 string peer = Attribute(node, "peer");
                 if (!contacts.ContainsKey(peer)) contacts[peer] = new Contact { Id = peer, Name = Attribute(node, "name"), Address = "", Group = "", Machine = "" };
