@@ -71,3 +71,10 @@ xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall 
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/peer-control-test
 build/ipmsg-core/peer-control-test
+
+xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -DLANTRANS_IPCORE_TESTING -I . -I "$stage/src" -I platform/macos/ipmsg-core \
+    -include platform/macos/ipmsg-core/CoreNames.h tests/ipmsg-core/DiscoveryPumpTests.mm \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/discovery-pump-test
+build/ipmsg-core/discovery-pump-test

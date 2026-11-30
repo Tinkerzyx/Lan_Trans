@@ -104,6 +104,15 @@ int32_t LT_ICProvidersTransform(LT_ICProviders *value,uint32_t operation,const u
         return status==LT_C_ARGUMENT?LT_IC_ARGUMENT:status==LT_C_LIMIT?LT_IC_LIMIT:LT_IC_ERROR;
     } catch(...){clearOutput(out,capacity,length);return LT_IC_ERROR;}
 }
+int32_t LT_ICProvidersPublicAnswer(const LT_ICProviders *value,uint8_t *out,uint32_t cap,uint32_t *n){
+    if(n)*n=0;if(!value||!n||(!out&&cap))return LT_IC_ARGUMENT;
+    try{auto answer=lt_chat::publicAnswer(value->store->ownKey.get(),0x40500004);*n=(uint32_t)answer.size();if(cap<answer.size())return LT_IC_BUFFER;memcpy(out,answer.data(),answer.size());return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
+}
+int32_t LT_ICProvidersDecodeAnswer(const uint8_t *p,uint32_t length,uint8_t *out,uint32_t cap,uint32_t *n){
+    if(n)*n=0;if(!p||!length||length>1024||!n||(!out&&cap))return LT_IC_ARGUMENT;
+    try{auto key=lt_chat::parsePublicAnswer(p,length);auto der=lt_chat::exportPublic(key.get());*n=(uint32_t)der.size();if(cap<der.size())return LT_IC_BUFFER;memcpy(out,der.data(),der.size());return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
+}
+int32_t LT_ICProvidersValidRequest(const uint8_t *p,uint32_t n){return lt_chat::publicRequestSupported(p,n)?LT_IC_OK:LT_IC_ARGUMENT;}
 struct LT_ICChat {
     lt_chat::Key peer{nullptr,LT_MacCryptoKeyFree};
     std::unique_ptr<LT_Chat,decltype(&LT_ChatFree)> chat{nullptr,LT_ChatFree};

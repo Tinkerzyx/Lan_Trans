@@ -36,6 +36,10 @@ enum { LT_IC_SIGN=1, LT_IC_VERIFY=2, LT_IC_SEAL=3, LT_IC_OPEN=4 };
 int32_t LT_ICProvidersTransform(LT_ICProviders *,uint32_t operation,
     const uint8_t *peer,uint32_t peer_length,const uint8_t *der,uint32_t der_length,
     const uint8_t *frame,uint32_t frame_length,uint8_t *,uint32_t,uint32_t *);
+/* Shared existing key-exchange codec, chat-only local capability declaration. */
+int32_t LT_ICProvidersPublicAnswer(const LT_ICProviders *,uint8_t *,uint32_t,uint32_t *);
+int32_t LT_ICProvidersDecodeAnswer(const uint8_t *,uint32_t,uint8_t *,uint32_t,uint32_t *);
+int32_t LT_ICProvidersValidRequest(const uint8_t *,uint32_t);
 /* Owned Chat context pins a validated peer key; borrows the provider's own key.
    Free before ProvidersFree. All ChatState operations belong to one lane.
    Configure before workers start. No auto-confirm or mutable peer replacement. */

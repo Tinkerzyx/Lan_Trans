@@ -101,3 +101,7 @@ CoreChatLane独立串行拥有既有LT_Chat，原MessageCenter先路由IP2及已
 ### B3B2A确认控制与多peer
 
 Facade现在绑定CorePeerDirectory，单Store下最多32提议/8配置lane，票据进程内不复用并绑定完整提议、精确指纹确认；已知pin不自动激活，活动key/端点不静默迁移。新增实验固定C控制快照160字节/offer/confirm/枚举/入队，系统随机起始包号，所有peer共用128包/4MiB未发送预算与目标轮询。仍无发现/公钥交换或socket pump/tick生产接线，Start关闭；未来worker直接调内部目录，不能反向同步公共core门面。详见 `docs/reviews/task-013e2b3b2a-peer-control.md`。
+
+### B3B2B原发现/交换与socket pump
+
+原UDP入口现在直接驱动目录发现/GETPUBKEY/ANSPUBKEY及Offer，旧KeyExchange codec抽到ChatStore共享；原MessageCenter注册runtime pump经同socket非阻塞发送和Chat tick。EAGAIN保留租约，错误报告，已收回执/超时的wire按既有pending期限丢弃，不延后补发；Shared新增只读PendingUntil，无新重试状态机。测试专用入口跑真实127.0.0.1:0原线程/双向密文/16KiB/回执/重试/Stop，生产Start尚关，LAN广播/默认启动及UI接线未做。详见 `docs/reviews/task-013e2b3b2b-discovery-pump.md`。

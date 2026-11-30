@@ -7,10 +7,13 @@
 @@ -10,0 +14,2 @@
 +@class Config;
 +@class UserManager;
-@@ -81,0 +87,12 @@
+@@ -81,0 +87,15 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
 +@property(nonatomic, strong) LTIPRuntime *lt_runtime;
 +@property(nonatomic, strong) id<LTIPPacketRouter> lt_chatLane;
++- (BOOL)lt_beginPump;
++- (int32_t)lt_pumpTransport;
++- (BOOL)lt_transportPumping;
 +- (BOOL)lt_startWorker:(SEL)selector withObject:(id)object;
 +- (BOOL)lt_scheduleAfter:(int64_t)delay work:(void (^)(void))work;
 +- (void)lt_bindContext:(Config *)config users:(UserManager *)users;
@@ -22,21 +25,27 @@
 +- (NSData *)lt_identity;
 --- a/MessageCenter.m
 +++ b/MessageCenter.m
-@@ -13 +13 @@
+@@ -13 +13,2 @@
 -#import "AppControl.h"
 +#import "CoreHost.h"
-@@ -15 +15 @@
++#include <fcntl.h>
+@@ -15 +16 @@
 -#import "PortChangeControl.h"
 +
-@@ -21 +21 @@
+@@ -21 +22 @@
 -#import "NoticeControl.h"
 +
-@@ -399,0 +400,4 @@
+@@ -333 +334 @@
+-#define MAX_UDPBUF			32768
++#define MAX_UDPBUF			65536
+@@ -399,0 +401,6 @@
 +@property(strong) Config *lt_configValue;
 +@property(strong) UserManager *lt_usersValue;
 +@property(assign) NSInteger lt_packetNo;
 +@property(assign) BOOL lt_startAttempted;
-@@ -449,9 +453 @@
++@property(strong) NSLock *lt_pumpLock;
++@property(strong) LTIPTimer *lt_pumpTimer;
+@@ -449,9 +456 @@
 -+ (instancetype)sharedCenter
 -{
 -	static MessageCenter*	sharedCenter = nil;
@@ -47,7 +56,7 @@
 -	return sharedCenter;
 -}
 ++ (instancetype)sharedCenter { [NSException raise:@"LTIPNoGlobalCenter" format:@"Use the session engine"]; return nil; }
-@@ -460,11 +456 @@
+@@ -460,11 +459 @@
 -+ (NSInteger)nextPacketNo
 -{
 -	static NSInteger packetNo = 0;
@@ -60,7 +69,7 @@
 -	}
 -}
 ++ (NSInteger)nextPacketNo { [NSException raise:@"LTIPNoGlobalPackets" format:@"Use the session packet allocator"]; return 0; }
-@@ -473,12 +459 @@
+@@ -473,12 +462 @@
 -+ (BOOL)isAttachmentAvailable
 -{
 -	MessageCenter* mc = MessageCenter.sharedCenter;
@@ -74,10 +83,12 @@
 -	}
 -}
 ++ (BOOL)isAttachmentAvailable { return NO; }
-@@ -527 +502 @@
+@@ -519,0 +498 @@
++        _lt_pumpLock=[NSLock new];
+@@ -527 +506 @@
 -		_selfLogOnName	= [NSUserName() copy];
 +		_selfLogOnName	= @"";
-@@ -553,0 +529,51 @@
+@@ -553,0 +533,84 @@
 +- (BOOL)lt_scheduleRetry:(RetryInfo *)retry interval:(NSTimeInterval)interval {
 +    __weak MessageCenter *weakSelf=self;
 +    LTIPTimer *timer=[self.lt_runtime timerWithInterval:interval repeats:YES userInfo:retry.identifyKey block:^(LTIPTimer *tick){
@@ -100,6 +111,39 @@
 +    }];
 +    if(!attach.trashTimer)LTIPReport(self.lt_host,@"attachment_timer_rejected",@"");
 +    return attach.trashTimer!=nil;
++}
++- (ssize_t)lt_sendRaw:(NSData *)packet to:(const struct sockaddr_in *)destination {
++    return sendto(self.udpSocket,packet.bytes,packet.length,MSG_DONTWAIT,(const struct sockaddr *)destination,sizeof(*destination));
++}
++- (BOOL)lt_transportPumping { return self.lt_pumpTimer.isValid; }
++- (BOOL)lt_beginPump {
++    if(self.udpSocket<0||!self.lt_runtime||self.lt_runtime.isStopping||self.lt_pumpTimer.isValid||![self.lt_chatLane conformsToProtocol:@protocol(LTIPTransportRouter)])return NO;
++    int flags=fcntl(self.udpSocket,F_GETFL,0);if(flags<0||fcntl(self.udpSocket,F_SETFL,flags|O_NONBLOCK)<0)return NO;
++    __weak MessageCenter *weakSelf=self;
++    self.lt_pumpTimer=[self.lt_runtime timerWithInterval:0.1 repeats:YES userInfo:nil block:^(LTIPTimer *timer){(void)timer;[weakSelf lt_pumpTransport];}];
++    return self.lt_pumpTimer!=nil;
++}
++- (int32_t)lt_pumpTransport {
++    // Production calls only from the registered runtime timer. No coreQueue hop.
++    if(!self.lt_runtime||self.lt_runtime.isStopping||self.udpSocket<0)return LT_IC_NOT_READY;
++    if(![self.lt_pumpLock tryLock])return LT_IC_BUSY;
++    @try {
++        id<LTIPTransportRouter> router=(id<LTIPTransportRouter>)self.lt_chatLane;
++        if(![router conformsToProtocol:@protocol(LTIPTransportRouter)])return LT_IC_NOT_READY;
++        int32_t tick=[router tick];if(tick!=LT_IC_OK && tick!=LT_IC_LIMIT)return tick;
++        for(NSUInteger i=0;i<16;i++){
++            if(self.lt_runtime.isStopping)return LT_IC_NOT_READY;
++            NSDictionary *lease=[router peekOutbound];if(!lease)break;
++            NSData *wire=lease[@"packet"],*address=lease[@"owner"][@"address"];
++            if(!wire.length||wire.length>60000||address.length!=4){[router finishOutbound:lease];LTIPReport(self.lt_host,@"udp_packet_invalid",@"");return LT_IC_ERROR;}
++            struct sockaddr_in to={0};to.sin_family=AF_INET;to.sin_port=htons([lease[@"owner"][@"port"]unsignedShortValue]);memcpy(&to.sin_addr,address.bytes,4);
++            ssize_t sent=[self lt_sendRaw:wire to:&to];int error=errno;
++            if(sent<0 && (error==EAGAIN||error==EWOULDBLOCK||error==EINTR))return LT_IC_BUSY; // Keep same leased wire for next turn.
++            [router finishOutbound:lease];
++            if(sent!=(ssize_t)wire.length){LTIPReport(self.lt_host,@"udp_send_failed",@"");return LT_IC_ERROR;}
++        }
++        return LT_IC_OK;
++    } @finally {[self.lt_pumpLock unlock];}
 +}
 +- (BOOL)lt_startWorker:(SEL)selector withObject:(id)object {
 +    // Attachment socket ownership/authorization is not adapted yet.
@@ -129,7 +173,7 @@
 +}
 +- (NSData *)lt_identity { return [self.selfLogOnName dataUsingEncoding:NSASCIIStringEncoding]; }
 +
-@@ -555,0 +582,13 @@
+@@ -555,0 +619,13 @@
 +    if (!self.lt_host || ![self.lt_host coreNetworkReady]) {
 +        LTIPReport(self.lt_host, @"network_not_ready", @"");
 +        return NO;
@@ -143,23 +187,23 @@
 +- (BOOL)lt_startupServer
 +{
 +
-@@ -557 +596 @@
+@@ -557 +633 @@
 -	self.portNo = Config.sharedConfig.portNo;
 +	self.portNo = self.lt_config.portNo;
-@@ -591 +630 @@
+@@ -591 +667 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -593,5 +632 @@
+@@ -593,5 +669 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.UDPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.UDPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -599 +634 @@
+@@ -599 +671 @@
 -			[NSApp terminate:self];
 +
-@@ -612,21 +647,5 @@
+@@ -612,21 +684,5 @@
 -		while (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
 -			ERR(@"Startup:Message:bind error(errno=%d)", errno);
 -			// Dockアイコンバウンド
@@ -186,40 +230,40 @@
 +            return NO;
 +        }
 +
-@@ -645 +664 @@
+@@ -645 +701 @@
 -		[self performSelectorInBackground:@selector(udpServerThread:) withObject:nil];
 +		if(![self lt_startWorker:@selector(udpServerThread:) withObject:nil])return NO;
-@@ -661 +680 @@
+@@ -661 +717 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -663,5 +682 @@
+@@ -663,5 +719 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -683 +698 @@
+@@ -683 +735 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -685,5 +700 @@
+@@ -685,5 +737 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketBind.title", nil);
 -			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.TCPSocketBind.msg", nil), self.portNo];
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -702 +713 @@
+@@ -702 +750 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -704,5 +715 @@
+@@ -704,5 +752 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketListen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketListen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -715,4 +722,4 @@
+@@ -715,4 +759,4 @@
 -		[self performSelectorInBackground:@selector(tcpServerThread:) withObject:nil];
 -
 -		self.selfSpec |= IPMSG_FILEATTACHOPT;
@@ -228,7 +272,7 @@
 +
 +		// Attachment capability stays off until the authenticated stream adapter.
 +		// Clipboard download capability stays off with its worker gate.
-@@ -729,32 +736,8 @@
+@@ -729,32 +773,9 @@
 -	// 添付ファイルサーバ
 -	if ([self.tcpServerLock tryLock]) {
 -		DBG(@"Shutdown:Attachment:Server not exist");
@@ -264,46 +308,50 @@
 +    // Registration precedes execution; unlike tryLock, this includes workers
 +    // that have not entered their original thread method yet.
 +    [self.lt_runtime stopAndWait];
++    self.lt_pumpTimer=nil;
 +    if(self.udpSocket!=-1){close(self.udpSocket);self.udpSocket=-1;}
 +    if(self.tcpSocket!=-1){close(self.tcpSocket);self.tcpSocket=-1;}
 +    @synchronized(self.sendList){[self.sendList removeAllObjects];}
 +    @synchronized(self.attachList){[self.attachList removeAllObjects];}
 +    return YES;
-@@ -767,0 +751 @@
+@@ -767,0 +789 @@
 +            @try {
-@@ -775 +759 @@
+@@ -775 +797 @@
 -			while (!self.udpServerStop) {
 +			while (![self.lt_runtime isStopping]) {
-@@ -803 +787 @@
+@@ -790 +812 @@
+-				ssize_t len = recvfrom(self.udpSocket, buff, MAX_UDPBUF - 1, 0, (struct sockaddr*)&fromAddr, &fromAddrLen);
++				ssize_t len = recvfrom(self.udpSocket, buff, MAX_UDPBUF - 1, MSG_DONTWAIT, (struct sockaddr*)&fromAddr, &fromAddrLen);
+@@ -803 +825 @@
 -			[self.udpServerLock unlock];
 +			} @finally { [self.udpServerLock unlock]; }
-@@ -814,0 +799 @@
+@@ -814,0 +837 @@
 +            @try {
-@@ -816 +801 @@
+@@ -816 +839 @@
 -			while (!self.tcpServerStop) {
 +			while (![self.lt_runtime isStopping]) {
-@@ -842 +827 @@
+@@ -842 +865 @@
 -						[self performSelectorInBackground:@selector(tcpConnectionThread:) withObject:param];
 +						if(![self lt_startWorker:@selector(tcpConnectionThread:) withObject:param])close(newSock);
-@@ -847 +832 @@
+@@ -847 +870 @@
 -			[self.tcpServerLock unlock];
 +			} @finally { [self.tcpServerLock unlock]; }
-@@ -937 +922 @@
+@@ -937 +960 @@
 -	Config* cfg = Config.sharedConfig;
 +	Config* cfg = self.lt_config;
-@@ -944 +929 @@
+@@ -944 +967 @@
 -	for (UserInfo* user in UserManager.sharedManager.users) {
 +	for (UserInfo* user in self.lt_users.users) {
-@@ -960,2 +945 @@
+@@ -960,2 +983 @@
 -	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC),
 -				   dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
 +	[self lt_scheduleAfter:5 * NSEC_PER_SEC work:^{
-@@ -964 +948 @@
+@@ -964 +986 @@
 -	});
 +	}];
-@@ -989,0 +974 @@
+@@ -989,0 +1012 @@
 +    if(msg.attachments.count){LTIPReport(self.lt_host,@"attachments_not_ready",@"");return;}
-@@ -1032,14 +1017 @@
+@@ -1032,14 +1055 @@
 -			__weak typeof(self)		weakSelf	= self;
 -			__weak SendAttachment*	weakAttach	= attach;
 -			attach.trashTimer = [NSTimer scheduledTimerWithTimeInterval:_ATTACH_TIMEOUT
@@ -319,22 +367,22 @@
 -				[weakSelf fireAttachListChangeNotice];
 -			}];
 +			if(![self lt_scheduleExpiry:attach interval:_ATTACH_TIMEOUT])return;
-@@ -1092,0 +1065 @@
+@@ -1092,0 +1103 @@
 +				[self.sendList[retry.identifyKey].retryTimer invalidate];
-@@ -1096,5 +1069 @@
+@@ -1096,5 +1107 @@
 -			retry.retryTimer = [NSTimer scheduledTimerWithTimeInterval:RETRY_INTERVAL
 -																 target:self
 -															   selector:@selector(retryMessage:)
 -															   userInfo:retry.identifyKey
 -																repeats:YES];
 +			[self lt_scheduleRetry:retry interval:RETRY_INTERVAL];
-@@ -1106 +1075 @@
+@@ -1106 +1113 @@
 -- (void)retryMessage:(NSTimer*)timer
 +- (void)retryMessage:(LTIPTimer*)timer
-@@ -1111,0 +1081,2 @@
+@@ -1111,0 +1119,2 @@
 +        if(retryInfo && !retryInfo.retryTimer)return; // Timer publication pending.
 +        if(retryInfo && retryInfo.retryTimer!=timer){[timer invalidate];return;}
-@@ -1118,29 +1089,5 @@
+@@ -1118,29 +1127,5 @@
 -			// 再送確認
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle		= NSAlertStyleCritical;
@@ -369,72 +417,74 @@
 +            [self removeAttachmentUser:retryInfo.toUser packetNo:retryInfo.packetNo fileID:_ANY_FILE_ID];
 +            return;
 +        }
-@@ -1233,0 +1181 @@
+@@ -1233,0 +1219 @@
 +			[attach.trashTimer invalidate];
-@@ -1254,0 +1203 @@
+@@ -1254,0 +1241 @@
 +						[attach.trashTimer invalidate];
-@@ -1276,2 +1225 @@
+@@ -1276,2 +1263 @@
 -	NSNotificationCenter* nc = NSNotificationCenter.defaultCenter;
 -	[nc postNotificationName:kIPMsgAttachmentListChangedNotification object:nil];
 +    LTIPReport(self.lt_host,@"attachments_changed",@"");
-@@ -1301 +1249 @@
+@@ -1301 +1287 @@
 -	[self performSelectorInBackground:@selector(downloadThread:) withObject:dl];
 +	if(![self lt_startWorker:@selector(downloadThread:) withObject:dl])return nil;
-@@ -1322 +1270 @@
+@@ -1322 +1308 @@
 -	Config*	config = Config.sharedConfig;
 +	Config*	config = self.lt_config;
-@@ -1335 +1283 @@
+@@ -1335 +1321 @@
 -		pNo = MessageCenter.nextPacketNo;
 +		pNo = [self lt_nextPacketNo];
-@@ -1340 +1288 @@
+@@ -1340 +1326 @@
 -								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, AppControlGetHostName(), cmd];
 +								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, [self.lt_host coreHostName], cmd];
-@@ -1566 +1514 @@
+@@ -1566 +1552 @@
 -	Config*			config	= Config.sharedConfig;
 +	Config*			config	= self.lt_config;
-@@ -1602 +1550 @@
+@@ -1602 +1588 @@
 -	[utf8Str appendFormat:@"HN:%@\n", AppControlGetHostName()];
 +	[utf8Str appendFormat:@"HN:%@\n", [self.lt_host coreHostName]];
-@@ -1616 +1564 @@
+@@ -1616 +1602 @@
 -	Config*			config	= Config.sharedConfig;
 +	Config*			config	= self.lt_config;
-@@ -1657,0 +1606,6 @@
+@@ -1657,0 +1644,8 @@
++    if(len<=0||len>60000){LTIPReport(self.lt_host,@"datagram_size_rejected",@"");return;}
++
 +    if(len>0 && len<=60000){
 +        NSData *packet=[NSData dataWithBytes:buff length:(NSUInteger)len];
 +        if([self.lt_chatLane routePacket:packet address:fromAddr.sin_addr.s_addr port:ntohs(fromAddr.sin_port)])return;
 +        if(len>=4 && !memcmp(buff,"IP2:",4)){LTIPReport(self.lt_host,@"chat_not_ready",@"");return;}
 +    }
 +
-@@ -1804 +1758 @@
+@@ -1804 +1798 @@
 -	UserInfo* fromUser = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* fromUser = [self.lt_users userForLogOnUser:logOnUser
-@@ -1812 +1766 @@
+@@ -1812 +1806 @@
 -	Config* config = Config.sharedConfig;
 +	Config* config = self.lt_config;
-@@ -1862 +1816 @@
+@@ -1862 +1856 @@
 -				UInt32 ipAddress = AppControlGetIPAddress();
 +				UInt32 ipAddress = [self.lt_host coreIPv4Address];
-@@ -1866 +1820 @@
+@@ -1866 +1860 @@
 -					NSUInteger	userNum	= UserManager.sharedManager.users.count;
 +					NSUInteger	userNum	= self.lt_users.users.count;
-@@ -1878,3 +1832 @@
+@@ -1878,3 +1872 @@
 -					dispatch_time_t		when 	= dispatch_time(DISPATCH_TIME_NOW, delta);
 -					dispatch_queue_t	queue	= dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 -					dispatch_after(when, queue, ^{
 +					[self lt_scheduleAfter:delta work:^{
-@@ -1885 +1837 @@
+@@ -1885 +1877 @@
 -					});
 +					}];
-@@ -1890 +1842 @@
+@@ -1890 +1882 @@
 -			[UserManager.sharedManager appendUser:fromUser];
 +			[self.lt_users appendUser:fromUser];
-@@ -1901 +1853 @@
+@@ -1901 +1893 @@
 -		[UserManager.sharedManager removeUser:fromUser];
 +		[self.lt_users removeUser:fromUser];
-@@ -2114 +2066 @@
+@@ -2114 +2106 @@
 -		[self performSelectorInBackground:@selector(processReceivedMessage:) withObject:recvMsg];
 +		[self lt_startWorker:@selector(processReceivedMessage:) withObject:recvMsg];
-@@ -2127,7 +2079 @@
+@@ -2127,7 +2119 @@
 -		if (retryInfo.retryTimer) {
 -			// NSTimerはスケジュールしたスレッド（メイン）でinvalidateする必要がある
 -			NSTimer* timer = retryInfo.retryTimer;
@@ -443,24 +493,24 @@
 -			});
 -		}
 +		[retryInfo.retryTimer invalidate];
-@@ -2148,5 +2094 @@
+@@ -2148,5 +2134 @@
 -			dispatch_async(dispatch_get_main_queue(), ^{
 -				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
 -											 message:fromUser.summaryString
 -												date:nil];
 -			});
 +			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2177 +2119 @@
+@@ -2177 +2159 @@
 -		[UserManager.sharedManager appendUser:fromUser];
 +		[self.lt_users appendUser:fromUser];
-@@ -2203,5 +2145 @@
+@@ -2203,5 +2185 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
 -										 message:appendix
 -											date:nil];
 -		});
 +		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2373,19 +2311,5 @@
+@@ -2373,19 +2351,5 @@
 -	@autoreleasepool {
 -		if (recvMsg.clipboards.count > 0) {
 -			// 埋め込みクリップボードをダウンロード
@@ -485,22 +535,22 @@
 +        // Preserve metadata; no hidden legacy download thread or plaintext stream.
 +        [self.lt_host coreReceivedMessage:recvMsg];
 +    }
-@@ -2408 +2332 @@
+@@ -2408 +2372 @@
 -				Config* config = Config.sharedConfig;
 +				Config* config = self.lt_config;
-@@ -2446 +2370 @@
+@@ -2446 +2410 @@
 -							[UserManager.sharedManager appendUser:newUser];
 +							[self.lt_users appendUser:newUser];
-@@ -2533 +2457 @@
+@@ -2533 +2497 @@
 -	UserInfo* user = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* user = [self.lt_users userForLogOnUser:logOnUser
-@@ -2947 +2871 @@
+@@ -2947 +2911 @@
 -															MessageCenter.nextPacketNo,
 +															[self lt_nextPacketNo],
-@@ -2949 +2873 @@
+@@ -2949 +2913 @@
 -															AppControlGetHostName(),
 +															[self.lt_host coreHostName],
-@@ -3420,0 +3345 @@
+@@ -3420,0 +3385 @@
 +    attach.lt_host = self.lt_host;
 --- a/RecvAttachment.h
 +++ b/RecvAttachment.h

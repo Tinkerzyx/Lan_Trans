@@ -1,6 +1,7 @@
 #import "CorePeerDirectory.h"
 #import "LanTransIPCore.h"
 #include "../../../shared/engine/WirePacket.h"
+#include "../../../shared/engine/DiscoveryWire.h"
 #import <Security/Security.h>
 #include <time.h>
 #include <cstring>
@@ -21,11 +22,17 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     NSMutableArray<NSData *> *_order;
     NSUInteger _cursor;
     BOOL _closed;
+    NSMutableDictionary<NSData *,NSDictionary *> *_discovered;
+    NSMutableArray<NSDictionary *> *_control;
+    NSDictionary *_leased;
+    NSString *_displayName;
+    uint32_t _controlPacket;
+    BOOL _preferControl;
 }
 @end
 @implementation LTIPPeerDirectory
 - (instancetype)initWithProviders:(LT_ICProviders *)providers host:(id<LTIPCoreHost>)host {
-    self=[super init];if(self){_providers=providers;_host=host;_records=[NSMutableDictionary new];_order=[NSMutableArray new];
+    self=[super init];if(self){_providers=providers;_host=host;_records=[NSMutableDictionary new];_order=[NSMutableArray new];_discovered=[NSMutableDictionary new];_control=[NSMutableArray new];_displayName=@"LanTrans";_preferControl=YES;
         _queue=dispatch_queue_create("LanTrans.upstream-peer-control",DISPATCH_QUEUE_SERIAL);
         dispatch_queue_set_specific(_queue,(__bridge void *)self,(__bridge void *)self,NULL);
     }return self;
@@ -37,16 +44,18 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (void)closeOnQueue {
     _closed=YES;for(NSDictionary *record in _records.allValues)[record[@"lane"] stop];
-    [_records removeAllObjects];[_order removeAllObjects];_providers=nullptr;
+    [_records removeAllObjects];[_order removeAllObjects];[_discovered removeAllObjects];[_control removeAllObjects];_leased=nil;_providers=nullptr;
 }
 - (void)expire {
-    uint64_t now=peerNow();for(NSData *peer in [_order copy]){
+    uint64_t now=peerNow();for(NSData *p in [_discovered.allKeys copy])if(!_records[p][@"lane"]&&now-[_discovered[p][@"seen"]unsignedLongLongValue]>=120000)[_discovered removeObjectForKey:p];
+    for(NSData *peer in [_order copy]){
         NSDictionary *r=_records[peer];if(!r[@"lane"] && now-[r[@"created"] unsignedLongLongValue]>=120000){[_records removeObjectForKey:peer];[_order removeObject:peer];}
     }
 }
 - (NSUInteger)active {NSUInteger n=0;for(NSDictionary *r in _records.allValues)if(r[@"lane"])n++;return n;}
 - (BOOL)room:(NSUInteger)slots {
-    NSUInteger total=0,bytes=0;
+    NSUInteger total=_control.count+(_leased?1:0),bytes=[_leased[@"packet"]length];
+    for(NSDictionary *packet in _control)bytes+=[packet[@"packet"]length];
     for(NSDictionary *r in _records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];total+=n;bytes+=b;}}
     return total+slots<=128 && bytes+slots*60000<=4*1024*1024;
 }
@@ -100,11 +109,77 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     if(peer.length!=68||text.length>LT_CHAT_BODY)return LT_IC_ARGUMENT;NSData *p=[peer copy],*body=[text copy];
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;LTIPChatLane *lane=self->_records[p][@"lane"];if(!lane)return LT_IC_NOT_READY;if(![self room:2])return LT_IC_LIMIT;return [lane sendText:body];}];
 }
+- (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint {
+    if(_control.count>=64||![self room:1])return NO;
+    if(!_controlPacket){for(unsigned i=0;i<4&&!_controlPacket;i++){if(SecRandomCopyBytes(kSecRandomDefault,4,(uint8_t *)&_controlPacket)!=errSecSuccess)return NO;_controlPacket&=INT32_MAX;if(_controlPacket>INT32_MAX-64)_controlPacket=0;}}
+    if(!_controlPacket||_controlPacket>=INT32_MAX)return NO;
+    NSString *own=[[NSString alloc]initWithBytes:LT_ICProvidersIdentity(_providers) length:68 encoding:NSASCIIStringEncoding];
+    NSString *text=[NSString stringWithFormat:@"1:%u:%@:LanTrans-Mac:%u:%@",_controlPacket++,own,command,body];
+    NSMutableData *wire=[[text dataUsingEncoding:NSUTF8StringEncoding]mutableCopy];[wire increaseLengthBy:1];
+    if(wire.length>4096)return NO;
+    NSDictionary *owner=@{@"peer":peer,@"address":addressBytes(endpoint),@"port":@(endpoint.port),@"known":@0,@"ticket":@0,@"fingerprint":[[NSMutableData dataWithLength:64] copy]};
+    [_control addObject:@{@"packet":[wire copy],@"owner":owner,@"expires":@(peerNow()+10000)}];return YES;
+}
+- (void)controlPacket:(NSData *)data frame:(LT_WirePacket)frame endpoint:(LT_DEndpoint)source {
+    (void)[self run:^int32_t{
+        if(self->_closed)return LT_IC_NOT_READY;[self expire];
+        const uint8_t *bytes=(const uint8_t *)data.bytes;uint32_t mode=frame.command&255;
+        if(mode==0)return LT_IC_OK;
+        if(mode>=1&&mode<=4){
+            LT_DEvent event={};
+            if(LT_DDecode(bytes,(uint32_t)data.length,&source,&event)!=LT_D_OK || ((mode==1||mode==3)&&(event.options&0x02400000)!=0x02400000)){LTIPReport(self->_host,@"discovery_rejected",@"");return LT_IC_ARGUMENT;}
+            NSData *peer=[NSData dataWithBytes:event.token length:68];
+            if(!memcmp(event.token,LT_ICProvidersIdentity(self->_providers),68))return LT_IC_OK;
+            if(mode==2){[self->_discovered removeObjectForKey:peer];if(!self->_records[peer][@"lane"]){[self->_records removeObjectForKey:peer];[self->_order removeObject:peer];}return LT_IC_OK;}
+            if(mode==4)return LT_IC_OK;
+            NSData *ip=addressBytes(source);NSDictionary *active=self->_records[peer];
+            if(active[@"lane"] && (![active[@"address"]isEqual:ip]||[active[@"port"]unsignedIntValue]!=source.port)){LTIPReport(self->_host,@"peer_endpoint_changed",@"");return LT_IC_BUSY;}
+            NSDictionary *previous=self->_discovered[peer];
+            if(!previous && self->_discovered.count>=32)return LT_IC_LIMIT;
+            for(NSData *other in self->_discovered)if(![other isEqual:peer]){NSDictionary *r=self->_discovered[other];if([r[@"address"]isEqual:ip]&&[r[@"port"]unsignedIntValue]==source.port)return LT_IC_BUSY;}
+            uint64_t now=peerNow();BOOL same=previous&&[previous[@"address"]isEqual:ip]&&[previous[@"port"]unsignedIntValue]==source.port;
+            NSMutableDictionary *seen=same?[previous mutableCopy]:[NSMutableDictionary new];
+            seen[@"address"]=ip;seen[@"port"]=@(source.port);seen[@"seen"]=@(now);seen[@"name"]=[NSData dataWithBytes:event.name length:event.name_length];self->_discovered[peer]=seen;
+            uint64_t last=[seen[@"requested"]unsignedLongLongValue];
+            if(!last||now-last>=500){
+                NSUInteger slots=mode==1?2:1;if((self->_controlPacket&&self->_controlPacket>INT32_MAX-slots)||self->_control.count+slots>64||![self room:slots])return LT_IC_LIMIT;
+                if(![self queueControl:0x72 body:@"40500004" peer:peer endpoint:source])return LT_IC_LIMIT;
+                if(mode==1 && ![self queueControl:0x03c00003 body:self->_displayName peer:peer endpoint:source])return LT_IC_LIMIT;
+                seen[@"requested"]=@(now);
+            }
+            return LT_IC_OK;
+        }
+        if(mode!=0x72&&mode!=0x73){LTIPReport(self->_host,@"legacy_business_not_supported",@"");return LT_IC_NOT_READY;}
+        if(frame.user.length!=68)return LT_IC_ARGUMENT;
+        NSData *peer=[NSData dataWithBytes:bytes+frame.user.offset length:68];NSDictionary *r=self->_discovered[peer];
+        if(!r || ![r[@"address"]isEqual:addressBytes(source)] || [r[@"port"]unsignedIntValue]!=source.port){LTIPReport(self->_host,@"key_without_discovery",@"");return LT_IC_NOT_READY;}
+        const uint8_t *body=bytes+frame.body.offset;uint32_t length=frame.body.length;
+        if(mode==0x72){
+            if(LT_ICProvidersValidRequest(body,length)!=LT_IC_OK)return LT_IC_ARGUMENT;
+            uint64_t now=peerNow(),last=[r[@"answered"]unsignedLongLongValue];if(last&&now-last<500)return LT_IC_BUSY;
+            uint8_t answer[1024];uint32_t n=0;if(LT_ICProvidersPublicAnswer(self->_providers,answer,1024,&n)!=LT_IC_OK)return LT_IC_ERROR;
+            NSString *text=[[NSString alloc]initWithBytes:answer length:n encoding:NSASCIIStringEncoding];
+            if(![self queueControl:0x73 body:text peer:peer endpoint:source])return LT_IC_LIMIT;
+            NSMutableDictionary *updated=[r mutableCopy];updated[@"answered"]=@(now);self->_discovered[peer]=updated;return LT_IC_OK;
+        }
+        uint8_t der[4096];uint32_t n=0;
+        if(LT_ICProvidersDecodeAnswer(body,length,der,4096,&n)!=LT_IC_OK){LTIPReport(self->_host,@"peer_key_rejected",@"");return LT_IC_ARGUMENT;}
+        uint64_t previous=[self->_records[peer][@"ticket"]unsignedLongLongValue];NSDictionary *snapshot=nil;
+        int32_t status=[self offerPeer:peer key:[NSData dataWithBytes:der length:n] endpoint:source snapshot:&snapshot];
+        if(status){LTIPReport(self->_host,@"peer_key_rejected",@"");return status;}
+        if(previous!=[snapshot[@"ticket"]unsignedLongLongValue])LTIPReport(self->_host,@"peer_offer_ready",[[NSString alloc]initWithData:peer encoding:NSASCIIStringEncoding]);
+        return LT_IC_OK;
+    }];
+}
 - (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort {
     if(!packet.length||packet.length>60000)return NO;NSData *data=[packet copy];BOOL ip2=data.length>=4&&!memcmp(data.bytes,"IP2:",4);
-    LT_WirePacket frame{};BOOL ack=!ip2&&LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&frame)==0&&frame.command==0x21;
-    if(!ip2&&!ack)return NO;
-    __block BOOL handled=ip2;NSData *address=[NSData dataWithBytes:&networkAddress length:4];
+    LT_WirePacket frame{};BOOL ack=NO;
+    if(!ip2){
+        if(LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&frame)!=0){LTIPReport(_host,@"datagram_rejected",@"");return YES;}
+        ack=(frame.command&255)==0x21;
+        if(!ack){LT_DEndpoint source{};memcpy(source.address,&networkAddress,4);source.port=hostPort;[self controlPacket:data frame:frame endpoint:source];return YES;}
+    }
+    __block BOOL handled=ip2||ack;NSData *address=[NSData dataWithBytes:&networkAddress length:4];
     (void)[self run:^int32_t{
         if(self->_closed)return LT_IC_NOT_READY;
         if(ack && [self active])handled=YES;
@@ -118,12 +193,21 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (int32_t)tick {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;[self expire];for(NSDictionary *r in self->_records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){if(![self room:lane.stats.pending])return LT_IC_LIMIT;int32_t result=[lane tick];if(result)return result;}}return LT_IC_OK;}];
 }
-- (NSDictionary *)takeOutbound {
-    __block NSDictionary *result=nil;(void)[self run:^int32_t{
-        if(self->_closed||!self->_order.count)return LT_IC_NOT_READY;
-        for(NSUInteger i=0;i<self->_order.count;i++){NSUInteger at=(self->_cursor+i)%self->_order.count;NSDictionary *r=self->_records[self->_order[at]];NSData *packet=[r[@"lane"] takeOutbound];if(packet){self->_cursor=(at+1)%self->_order.count;result=@{@"packet":packet,@"owner":r};break;}}return LT_IC_OK;
-    }];return result;
+- (BOOL)validWire:(NSDictionary *)record {
+    if(_closed||peerNow()>=[record[@"expires"]unsignedLongLongValue])return NO;
+    LTIPChatLane *lane=record[@"owner"][@"lane"];return lane?[lane outboundCurrent:record]:YES;
 }
+- (NSDictionary *)takeAvailable {
+    if(_closed)return nil;
+    while(_control.count&&![self validWire:_control.firstObject])[_control removeObjectAtIndex:0];
+    if(_control.count&&(_preferControl||!_order.count)){NSDictionary *packet=_control.firstObject;[_control removeObjectAtIndex:0];_preferControl=NO;return packet;}
+    for(NSUInteger i=0;i<_order.count;i++){NSUInteger at=(_cursor+i)%_order.count;NSDictionary *r=_records[_order[at]];NSDictionary *wire=[r[@"lane"]takeOutboundRecord];if(wire){_cursor=(at+1)%_order.count;_preferControl=YES;NSMutableDictionary *packet=[wire mutableCopy];packet[@"owner"]=r;return [packet copy];}}
+    if(_control.count){NSDictionary *packet=_control.firstObject;[_control removeObjectAtIndex:0];_preferControl=NO;return packet;}return nil;
+}
+- (NSDictionary *)takeOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{packet=[self takeAvailable];return LT_IC_OK;}];return packet;}
+- (NSDictionary *)peekOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{if(self->_leased && ![self validWire:self->_leased])self->_leased=nil;if(!self->_leased)self->_leased=[self takeAvailable];packet=self->_leased;return LT_IC_OK;}];return packet;}
+- (int32_t)finishOutbound:(NSDictionary *)packet {return [self run:^int32_t{if(!packet||packet!=self->_leased)return LT_IC_ARGUMENT;self->_leased=nil;return LT_IC_OK;}];}
+- (void)setDisplayName:(NSString *)name {NSString *copy=[name copy];(void)[self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;self->_displayName=copy;return LT_IC_OK;}];}
 - (int32_t)copyPublicKey:(uint8_t *)output capacity:(uint32_t)capacity length:(uint32_t *)length {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;return LT_ICProvidersPublicKey(self->_providers,output,capacity,length);}];
 }

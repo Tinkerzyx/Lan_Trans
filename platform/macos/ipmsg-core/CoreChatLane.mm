@@ -14,7 +14,7 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
     id<LTIPCoreHost> _host; // Immutable subscription, never the current facade.
     NSString *_peer;
     BOOL _closed;
-    NSMutableArray<NSData *> *_outbound;
+    NSMutableArray<NSDictionary *> *_outbound;
     NSUInteger _bytes;
 }
 @end
@@ -47,7 +47,9 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
         if(LT_ChatPeek(chat,&event,(uint8_t *)data.mutableBytes,n,&n)!=LT_C_OK){[self closeOnLane];return LT_IC_ERROR;}
         if(event.kind==LT_CHAT_SEND){
             if(_outbound.count>=128 || _bytes+n>4*1024*1024){[self closeOnLane];return LT_IC_LIMIT;}
-            [_outbound addObject:[data copy]];_bytes+=n;
+            BOOL message=n>=4&&!memcmp(data.bytes,"IP2:",4);uint64_t expires=nowMs()+10000;
+            if(message && LT_ChatPendingUntil(chat,event.packet,&expires)!=LT_C_OK){LT_ChatConsume(chat);continue;}
+            [_outbound addObject:@{@"packet":[data copy],@"expires":@(expires),@"message":@(message),@"id":@(event.packet)}];_bytes+=n;
         }else if(event.kind==LT_CHAT_INCOMING){
             NSString *text=[[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];
             if(!text){[self closeOnLane];return LT_IC_ERROR;}
@@ -108,10 +110,19 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
         auto status=LT_ChatTick(LT_ICChatState(self->_context.get()),nowMs());return status==LT_C_OK?[self drain]:mapped(status);
     }];
 }
-- (NSData *)takeOutbound {
-    __block NSData *packet=nil;
-    (void)[self run:^int32_t{if(self->_outbound.count){packet=self->_outbound.firstObject;self->_bytes-=packet.length;[self->_outbound removeObjectAtIndex:0];}return LT_IC_OK;}];return packet;
+- (BOOL)currentOnLane:(NSDictionary *)record {
+    if(_closed||!_context||nowMs()>=[record[@"expires"]unsignedLongLongValue])return NO;
+    if([record[@"message"]boolValue]){uint64_t until=0;return LT_ChatPendingUntil(LT_ICChatState(_context.get()),[record[@"id"]unsignedIntValue],&until)==LT_C_OK && nowMs()<until;}
+    return YES;
 }
+- (BOOL)outboundCurrent:(NSDictionary *)record {
+    __block BOOL valid=NO;(void)[self run:^int32_t{valid=[self currentOnLane:record];return LT_IC_OK;}];return valid;
+}
+- (NSDictionary *)takeOutboundRecord {
+    __block NSDictionary *packet=nil;
+    (void)[self run:^int32_t{while(self->_outbound.count){NSDictionary *r=self->_outbound.firstObject;self->_bytes-=[r[@"packet"]length];[self->_outbound removeObjectAtIndex:0];if([self currentOnLane:r]){packet=r;break;}}return LT_IC_OK;}];return packet;
+}
+- (NSData *)takeOutbound {return [self takeOutboundRecord][@"packet"];}
 - (LT_ChatStats)stats {
     __block LT_ChatStats state{};(void)[self run:^int32_t{if(self->_context)LT_ChatStatus(LT_ICChatState(self->_context.get()),&state);return LT_IC_OK;}];return state;
 }

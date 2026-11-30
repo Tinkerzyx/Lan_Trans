@@ -12,12 +12,15 @@
 #import "CoreChatLane.h"
 #import "CorePeerDirectory.h"
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
 #ifdef LANTRANS_IPCORE_TESTING
 #import "CoreTesting.h"
 #include <stdatomic.h>
 static _Atomic(uint64_t) completedTestCallbacks;
 #endif
 @interface MessageCenter (CoreParser)
+@property(assign) int udpSocket;
 - (void)parseReceivedAttachments:(NSString *)text to:(RecvMessage *)message;
 - (void)processReceiveMessageBuffer:(char *)buffer length:(ssize_t)length from:(struct sockaddr_in)address;
 @end
@@ -195,6 +198,7 @@ static int32_t prepare(LTIPFacade *host,const uint8_t *testPath,uint32_t testLen
         host.providers=value; value=NULL;
         host.chatLane=[[LTIPPeerDirectory alloc]initWithProviders:host.providers host:host.subscription];
         host.engine.lt_chatLane=host.chatLane;
+        [host.chatLane setDisplayName:host.config.userName];
         if(!host.chatLane){[host close];return LT_IC_ERROR;}
         if(![host append:LT_IC_PREPARED code:@"providers_ready" text:@"" peer:@"" status:0 metadata:nil]){[host close];return LT_IC_LIMIT;}
         return LT_IC_OK;
@@ -226,7 +230,7 @@ int32_t LT_ICSetProfile(LT_IPCore *core,const uint8_t *name,uint32_t length) {
         LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;
         NSString *value=[[NSString alloc]initWithBytes:name length:length encoding:NSUTF8StringEncoding];
         if(!value || [value rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location!=NSNotFound)return LT_IC_ARGUMENT;
-        host.config.userName=value;return LT_IC_OK;
+        host.config.userName=value;[host.chatLane setDisplayName:value];return LT_IC_OK;
     });
 }
 int32_t LT_ICCopyEntryProfile(LT_IPCore *core,uint8_t *output,uint32_t capacity,uint32_t *length) {
@@ -404,7 +408,22 @@ int32_t LT_ICTestAddUser(LT_IPCore *core){
 int32_t LT_ICTestOutput(LT_IPCore *core,LT_ICPeerOffer *peer,uint8_t *output,uint32_t capacity,uint32_t *length){
     if(peer)memset(peer,0,sizeof(*peer));if(length)*length=0;
     if(!core||!peer||!output||capacity!=60000||!length)return LT_IC_ARGUMENT;
-    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSDictionary *record=[host.chatLane takeOutbound];if(!record)return LT_IC_EMPTY;NSData *packet=record[@"packet"];if(packet.length>capacity)return LT_IC_LIMIT;copyOffer(record[@"owner"],peer);memcpy(output,packet.bytes,packet.length);*length=(uint32_t)packet.length;return LT_IC_OK;});
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;if([host.engine lt_transportPumping])return LT_IC_BUSY;NSDictionary *record=[host.chatLane takeOutbound];if(!record)return LT_IC_EMPTY;NSData *packet=record[@"packet"];if(packet.length>capacity)return LT_IC_LIMIT;copyOffer(record[@"owner"],peer);memcpy(output,packet.bytes,packet.length);*length=(uint32_t)packet.length;return LT_IC_OK;});
+}
+int32_t LT_ICTestStartLoopback(LT_IPCore *core,uint16_t *port){
+    if(port)*port=0;if(!core||!port)return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
+        if([host.engine lt_transportPumping] || host.engine.udpSocket!=-1)return LT_IC_BUSY;
+        int socketFD=socket(AF_INET,SOCK_DGRAM,0);if(socketFD<0)return LT_IC_ERROR;
+        int bufferSize=131072;if(setsockopt(socketFD,SOL_SOCKET,SO_SNDBUF,&bufferSize,sizeof(bufferSize))<0||setsockopt(socketFD,SOL_SOCKET,SO_RCVBUF,&bufferSize,sizeof(bufferSize))<0){close(socketFD);return LT_IC_ERROR;}
+        struct sockaddr_in local={0};local.sin_family=AF_INET;local.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+        socklen_t length=sizeof(local);
+        if(bind(socketFD,(struct sockaddr *)&local,sizeof(local))<0 || getsockname(socketFD,(struct sockaddr *)&local,&length)<0){close(socketFD);return LT_IC_ERROR;}
+        host.engine.udpSocket=socketFD;
+        if(![host.engine lt_beginPump] || ![host.engine lt_startWorker:@selector(udpServerThread:) withObject:nil]){[host close];return LT_IC_ERROR;}
+        *port=ntohs(local.sin_port);return LT_IC_OK;
+    });
 }
 int32_t LT_ICTestDatagram(LT_IPCore *core,const uint8_t *packet,uint32_t length,const uint8_t *address,uint32_t an,uint16_t port){
     if(!core||!packet||!length||length>60000||!address||an!=4)return LT_IC_ARGUMENT;

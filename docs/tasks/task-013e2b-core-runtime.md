@@ -57,3 +57,7 @@ R3修正4e55f8f及B3A fe8468f5已正式接收/精确双端CI success。当前[B3
 ## B3B2A对端确认与多联系人控制
 
 B3B1已正式接收/CI46451331159双端success。当前[B3B2A](../reviews/task-013e2b3b2a-peer-control.md)接同Store有界多peer目录、进程内不复用ticket/指纹确认、端点/key冲突、系统随机起始包号、总输出预算/目标轮询及实验C控制接口，本机全通过待审/新CI。下一MacB3B2B原发现GETPUBKEY/明确确认入口到真实socket发送及tick、I/O/配置用户表状态，再B4原UI；Start仍关，不把仅控制接口当整个B3B2完成，用户无需操作。
+
+## B3B2B发现/密钥交换与原socket pump
+
+B3B2A已正式接收、CI46465035103双端success。当前[B3B2B](../reviews/task-013e2b3b2b-discovery-pump.md)已接原入口发现/key exchange到Offer及原udpSocket注册pump/tick，实际回环加密往返/长正文/重试/回执/非阻塞退出与背压期限通过，旧Chat完整基线保持；待审/新CI。公开Start仍关，测试绑定仅测试archive。下一B3B2C生产启动/周期上下线/接收节流及状态收口，再B4原UI和有界实体任务；非Win实机互通或整个13E2完成。

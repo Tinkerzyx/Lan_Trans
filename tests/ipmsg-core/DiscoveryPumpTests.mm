@@ -1,0 +1,80 @@
+#import <Cocoa/Cocoa.h>
+#import "CorePeerDirectory.h"
+#import "CoreRuntime.h"
+#import "MessageCenter.h"
+#include "CoreTesting.h"
+#include "platform/macos/ChatStore.h"
+#include "shared/engine/WirePacket.h"
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <poll.h>
+#include <unistd.h>
+#include <errno.h>
+#include <chrono>
+#include <algorithm>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <vector>
+#include <string>
+#include <cstring>
+#include <iostream>
+using Bytes=std::vector<uint8_t>;
+static void check(bool ok,const char *why){if(!ok){std::cerr<<"FAIL "<<why<<'\n';std::exit(1);}}
+static const uint8_t *span(const std::string &s){return reinterpret_cast<const uint8_t *>(s.data());}
+static uint64_t clockMs(){return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());}
+struct UDP {int fd=-1;uint16_t port=0;std::vector<Bytes> observed;
+ UDP(){fd=socket(AF_INET,SOCK_DGRAM,0);check(fd>=0,"Fixture UDP socket");int size=262144;check(!setsockopt(fd,SOL_SOCKET,SO_RCVBUF,&size,sizeof(size))&&!setsockopt(fd,SOL_SOCKET,SO_SNDBUF,&size,sizeof(size)),"Fixture socket capacity");sockaddr_in address{};address.sin_family=AF_INET;address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);check(!bind(fd,(sockaddr *)&address,sizeof(address)),"Fixture loopback bind");socklen_t n=sizeof(address);check(!getsockname(fd,(sockaddr *)&address,&n),"Fixture port");port=ntohs(address.sin_port);}
+ ~UDP(){if(fd>=0)close(fd);}UDP(const UDP&)=delete;
+ void send(const Bytes &b,uint16_t target){sockaddr_in to{};to.sin_family=AF_INET;to.sin_addr.s_addr=htonl(INADDR_LOOPBACK);to.sin_port=htons(target);check(sendto(fd,b.data(),b.size(),0,(sockaddr *)&to,sizeof(to))==(ssize_t)b.size(),"Fixture datagram send");}
+ Bytes receive(uint16_t sourcePort,const std::function<bool(const Bytes &)> &match){auto end=clockMs()+5000;while(clockMs()<end){pollfd p{fd,POLLIN,0};int timeout=int(std::max<int64_t>(1,int64_t(end)-int64_t(clockMs())));int result=poll(&p,1,timeout);if(result<0&&errno==EINTR)continue;check(result>0,"Loopback datagram deadline");Bytes b(65536);sockaddr_in source{};socklen_t n=sizeof(source);ssize_t used=recvfrom(fd,b.data(),b.size(),MSG_DONTWAIT,(sockaddr *)&source,&n);if(used<0&&(errno==EAGAIN||errno==EINTR))continue;check(used>0&&ntohs(source.sin_port)==sourcePort&&source.sin_addr.s_addr==htonl(INADDR_LOOPBACK),"Actual source endpoint");b.resize(size_t(used));observed.push_back(b);if(match(b))return b;}check(false,"Receive timeout");return {};}
+};
+static Bytes v1(const std::string &peer,uint32_t command,const std::string &body){auto s="1:700:"+peer+":PEER:"+std::to_string(command)+":"+body;Bytes b(s.begin(),s.end());b.push_back(0);return b;}
+static bool mode(const Bytes &b,uint32_t want){LT_WirePacket p{};return !LT_WireParseV1(b.data(),uint32_t(b.size()),&p)&&(p.command&255)==want;}
+static std::string body(const Bytes &b){LT_WirePacket p{};check(!LT_WireParseV1(b.data(),uint32_t(b.size()),&p),"Parse v1 response");return std::string(reinterpret_cast<const char *>(b.data()+p.body.offset),p.body.length);}
+static bool ip2(const Bytes &b){return b.size()>=4&&!memcmp(b.data(),"IP2:",4);}
+static std::string event(LT_IPCore *core,const std::string &code){auto end=clockMs()+5000;while(clockMs()<end){LT_ICEvent2 e{};uint32_t n=0;Bytes bytes(65536);int32_t s=LT_ICRead2(core,&e,bytes.data(),65536,&n);if(s==LT_IC_EMPTY){usleep(1000);continue;}check(!s,"Read event");std::string c(reinterpret_cast<const char *>(bytes.data()),e.code_length),text(reinterpret_cast<const char *>(bytes.data()+e.code_length),e.text_length);if(c=="chat_authenticated")check(e.kind==LT_IC_MESSAGE&&e.status==LT_IC_OK&&e.peer_length==68,"Semantic verified message status");check(!LT_ICPop2(core,e.generation,e.sequence),"Consume event");if(c==code)return text;}check(false,("Event deadline "+code).c_str());return {};}
+static Bytes peerEvents(LT_Chat *peer,std::string *text=nullptr){LT_ChatEvent e{};uint32_t n=0;Bytes wire;while(!LT_ChatPeek(peer,&e,nullptr,0,&n)){Bytes b(n);check(!LT_ChatPeek(peer,&e,b.data(),n,&n),"Peer event");if(e.kind==LT_CHAT_SEND)wire=b;if(e.kind==LT_CHAT_INCOMING&&text)text->assign(reinterpret_cast<const char *>(b.data()),b.size());LT_ChatConsume(peer);}return wire;}
+@interface MessageCenter (PumpProbe)
+@property(assign) int udpSocket;
+- (ssize_t)lt_sendRaw:(NSData *)packet to:(const struct sockaddr_in *)destination;
+@end
+@interface PumpHost : NSObject <LTIPCoreHost>
+@property(assign) NSUInteger failures,timeouts;
+@end
+@implementation PumpHost
+- (BOOL)coreNetworkReady{return NO;}
+- (NSString *)coreHostName{return @"TEST";}
+- (uint32_t)coreIPv4Address{return 0;}
+- (void)coreReport:(NSString *)code text:(NSString *)text{(void)text;if([code isEqualToString:@"udp_send_failed"])self.failures++;if([code isEqualToString:@"chat_timeout"])self.timeouts++;}
+- (void)coreReceivedMessage:(RecvMessage *)message{(void)message;abort();}
+@end
+@interface BackpressureCenter : MessageCenter
+@property(assign) BOOL busy,fail;
+@property(strong) NSMutableArray<NSData *> *attempts;
+@end
+@implementation BackpressureCenter
+- (ssize_t)lt_sendRaw:(NSData *)packet to:(const struct sockaddr_in *)destination{(void)destination;[self.attempts addObject:[packet copy]];if(self.busy){errno=EAGAIN;return -1;}if(self.fail){errno=EIO;return -1;}return (ssize_t)packet.length;}
+@end
+int main(){@autoreleasepool{
+ char temp[]="/tmp/lantrans-discovery-pump.XXXXXX";check(mkdtemp(temp),"Test root");char *canonical=realpath(temp,nullptr);check(canonical,"Resolve root");std::string root(canonical);free(canonical);auto path=root+"/keys";
+ LT_IPCore *core=nullptr;check(!LT_ICCreate(&core)&&!LT_ICTestPrepare(core,span(path),uint32_t(path.size())),"Test-only prepared core");
+ const std::string name="LanTrans loopback";check(!LT_ICSetProfile(core,span(name),uint32_t(name.size())),"Profile flows to serialized discovery");uint16_t macPort=0;check(!LT_ICTestStartLoopback(core,&macPort)&&macPort,"Original UDP worker and registered pump on temporary loopback port");
+ UDP remote,badSource;auto peerToken="LT3-"+std::string(64,'b'),localToken="LT3-"+std::string(64,'a');LT_CKey *rawKey=nullptr;check(!LT_MacCryptoKeyGenerate(&rawKey),"Ephemeral peer");lt_chat::Key peerKey(rawKey,LT_MacCryptoKeyFree);auto peerDer=lt_chat::exportPublic(peerKey.get());auto answer=lt_chat::publicAnswer(peerKey.get(),0x40500004);answer.replace(0,8,"65920006");
+ remote.send(v1(peerToken,0x72,"40500004"),macPort);event(core,"key_without_discovery");
+ remote.send(v1(peerToken,0x03c00001,"Synthetic peer"),macPort);remote.receive(macPort,[](const Bytes &b){return mode(b,0x72);});
+ remote.send(v1(peerToken,0x72,"65920006"),macPort);auto publicReply=remote.receive(macPort,[](const Bytes &b){return mode(b,0x73);});auto publicBody=body(publicReply);auto macPublic=lt_chat::parsePublicAnswer(span(publicBody),uint32_t(publicBody.size()));auto macDer=lt_chat::exportPublic(macPublic.get());uint32_t n=0;check(LT_ICCopyPublicKey(core,nullptr,0,&n)==LT_IC_BUFFER,"Own public size");Bytes actual(n);check(!LT_ICCopyPublicKey(core,actual.data(),n,&n)&&actual==macDer,"Key exchange uses same Store-owned public key");
+ bool sawProfile=false;for(const auto &b:remote.observed)if(mode(b,3)&&body(b)==name)sawProfile=true;check(sawProfile,"Original receive pipeline returns serialized LanTrans profile");
+ badSource.send(v1(peerToken,0x73,answer),macPort);event(core,"key_without_discovery");remote.send(v1(peerToken,0x73,"40500004:10001-00"),macPort);event(core,"peer_key_rejected");uint32_t pending=0,configured=0;check(!LT_ICPeerCounts(core,&pending,&configured)&&!pending&&!configured,"Wrong source/bad key create no proposal");
+ remote.send(v1(peerToken,0x73,answer),macPort);check(event(core,"peer_offer_ready")==peerToken,"Actual discovered key creates explicit proposal event");LT_ICPeerOffer offer{};check(!LT_ICPeerAt(core,0,&offer)&&!offer.known&&!offer.configured&&offer.port==remote.port,"Wire endpoint retained, not auto-trusted");auto fingerprint=lt_chat::fingerprint(peerDer);check(!memcmp(offer.fingerprint,fingerprint.data(),64),"Offered fingerprint matches actual peer key");
+ const std::string fromMac="hello through original socket";check(LT_ICSendTextTo(core,span(peerToken),68,span(fromMac),uint32_t(fromMac.size()))==LT_IC_NOT_READY,"No encrypted chat before explicit consent");check(!LT_ICConfirmPeer(core,offer.peer,68,offer.ticket,offer.fingerprint,64),"Explicit fixture fingerprint confirmation");
+ LT_DEndpoint macEndpoint{{127,0,0,1},macPort};LT_Chat *rawChat=nullptr;check(!LT_ChatCreate(span(peerToken),68,span(localToken),68,span("PEER"),4,&macEndpoint,peerKey.get(),macPublic.get(),800,0,&rawChat),"Existing independent peer state");std::unique_ptr<LT_Chat,decltype(&LT_ChatFree)> peer(rawChat,LT_ChatFree);auto epoch=clockMs();auto now=[&](){return clockMs()-epoch;};
+ check(!LT_ICSendTextTo(core,span(peerToken),68,span(fromMac),uint32_t(fromMac.size())),"Queue outgoing text");auto first=remote.receive(macPort,ip2);auto retry=remote.receive(macPort,ip2);check(first==retry,"Registered tick retries exact retained envelope over original socket");check(!LT_ChatReceive(peer.get(),retry.data(),uint32_t(retry.size()),&macEndpoint,now()),"Peer opens original-socket envelope");std::string received;auto ack=peerEvents(peer.get(),&received);check(received==fromMac&&!ack.empty(),"Peer receives complete text and creates receipt");remote.send(ack,macPort);event(core,"chat_delivered");
+ std::string large(16384,'x');uint32_t packet=0;check(!LT_ChatSend(peer.get(),span(large),uint32_t(large.size()),now(),&packet),"Peer seals maximum chat body");auto incoming=peerEvents(peer.get());remote.send(incoming,macPort);check(event(core,"chat_authenticated")==large,"Original nonblocking receive preserves full authenticated maximum body");auto macAck=remote.receive(macPort,[](const Bytes &b){return mode(b,0x21);});check(!LT_ChatReceive(peer.get(),macAck.data(),uint32_t(macAck.size()),&macEndpoint,now()),"Original pump returns real receipt");peerEvents(peer.get());LT_ChatStats stats{};check(!LT_ChatStatus(peer.get(),&stats)&&!stats.pending,"Peer confirms delivery");
+ auto stopping=clockMs();check(!LT_ICStop(core)&&clockMs()-stopping<5000,"Stop cancels pump and waits real UDP worker");LT_ICFree(core); // A separate explicit bind proves the old descriptor/port is released.
+ int proof=socket(AF_INET,SOCK_DGRAM,0);sockaddr_in closed{};closed.sin_family=AF_INET;closed.sin_addr.s_addr=htonl(INADDR_LOOPBACK);closed.sin_port=htons(macPort);check(proof>=0&&!bind(proof,(sockaddr *)&closed,sizeof(closed)),"Original listening port released");close(proof);
+ // Deterministic errno seam in a test subclass: no production override API.
+ auto fakePath=root+"/fake";LT_ICProviders *p=nullptr;const char *reason=nullptr;check(!LT_ICProvidersCreateTest(span(fakePath),uint32_t(fakePath.size()),&p,&reason),"Separate isolated provider for errno test");PumpHost *host=[PumpHost new];LTIPPeerDirectory *directory=[[LTIPPeerDirectory alloc]initWithProviders:p host:host];LT_DEndpoint endpoint{{127,0,0,1},remote.port};NSData *token=[NSData dataWithBytes:span(peerToken) length:68],*der=[NSData dataWithBytes:peerDer.data() length:peerDer.size()];NSDictionary *snapshot=nil;check(![directory offerPeer:token key:der endpoint:endpoint snapshot:&snapshot]&&![directory confirmPeer:token ticket:[snapshot[@"ticket"]unsignedLongLongValue] fingerprint:snapshot[@"fingerprint"]],"Fixture-only configured directory");
+ BackpressureCenter *fake=[BackpressureCenter new];fake.attempts=[NSMutableArray new];fake.lt_runtime=[[LTIPRuntime alloc]initWithHost:host generation:1];fake.lt_chatLane=directory;fake.lt_host=host;fake.udpSocket=socket(AF_INET,SOCK_DGRAM,0);check(fake.udpSocket>=0,"Owned fake-send descriptor");NSData *text=[@"retained" dataUsingEncoding:NSUTF8StringEncoding];check(![directory sendToPeer:token text:text],"Queued frame for errno seam");NSDictionary *lease=[directory peekOutbound];fake.busy=YES;check([fake lt_pumpTransport]==LT_IC_BUSY&&[directory peekOutbound]==lease&&!host.failures,"EAGAIN retains exact lease without reporting delivery/failure");fake.busy=NO;check([fake lt_pumpTransport]==LT_IC_OK&&fake.attempts.count>=2&&[fake.attempts[0] isEqual:fake.attempts[1]],"Retry sends exact same retained bytes");check(![directory sendToPeer:token text:text],"Fatal-error fixture");fake.fail=YES;check([fake lt_pumpTransport]==LT_IC_ERROR&&host.failures==1&&![directory peekOutbound],"Permanent send error reported and does not wedge lease");fake.fail=NO;check(![directory sendToPeer:token text:text],"Expiry fixture");fake.busy=YES;check([fake lt_pumpTransport]==LT_IC_BUSY,"Hold actual leased packet under backpressure");NSUInteger attempts=fake.attempts.count;auto expiry=clockMs()+10100;while(clockMs()<expiry)usleep(10000);fake.busy=NO;check([fake lt_pumpTransport]==LT_IC_OK&&fake.attempts.count==attempts&&host.timeouts>0&&![directory peekOutbound],"Timed-out packet is never sent later after EAGAIN clears");[fake shutdownServer];[directory stop];fake.lt_chatLane=nil;fake.lt_host=nil;fake.lt_runtime=nil;LT_ICProvidersFree(p);std::filesystem::remove_all(root);
+ std::cout<<"PASS B3B2B discovery/pump: original UDP discovery/key exchange, explicit proposal/confirmation, encrypted socket retry/receipt/max-body reply, nonblocking shutdown, EAGAIN lease and fatal error; loopback only\n";
+}return 0;}

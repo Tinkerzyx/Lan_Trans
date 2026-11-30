@@ -113,3 +113,9 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 `tests/protocol/v1-packets.txt` 为从现有编码规则和独立对端测试构造的七个固定 hex 样本，**不是 Windows 抓包**：发现、多 NUL 元数据、中文表情/冒号/换行、回执、图片 offer、文件请求、目录请求、uint32 边界。C++ 测试还验证逐字节截断、坏数字、溢出、空字段、空指针和失败输出清零。检查不依赖完整 Xcode。
 
 同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。共享实现已有基础编解码、发现、密码学与文本会话；Windows 参考和 Mac 反向输入由 tests/export-crypto.ps1 验证，附件目录流向量后续独立安排。任务 4/5 的真实双机定向发现/重复启动身份及任务 8 一次真实双向加密文本已验收；广播、长期恢复和真实文件互传仍未验收，不宣告协议合同已全部完成。
+
+## B3B2B原Mac内核接线证据
+
+发现/公钥交换仍沿用现有v1：GETPUBKEY mode0x72 body为hex能力；ANSPUBKEY mode0x73 body为`cap:10001-`后512个hex模数字符（RSA2048），已有codec现由ChatStore辅助函数供旧MacSession及原内核适配共用。新适配仅声明原chat能力0x40500004/发现0x03c00000，接收兼容Win完整能力额外位，不据此开放其他套件/文件。来源端点取实际recvfrom，发现和key reply不是认证消息，仍走明确指纹确认。
+
+原UDP收包/同socket pump已以临时回环对端验证密文、既有Chat语义、同封装重试及v1 receipt，不改变其wire字段。LT_ChatPendingUntil是本地只读C接口，控制队列/租约期限也只在本地；不把它或160字节peer快照作为网络格式。公开生产Start未开启，证据与未测边界见 [B3B2B回执](reviews/task-013e2b3b2b-discovery-pump.md)，不是实体Windows/Mac通过。

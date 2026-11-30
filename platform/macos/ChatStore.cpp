@@ -37,6 +37,33 @@ std::string filename(const std::string &token){require(token.size()==68&&token.s
 }
 std::vector<uint8_t> exportPublic(const LT_CKey *key){uint32_t n=0;require(!LT_MacCryptoKeyExport(key,0,nullptr,0,&n),"storage_crypto_failed");std::vector<uint8_t> out(n);require(!LT_MacCryptoKeyExport(key,0,out.data(),n,&n),"storage_crypto_failed");return out;}
 std::string fingerprint(const std::vector<uint8_t> &der){uint8_t digest[32];require(CC_SHA256(der.data(),static_cast<CC_LONG>(der.size()),digest),"storage_crypto_failed");std::string result;for(auto b:digest){result+="0123456789abcdef"[b>>4];result+="0123456789abcdef"[b&15];}return result;}
+namespace {
+uint32_t publicHex(const std::string &s){
+ require(!s.empty()&&s.size()<=8,"public_invalid");uint32_t n=0;
+ for(char c:s){if(c>='A'&&c<='F')c=static_cast<char>(c-'A'+'a');
+  const auto at=std::string("0123456789abcdef").find(c);require(at<16,"public_invalid");n=(n<<4)|static_cast<uint32_t>(at);
+ }return n;
+}
+}
+bool publicRequestSupported(const uint8_t *p,uint32_t n){
+ if(!p||!n||n>8)return false;
+ try{return (publicHex(std::string(reinterpret_cast<const char *>(p),n))&0x40100004)==0x40100004;}catch(...){return false;}
+}
+Key parsePublicAnswer(const uint8_t *p,uint32_t n){
+ require(p&&n&&n<=1024,"public_invalid");const std::string body(reinterpret_cast<const char *>(p),n);
+ const auto colon=body.find(':'),dash=body.find('-');require(colon!=std::string::npos&&dash!=std::string::npos&&dash>colon,"public_invalid");
+ require((publicHex(body.substr(0,colon))&0x40100004)==0x40100004,"public_capability_unsupported");
+ require(publicHex(body.substr(colon+1,dash-colon-1))==65537,"public_invalid");
+ const auto text=body.substr(dash+1);require(text.size()==512,"public_invalid");
+ std::vector<uint8_t> der={0x30,0x82,1,0x0a,2,0x82,1,1,0};
+ for(size_t i=0;i<text.size();i+=2)der.push_back(static_cast<uint8_t>(publicHex(text.substr(i,2))));
+ der.insert(der.end(),{2,3,1,0,1});LT_CKey *key=nullptr;
+ require(!LT_MacCryptoKeyImport(der.data(),static_cast<uint32_t>(der.size()),0,&key),"public_invalid");return Key(key,LT_MacCryptoKeyFree);
+}
+std::string publicAnswer(const LT_CKey *key,uint32_t capabilities){
+ require(capabilities==0x40500004||capabilities==0x41d00004,"public_capability_unsupported");uint8_t modulus[256];require(lt_crypto::backend::keyInfo(key,modulus),"storage_public_export_failed");
+ std::string out=capabilities==0x40500004?"40500004:10001-":"41d00004:10001-";for(auto b:modulus){out+="0123456789abcdef"[b>>4];out+="0123456789abcdef"[b&15];}return out;
+}
 Store::Store(const std::string &path){
  try {
   bool created=false;directory=openDirectoryPath(path,created);Sensitive der;const bool exists=read(directory,"private.der",der);

@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：B3B1完整1720faf1已正式接收、CI46451331159双端success。当前[B3B2A确认/多peer控制](reviews/task-013e2b3b2a-peer-control.md)已实现同Store有界目录、票据/指纹确认、系统随机包号、总输出预算与实验C控制，本机全通过待审/新CI；原发现GETPUBKEY/明确确认入口/真实socket发送和tick、I/O及配置用户表归属仍待B3B2B，再B4原LanTrans界面。Start关闭，B3B2/B3/13E2整体未完成，待审继续独立实施、阻塞优先修。
+最新任务13路线：B3B2A完整522f03bc已正式接收、CI46465035103双端success。当前[B3B2B原发现/交换与socket pump](reviews/task-013e2b3b2b-discovery-pump.md)实现并通过实际合成UDP回环/密文重试回执/16KiB/退出和期限检查，旧Chat完整回归通过，待审/新CI。公开生产Start仍关，默认启动/广播/联系人状态与接收节流待B3B2C，再B4原LanTrans UI和实体任务；无用户/Windows操作，B3/13E2整体未完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

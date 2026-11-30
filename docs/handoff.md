@@ -1047,3 +1047,15 @@ R3 P2修正4e55f8f独立提交/上传原PR#31后，B3未提交改动从定向sta
 完整新SHA/Issue/PR由发布正文固定，交Windows代码审阅端/新CI；这仅B3B2A，原发现GETPUBKEY/自动Offer/确认UI/原socket pump及tick、真实I/O与Config/Users归属仍待B3B2B，再B4原UI。目录内部方法供未来worker使用，不可反向同步调用core公共门面，关闭顺序runtime→目录子lane→Store保持。用户无操作任务，待审继续独立实施、阻塞优先修，13E2整体未完成。
 
 B3B2A提交前补查：接近满队列的v1回执不需要出包预留，调整lane与目录一致按0槽处理；确定性注入127个重复包排ACK后，再注入真实对端回执，断言delivery仍更新、127个原包保留，防止背压误关会话。完整同入口再次退出0，计入本次新回归；无新增网络验证。
+
+## 13E2B3B2B发现/公钥交换与原socket（2026-11-30，America/Los_Angeles）
+
+用户告知已验收且必须下一步；实际读Issue#36 Windows正式接收522f03bc，核CI46465035103同SHA、双job success，在codex/task-013e2b3b2b-discovery-pump实施。原UDP入口路由现代发现/GETPUBKEY/ANSPUBKEY到目录及Offer，拒错源/无发现/坏key、不自动信任；旧MacSessionEngine公钥codec移到ChatStore供两路径共用，未用旧session代跑网络。
+
+原MessageCenter新增注册runtime周期pump，通过同udpSocket非阻塞发包、EAGAIN租约保留、永久失败报告、tick/回执复用Chat。Shared新增只读pending期限，出包/租约在receipt或超时后不再补发，无另套重试状态；原recv MSG_DONTWAIT、65536 buffer/60000入口上限。现代网络不落原Config/Users/旧CryptoManager业务分支，配置名复制目录actor。公开生产Start仍关，127.0.0.1:0绑定只在测试构建API。
+
+实际check-ipmsg-core.sh退出0，新真实临时UDP测试：原线程完成发现和双向key exchange、profile回复、显式确认前不可chat，密文实际发送/同封装1秒重试/回执，peer16384字节正文到真实V2及ACK、Stop端口释放；子类errno seam的EAGAIN同租约/永久失败/持续十秒背压超时后绝不补发通过。全旧内核基线保持，92源/nm/语法/diff通过。新增Shared只读C API是本地传输合同，不改wire格式/Windows native ABI。
+
+实际复用build/crypto-python执行check-macos-chat.sh退出0（旧独立Python/双Mac进程/存储信任重启/诊断/CLI完整回归）。默认Xcode Python缺cryptography及初次NSData分配方法编译错误已解决；未装依赖/改策略。测试都是临时Store/合成对端/回环，未读用户身份Store或启动应用/广播LAN/操作Windows端；版本及三个原tests/files修改未提交。
+
+完整新SHA/Issue/PR见发布正文；Windows审代码/Shared只读接口及精确CI。下一MacB3B2C生产启动/单监听与失败回滚、周期上线退出/联系人状态/接收节流，再B4原LanTrans UI，之后实体和附件/12E2/13F。B3B2/B3/13E2仍不整体标完成，用户无操作任务。

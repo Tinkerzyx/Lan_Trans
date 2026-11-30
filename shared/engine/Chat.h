@@ -39,6 +39,11 @@ int32_t LT_ChatTick(LT_Chat *,uint64_t now_ms);
 int32_t LT_ChatPeek(const LT_Chat *,LT_ChatEvent *,uint8_t *bytes,uint32_t capacity,uint32_t *written);
 int32_t LT_ChatConsume(LT_Chat *);
 int32_t LT_ChatStatus(const LT_Chat *,LT_ChatStats *);
+/* Read-only transport deadline for an outstanding encrypted SEND packet.
+   Missing/delivered/expired at the state clock: ARGUMENT and *until_ms=0.
+   Caller also compares a returned deadline with its monotonic clock; this read
+   does not advance time. Same started+10000 window as Receive/Tick. */
+int32_t LT_ChatPendingUntil(const LT_Chat *,uint32_t packet,uint64_t *until_ms);
 int32_t LT_ChatValidText(const uint8_t *,uint32_t length);
 #ifdef __cplusplus
 }
