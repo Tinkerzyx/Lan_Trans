@@ -25,3 +25,12 @@ xcrun swiftc -target arm64-apple-macosx12.0 -Xcc -DLANTRANS_IPCORE_TESTING \
     -Xlinker -ObjC -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit -lc++ \
     -o build/ipmsg-core/providers-test
 build/ipmsg-core/providers-test
+
+stage="$(cat build/ipmsg-core/latest-stage.txt)"
+xcrun clang -arch arm64 -fobjc-arc -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -I "$stage/src" -I platform/macos/ipmsg-core -include platform/macos/ipmsg-core/CoreNames.h \
+    -c tests/ipmsg-core/RuntimeTests.m -o build/ipmsg-core/runtime-test.o
+xcrun clang++ -arch arm64 -mmacosx-version-min=12.0 build/ipmsg-core/runtime-test.o \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/runtime-test
+build/ipmsg-core/runtime-test

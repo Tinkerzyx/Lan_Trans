@@ -8,6 +8,7 @@
 #import "UserInfo.h"
 #import "UserManager.h"
 #import "Config.h"
+#import "CoreRuntime.h"
 #include <string.h>
 #ifdef LANTRANS_IPCORE_TESTING
 #import "CoreTesting.h"
@@ -38,6 +39,7 @@ static int32_t run(int32_t (^operation)(void)) {
 @interface LTIPFacade : NSObject
 @property(strong) MessageCenter *engine;
 @property(strong) Config *config;
+@property(strong) LTIPRuntime *runtime;
 @property(strong) UserManager *users;
 @property(strong) LTIPSubscription *subscription;
 @property(strong) NSLock *admission;
@@ -61,7 +63,10 @@ static __weak LTIPFacade *preparedOwner;
 - (void)close {
     [self.admission lock];self.admissionClosed=YES;[self.admission unlock];
     if(!self.closed) ++self.generation;
-    self.closed=YES; self.engine.lt_host=nil;
+    self.closed=YES;
+    [self.runtime stopAndWait]; // No delayed task can use Config/users after this barrier.
+    self.engine.lt_host=nil;
+    self.engine.lt_runtime=nil;self.runtime=nil;
     self.users.lt_usersChanged=nil;[self.users removeAllUsers];
     [self.engine lt_bindContext:nil users:nil];self.users=nil;self.config=nil;
     [self.events removeAllObjects]; self.eventBytes=0;
@@ -145,6 +150,8 @@ int32_t LT_ICCreate(LT_IPCore **out) {
         host.generation=1;host.nextSequence=1;host.admission=[NSLock new];
         host.subscription=[[LTIPSubscription alloc]initWithOwner:host generation:host.generation];
         host.engine.lt_host=host.subscription;
+        host.runtime=[[LTIPRuntime alloc]initWithHost:host.subscription generation:host.generation];
+        host.engine.lt_runtime=host.runtime;
         host.config=[Config new];host.users=[UserManager new];
         [host.engine lt_bindContext:host.config users:host.users];
         LTIPSubscription *ticket=host.subscription;

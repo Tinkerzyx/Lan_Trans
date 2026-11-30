@@ -77,3 +77,7 @@ UserManager原全局NSNotification改为会话自己的usersChanged块，块捕�
 新增SetProfile只接受有界UTF8显示名（拒控制字符），不能覆盖身份；CopyEntryProfile调用真正原makeEntryMessageData编码，不发送报文。它是便于后续接LanTrans显示名的入口，当前可离线核对。生产Prepare前如身份尚未绑定，输出也不能当作可直接发送的完整认证发现包。配置只内存保存，不冒称持久用户偏好已经接入。
 
 B2当前只完成配置/联系人/引擎对象归属，不是原线程生命周期完成。原performSelectorInBackground、dispatch_after、重试NSTimer和附件timer仍由Start门槛挡住；下一代码段须把原任务实际启动/停止/取消与订阅票据相连，原socket的退出/等待须单独验证，然后B3密码学与B4界面。禁止把ready置YES跳过此剩余工作。
+
+### B2延迟发现任务（R1）
+
+原5秒补发和随机ANSENTRY使用每实例LTIPRuntime（dispatch timer source），待执行/执行中合计64任务、登记与Stop竞争有关闭屏障。Facade在断Config/Users/Store前取消待执行任务并等待执行中的原块，任务带创建时不可变宿主订阅；工作块不允许同步回调C门面或从自身Stop。详见 `docs/reviews/task-013e2b2-delayed-runtime.md`。生产Start仍关闭；原UDP/TCP/连接/下载线程以及重试/附件NSTimer尚未全部接管，不能据两处延迟任务的取消测试宣称B2完成。

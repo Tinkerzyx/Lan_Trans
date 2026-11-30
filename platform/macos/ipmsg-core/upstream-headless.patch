@@ -1,12 +1,15 @@
 --- a/MessageCenter.h
 +++ b/MessageCenter.h
-@@ -9,0 +10 @@
+@@ -9,0 +10,2 @@
 +#import "CoreHost.h"
-@@ -10,0 +12,2 @@
++#import "CoreRuntime.h"
+@@ -10,0 +13,2 @@
 +@class Config;
 +@class UserManager;
-@@ -81,0 +85,8 @@
+@@ -81,0 +86,10 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
++@property(nonatomic, strong) LTIPRuntime *lt_runtime;
++- (BOOL)lt_scheduleAfter:(int64_t)delay work:(void (^)(void))work;
 +- (void)lt_bindContext:(Config *)config users:(UserManager *)users;
 +- (Config *)lt_config;
 +- (UserManager *)lt_users;
@@ -70,7 +73,11 @@
 @@ -527 +501 @@
 -		_selfLogOnName	= [NSUserName() copy];
 +		_selfLogOnName	= @"";
-@@ -553,0 +528,15 @@
+@@ -553,0 +528,19 @@
++- (BOOL)lt_scheduleAfter:(int64_t)delay work:(void (^)(void))work {
++    if([self.lt_runtime scheduleAfter:delay work:work])return YES;
++    LTIPReport(self.lt_host,@"runtime_work_rejected",@"");return NO;
++}
 +- (void)lt_bindContext:(Config *)config users:(UserManager *)users { self.lt_configValue=config;self.lt_usersValue=users; }
 +- (Config *)lt_config { if(!self.lt_configValue)[NSException raise:@"LTIPContextMissing" format:@"No session config"];return self.lt_configValue; }
 +- (UserManager *)lt_users { if(!self.lt_usersValue)[NSException raise:@"LTIPContextMissing" format:@"No session users"];return self.lt_usersValue; }
@@ -86,29 +93,29 @@
 +}
 +- (NSData *)lt_identity { return [self.selfLogOnName dataUsingEncoding:NSASCIIStringEncoding]; }
 +
-@@ -555,0 +545,5 @@
+@@ -555,0 +549,5 @@
 +    if (!self.lt_host || ![self.lt_host coreNetworkReady]) {
 +        LTIPReport(self.lt_host, @"network_not_ready", @"");
 +        return NO;
 +    }
 +
-@@ -557 +551 @@
+@@ -557 +555 @@
 -	self.portNo = Config.sharedConfig.portNo;
 +	self.portNo = self.lt_config.portNo;
-@@ -591 +585 @@
+@@ -591 +589 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -593,5 +587 @@
+@@ -593,5 +591 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.UDPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.UDPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -599 +589 @@
+@@ -599 +593 @@
 -			[NSApp terminate:self];
 +
-@@ -612,21 +602,5 @@
+@@ -612,21 +606,5 @@
 -		while (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
 -			ERR(@"Startup:Message:bind error(errno=%d)", errno);
 -			// Dockアイコンバウンド
@@ -135,43 +142,50 @@
 +            return NO;
 +        }
 +
-@@ -661 +635 @@
+@@ -661 +639 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -663,5 +637 @@
+@@ -663,5 +641 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -683 +653 @@
+@@ -683 +657 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -685,5 +655 @@
+@@ -685,5 +659 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketBind.title", nil);
 -			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.TCPSocketBind.msg", nil), self.portNo];
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -702 +668 @@
+@@ -702 +672 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -704,5 +670 @@
+@@ -704,5 +674 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketListen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketListen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -937 +899 @@
+@@ -937 +903 @@
 -	Config* cfg = Config.sharedConfig;
 +	Config* cfg = self.lt_config;
-@@ -944 +906 @@
+@@ -944 +910 @@
 -	for (UserInfo* user in UserManager.sharedManager.users) {
 +	for (UserInfo* user in self.lt_users.users) {
-@@ -1118,29 +1080,5 @@
+@@ -960,2 +926 @@
+-	dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC),
+-				   dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
++	[self lt_scheduleAfter:5 * NSEC_PER_SEC work:^{
+@@ -964 +929 @@
+-	});
++	}];
+@@ -1118,29 +1083,5 @@
 -			// 再送確認
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle		= NSAlertStyleCritical;
@@ -206,80 +220,88 @@
 +            @synchronized (self.sendList) { [self.sendList removeObjectForKey:retryKey]; }
 +            return;
 +        }
-@@ -1322 +1260 @@
+@@ -1322 +1263 @@
 -	Config*	config = Config.sharedConfig;
 +	Config*	config = self.lt_config;
-@@ -1335 +1273 @@
+@@ -1335 +1276 @@
 -		pNo = MessageCenter.nextPacketNo;
 +		pNo = [self lt_nextPacketNo];
-@@ -1340 +1278 @@
+@@ -1340 +1281 @@
 -								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, AppControlGetHostName(), cmd];
 +								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, [self.lt_host coreHostName], cmd];
-@@ -1566 +1504 @@
+@@ -1566 +1507 @@
 -	Config*			config	= Config.sharedConfig;
 +	Config*			config	= self.lt_config;
-@@ -1602 +1540 @@
+@@ -1602 +1543 @@
 -	[utf8Str appendFormat:@"HN:%@\n", AppControlGetHostName()];
 +	[utf8Str appendFormat:@"HN:%@\n", [self.lt_host coreHostName]];
-@@ -1616 +1554 @@
+@@ -1616 +1557 @@
 -	Config*			config	= Config.sharedConfig;
 +	Config*			config	= self.lt_config;
-@@ -1804 +1742 @@
+@@ -1804 +1745 @@
 -	UserInfo* fromUser = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* fromUser = [self.lt_users userForLogOnUser:logOnUser
-@@ -1812 +1750 @@
+@@ -1812 +1753 @@
 -	Config* config = Config.sharedConfig;
 +	Config* config = self.lt_config;
-@@ -1862 +1800 @@
+@@ -1862 +1803 @@
 -				UInt32 ipAddress = AppControlGetIPAddress();
 +				UInt32 ipAddress = [self.lt_host coreIPv4Address];
-@@ -1866 +1804 @@
+@@ -1866 +1807 @@
 -					NSUInteger	userNum	= UserManager.sharedManager.users.count;
 +					NSUInteger	userNum	= self.lt_users.users.count;
-@@ -1890 +1828 @@
+@@ -1878,3 +1819 @@
+-					dispatch_time_t		when 	= dispatch_time(DISPATCH_TIME_NOW, delta);
+-					dispatch_queue_t	queue	= dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
+-					dispatch_after(when, queue, ^{
++					[self lt_scheduleAfter:delta work:^{
+@@ -1885 +1824 @@
+-					});
++					}];
+@@ -1890 +1829 @@
 -			[UserManager.sharedManager appendUser:fromUser];
 +			[self.lt_users appendUser:fromUser];
-@@ -1901 +1839 @@
+@@ -1901 +1840 @@
 -		[UserManager.sharedManager removeUser:fromUser];
 +		[self.lt_users removeUser:fromUser];
-@@ -2148,5 +2086 @@
+@@ -2148,5 +2087 @@
 -			dispatch_async(dispatch_get_main_queue(), ^{
 -				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
 -											 message:fromUser.summaryString
 -												date:nil];
 -			});
 +			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2177 +2111 @@
+@@ -2177 +2112 @@
 -		[UserManager.sharedManager appendUser:fromUser];
 +		[self.lt_users appendUser:fromUser];
-@@ -2203,5 +2137 @@
+@@ -2203,5 +2138 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
 -										 message:appendix
 -											date:nil];
 -		});
 +		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2388,3 +2318 @@
+@@ -2388,3 +2319 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			[(AppControl*)NSApp.delegate receiveMessage:recvMsg];
 -		});
 +		[self.lt_host coreReceivedMessage:recvMsg];
-@@ -2408 +2336 @@
+@@ -2408 +2337 @@
 -				Config* config = Config.sharedConfig;
 +				Config* config = self.lt_config;
-@@ -2446 +2374 @@
+@@ -2446 +2375 @@
 -							[UserManager.sharedManager appendUser:newUser];
 +							[self.lt_users appendUser:newUser];
-@@ -2533 +2461 @@
+@@ -2533 +2462 @@
 -	UserInfo* user = [UserManager.sharedManager userForLogOnUser:logOnUser
 +	UserInfo* user = [self.lt_users userForLogOnUser:logOnUser
-@@ -2947 +2875 @@
+@@ -2947 +2876 @@
 -															MessageCenter.nextPacketNo,
 +															[self lt_nextPacketNo],
-@@ -2949 +2877 @@
+@@ -2949 +2878 @@
 -															AppControlGetHostName(),
 +															[self.lt_host coreHostName],
-@@ -3420,0 +3349 @@
+@@ -3420,0 +3350 @@
 +    attach.lt_host = self.lt_host;
 --- a/RecvAttachment.h
 +++ b/RecvAttachment.h

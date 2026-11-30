@@ -979,3 +979,13 @@ C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2�
 用户要求继续，基于已接收B1/705cf8e5cbd367410127337b452688765785aeb8新分支codex/task-013e2b2-context。真实MessageCenter共享Config/Users读取改实例注入，Facade每会话纯内存Config/原UserManager，旧NSUserDefaults初始化和save禁用，全局中心/用户/包号入口拒绝，发送/请求包号改实例；通知用固定订阅，Stop断通知和上下文，释放对象。
 
 实际check-ipmsg-core.sh最终退出0，原发现编码器输出两个隔离显示名、原UserManager添加/通知、联系人1/0隔离、四旧入口拒绝和Stop互不污染验证通过，原C11/Swift/Store/B1回归仍通过。nullable属性编译错误已修正。没有联网/用户存储/客户端操作，三个原测试修改保留，不升版。原thread/timer/延迟应答/取消尚未完成，Start仍关，不把本配置子范围写成B2/13E2整体完成；下一Mac代码段继续原任务生命周期，再密码学/界面。交Windows只审实际代码范围与新CI，完整发布SHA/链接见Issue/PR。
+
+## 13E2B2配置CI接收条件满足及R1延迟任务实现（2026-11-30，America/Los_Angeles）
+
+实际gh读取Issue#24/PR#25及run46428660565：Windows配置源码静态通过无修改项；首次Mac runner未获分配被取消，Windows原生重试，attempt2精确530ac94762168ed7a10d5f4700a28de4ec12690c completed/success，两job success，满足其CI条件。未虚称首次Mac测试执行失败或下载逐行日志。
+
+用户要求继续，在codex/task-013e2b2-delayed-runtime实现原broadcastEntry补发及延迟ANSENTRY的实例调度：64待执行/执行中预留、注册/Stop竞争关闭、系统timer取消、执行屏障、创建时宿主票据、异常归还预算。Facade在清Config/Users/Store前关闭并等待。原92文件原样，build派生补丁维持原发送块/延迟值。
+
+实际bash tools/check-ipmsg-core.sh退出0，新增正式archive离线RuntimeTests截获原broadcastEntry发送入口，验证真实延迟登记、64/65、取消/幂等、实际执行、执行中Stop等待、异常清理、取消释放捕获对象、20轮32并发登记/停止；旧C11/Swift/Store/B1/B2回归保持。首次新增模块-Werror符号比较错误及文档脚本编码错误已修正。未调用生产Prepare/用户Store或启动客户端/联网发送，版本不变，三个原tests/files修改保持且不提交。
+
+本子段交Windows代码审阅端，完整SHA/新PR/Issue见发布正文。B2仍剩原监听/连接/下载/消息后台线程及retry/trash NSTimer；后续Mac继续，B3密码学/B4统一界面/附件目录图片和13F实体验收未完成。用户当前无需操作。
