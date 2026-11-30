@@ -804,3 +804,12 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 进一步确认源码容量缺陷：recvdlg.cpp:1381–1382的midbuf/tcpbuf各MAX_BUF=1024，却交给MakeEncryptMsg/MakeMsg；合法RSA2048/SHA256/hex光密钥与签名已占1024字符，最小封装1068，普通自建请求示例1228。当前tests/ipdict_file_pair.py固定base64能力且断言base64，没有覆盖此分支。CheckVerify已有公钥能力保留及Mac普通聊天/文件不同能力宣告路径也需补回归，但未读取用户信任/身份存储，尚不能断言现场协商hex或具体缓存状态。因此本次故障类别和一处确定源码缺陷已确认，具体现场写坏点仍为高优先候选，未修复、未声明唯一根因。
 
 完整脱敏分析见 [Windows退出专项分析](reviews/task-012e-windows-crash-analysis.md)，阶段回执已更新。Get-WinEvent模块首次加载失败不是“无事件”；改用Windows事件API同一精确查询后成功。静态dumpbin/SDK/Python资源与长度分析均成功，不加载或执行引擎；未读原始转储、用户JSON/正文/私钥、其他应用日志，未抓包/重启/重发或改代码/策略/版本。下一步可直接单点修正Windows请求输出容量，并补生产接收逻辑的合法hex/base64、空/900字节合成文件及已缓存能力回归，再做修复后实机验证；不靠扩大C# catch或强制base64掩盖容量问题。此次只提交已完成的分析及证据，skip ci。
+
+
+## 12E失败后的职责明确（2026-11-29，America/Los_Angeles）
+
+已同步204a128专项分析并核对StartRecvFile的两个MAX_BUF输出及编码器调用，确认Windows容量合同缺陷归属Windows开发Agent，不是Windows操作系统。另核对MacFiles::parseLegacyRequest，当前确实仅接受0x41900004并只做Base64解码，合法Hex分支未实现。Windows消除栈损坏风险不自动补齐Mac的请求兼容性，两端应分别修本端问题。
+
+新增12E1给Windows修容量与隔离回归、12E2由本Mac端负责编码兼容与回归；当前只是任务/责任落地，未修改生产代码或声明修复完成。两者完成后正常合流到同一提交，各自构建并核对产物，再安排一次定向复测/必要现场定位，随后12F。独立专项分析的现场唯一破坏点尚未锁定，继续保留证据边界。
+
+本次仅静态核对和文档分派，未发送文件、运行引擎或新增现场诊断，不改策略/版本。检查文档链接与git diff --check，正常文档提交使用skip ci。
