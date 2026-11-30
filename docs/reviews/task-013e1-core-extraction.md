@@ -23,3 +23,7 @@ bash -n两脚本、增量git diff --check、原92文件集合/大小/hash验证�
 交Windows审完整代码增量及CI实际结果，重点看：源补丁的真实UI剥离、未就绪门槛在Config/Crypto之前、C/Swift所有权和代次、公开离线范围与未接生产限制。反馈Issue及对应PR，完整head由发布正文提供。
 
 接收后Mac13E2先接LanTrans真实生产身份/单一ChatStore/配置提供器和原单例/线程归属，再把原内核发现/文字接到LanTrans界面；网络失败、重试和通知进一步映射为产品事件/命令。文件/目录后续分任务接现有保护合同；12E2不自动关闭。本步没有用户现场操作任务。
+
+## 精确实现提交的远端CI核对
+
+实现f455f96c9e98a650f2912429cc84dd6c1b99c9ab已发布PR#17 / Issue#16。通过gh run view独立核对[CI 46401087364](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46401087364)的headSha正好等于该实现，completed/success；Windows和macOS两job全部步骤success，新增Build extracted upstream Mac core and verify offline C11 Swift events步骤success。基于元数据核对，没有下载逐行日志或冒称Windows重新运行Mac测试。本文后续证据更新不改变实现/受测代码，普通app产物仍是原生产入口。

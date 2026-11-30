@@ -943,3 +943,5 @@ Mac本轮pgrep/lsof复核仍唯一原IPMessenger占UDP/TCP2425。静态检查固
 本机构建/链接+C11/Swift最终全退出0，覆盖原6组Windows元数据到Swift、64位/UTF8、容量/坏输入无部分事件、128队列、Stop/代次/旧代次/销毁与独立句柄；nm无原UI/更新依赖。首次链接遗漏NoticeControl及临时生成脚本错误已修正，原弃用警告保留。bash语法、增量diff和92源验证通过；新检查已接Mac CI，远端结果不预填。无构建Windows/联网/启动客户端/读密钥/发送或用户操作，原三个测试修改未纳入，不升版。
 
 交Windows13E1代码审阅/CI；接收后Mac13E2先接原内核的真实身份/单一配置密钥/单例线程归属，再在LanTrans界面做发现/文字。12E2仍采用路径需回归，替换要等价映射。完整head/PR/Issue发布在交接正文。
+
+13E1发布/CI确认：PR https://github.com/Tinkerzyx/Lan_Trans/pull/17，Issue#16；实现f455f96c9e98a650f2912429cc84dd6c1b99c9ab。gh run view独立核对CI46401087364精确head、completed/success，Windows/Mac两job及全部步骤成功，新增原内核C11/Swift离线步骤success。未下载逐行CI日志，不虚构远端具体输出；原生产Mac app artifact不是换内核产品。本补记录只文档，代码不变，skip ci；审阅head与实现/CI SHA在交接正文分别列明。
