@@ -1,5 +1,7 @@
 # 任务 12B：附件列表节点合并修复回执
 
+**最新状态：云端八项XML单测及双平台CI已通过，单点缺陷修复已接收。下文保留交付时本地执行受限的记录，最新验证见文末。**
+
 日期：2026-11-30（Asia/Shanghai）。任务：[12B](../tasks/task-012b-attachment-list-merge.md)。
 
 ## 交付与状态
@@ -53,3 +55,14 @@ FullyQualifiedErrorId : UnauthorizedAccess
 后续由具备现有策略许可的开发环境执行上述独立入口，分别取得旧合并行为和修复行为的实际结果；本环境的策略限制继续保留，不要求用户关闭保护。执行验证仍待完成，交接接收方不能据本回执将其预填为通过。
 
 12A 的签名缓存/重绘恢复问题、本机原生引擎内部原因、用户约 0.9 KB JSON 退出原因以及实体双机 GUI 验收均未在本轮处理。未启动客户端或引擎、未做网络收发、未读取运行日志或用户文件。会话开始前保存在 stash 的既有诊断改动没有恢复或纳入此次提交。
+
+
+## 12B 云端验证与接收（2026-11-29，America/Los_Angeles）
+
+接收生产修复fcfe97bbfe9fd87ecf16a37ffd7dac0295cc2b8d及原回执c0cbc3d。Windows本地策略拒绝脚本的历史事实保持，不要求修改策略，也没有在该电脑更换入口运行受限动作。
+
+补充验证入口20c37cb，将独立XML单测接入仓库现有Windows CI，并加入旧合并表达式的最小测试夹具。首次CI46353553741真实修复用例7/8，原因是空值节点的期望形式与SetElementValue生成形式在XNode.DeepEquals中不同。5971d6a只调整此项期望并注明空值形式，仍检查节点/属性/其他字段/所有权；未再修改生产方法。
+
+最终[CI 46354173951](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46354173951)已独立核对精确head=5971d6a64d6d0aa190dc9c7073a3ee727d60e545、completed/success、Windows/macOS两项job和所有步骤success。新增“Verify offline attachment XML merge regression”实际执行tests/attachment-state.ps1：旧表达式最小夹具在两种缺失节点情况抛NullReferenceException，6/8、预期退出1；真实生产辅助方法8/8、退出0，步骤成功。最小夹具仅摘录旧分支，不是运行完整旧GUI，也不能证明用户闪退已复现。
+
+接收范围：附件列表缺失节点的合并修复、生产接线、八项纯内存XML回归及现有双平台基线。完整结果/API和Windows日志留本机build/macos-task12b-review/。此前c0cbc3d的CI46353002282因后续推送并发取消，不作为验证依据。JSON实机退出原因、GUI两机验收及会话重绘恢复仍未解决，任务12整体不标通过。

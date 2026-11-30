@@ -700,3 +700,21 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 ### 12B首次CI实际发现（验证尚未通过）
 
 20c37cb的CI 46353553741中，旧表达式最小夹具按预期两处NullReferenceException、6/8、退出1；真实修复方法运行7/8，唯一失败是“空旧列表/新节点缺失”的期望XML形式。SetElementValue创建显式空值节点，原测试期望自闭合节点，XNode.DeepEquals将二者区分；该用例要求的是保留空值和节点存在，未要求自闭合语法。本轮仅把该用例的期望改为显式空值形式，保留节点、其他字段和所有权断言，不修改生产代码。须再跑CI确认，不能把首次7/8记成通过。云端完整日志保存在本机build/macos-task12b-review/windows-first.log。
+
+
+## 12B 云端验证与接收（2026-11-29，America/Los_Angeles）
+
+接收生产修复fcfe97bbfe9fd87ecf16a37ffd7dac0295cc2b8d及原回执c0cbc3d。Windows本地策略拒绝脚本的历史事实保持，不要求修改策略，也没有在该电脑更换入口运行受限动作。
+
+补充验证入口20c37cb，将独立XML单测接入仓库现有Windows CI，并加入旧合并表达式的最小测试夹具。首次CI46353553741真实修复用例7/8，原因是空值节点的期望形式与SetElementValue生成形式在XNode.DeepEquals中不同。5971d6a只调整此项期望并注明空值形式，仍检查节点/属性/其他字段/所有权；未再修改生产方法。
+
+最终[CI 46354173951](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46354173951)已独立核对精确head=5971d6a64d6d0aa190dc9c7073a3ee727d60e545、completed/success、Windows/macOS两项job和所有步骤success。新增“Verify offline attachment XML merge regression”实际执行tests/attachment-state.ps1：旧表达式最小夹具在两种缺失节点情况抛NullReferenceException，6/8、预期退出1；真实生产辅助方法8/8、退出0，步骤成功。最小夹具仅摘录旧分支，不是运行完整旧GUI，也不能证明用户闪退已复现。
+
+接收范围：附件列表缺失节点的合并修复、生产接线、八项纯内存XML回归及现有双平台基线。完整结果/API和Windows日志留本机build/macos-task12b-review/。此前c0cbc3d的CI46353002282因后续推送并发取消，不作为验证依据。JSON实机退出原因、GUI两机验收及会话重绘恢复仍未解决，任务12整体不标通过。
+
+
+### 派发12C与本轮交接
+
+12C只处理12A指出的第二个问题：UpdateConversation重绘失败后的缓存失效/重试，成功后才提交界面缓存键。明确区分“旧成功内容”和“本次部分绘制”：失败后即使内容变回旧版本也要重绘，不能只把赋值移到末尾而保留过期命中。要求最小生产辅助方法、内存模拟委托测试与现有CI，已知本地脚本限制继续保留，不再次在受限环境运行。任务单/当前入口/README已同步，Windows Agent执行代码修复并回传，本机不代替其实现。
+
+本轮未修改生产修复或产品版本；修改了CI/测试入口及期望，首次失败和最终成功分别保留。后续文档接收/派发提交使用skip ci，不将文档提交描述为重新运行了全部检查。原始JSON退出、实体GUI双机、原生原因仍待后续，不新增故障归因。
