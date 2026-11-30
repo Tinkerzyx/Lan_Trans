@@ -788,3 +788,9 @@ artifact API确认三个实际上传且未过期、同完整源码SHA的包：[W
 Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha为固定6f1f5f8ac279885582e010947f80fd462169aef8，版本0.3.4，LanTrans-0.3.4.exe实际4249600字节，SHA256=ac58119d14fc2cc8480ca608c6614d903e21128e9ac364b89fe8483f6d2f0184，与acceptance-build.json一致；gui-900.json为900字节且hash与任务固定c031d3cb…一致。完整hash见12E回执，均是材料核对而非接收落盘结果。
 
 随后仅通过规定cmd入口尝试一次正常启动：`& $env:ComSpec /d /c tools\Start-Windows-Gui-Test.cmd`。实际退出1，输出Start-Windows-Gui-Test.ps1 cannot be loaded because running scripts is disabled on this system，SecurityError / UnauthorizedAccess。PS正文尚未运行，客户端、地址显示/指纹工具均未启动，不能记为接收闪退。依12E任务要求在策略拒绝处停止，未改策略、提权、重试、直接改走EXE或其他启动路径。材料来源问题已收口，Windows启动条件仍受限，Mac就绪未知；单例未发送、目标未核对，不标12E通过或进入12F。未读系统日志/转储/用户文件，未改应用或版本。阶段记录与handoff正常推送，skip ci。
+
+### 12E最新：用户更新权限环境后，原启动入口成功
+
+用户随后更新当前工具权限环境并明确要求再试。Agent用原命令`& $env:ComSpec /d /c tools\Start-Windows-Gui-Test.cmd`再尝试一次，实际退出0；未设置/覆盖ExecutionPolicy、提权或换解释器/路径。正常启动器显示本机连接信息/公钥指纹，仅现场核对，不将地址/指纹入Git。
+
+进程元数据确认恰好一个进程路径匹配已核对的build/gui-acceptance/LanTrans-0.3.4.exe，窗口标题LanTrans Ver. 0.3.4、Responding=true、HasExited=false；窗口清单也返回同路径及标题，没有读取会话正文/用户历史。进一步置前台的界面操作被工具拒绝，未重试或改用其他界面入口，不声称已接管或直接看到会话。Windows固定材料及正常启动已确认；Mac同源码就绪、完整指纹核对仍待反馈，JSON未发送/未接收，不标12E通过或执行12F。此前退出1是历史条件下的事实，保留而不改写；Agent没有修改系统策略。详细阶段记录见12E回执，文档正常推送skip ci。
