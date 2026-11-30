@@ -871,3 +871,14 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 Mac复核：git diff --check d89c3a2...HEAD -- docs退出0；上游差异检查及全量退出2，仅.gitignore:54、AppControl.m:140、Config.m:536/600四处既有空白诊断。此前“git diff --check通过”的笼统记录仅适用于当时文档范围，在此明确更正；保留上游字节不改。Windows同样记录docs=0、全量=2。
 
 本轮GitHub读取成功，但git fetch普通入口超时（低速15秒）；不把API可读等同Git传输恢复。Mac另分支已有13B预检：Xcode27.2就绪，Sparkle下载受阻，13B未通过。Windows当前无需新增构建/发送任务；后续接手是13B依赖/独立构建。原有测试修改保留。
+
+
+## 13B本机构建与窗口观察完成（2026-11-30，America/Los_Angeles）
+
+已将13A修正8cf4bbc合入codex/task-013b-build，handoff追加段冲突保留两侧记录解决；现有三个测试文件未纳入。SparkleGit获取完成，锁2.10.1/ab7d712；原生框架下载无进展后从manifest官方URL正常取得zip，SHA256匹配4c2e48a3…，按SwiftPM实现放入正常缓存后成功。上游快照/依赖manifest不改，构建只在build副本。
+
+Xcode27.2不支持原11.5部署目标，首轮失败，命令行覆写实验目标12.0后Debug/arm64构建退出0；新增tools/build-ipmessenger-baseline.sh和锁文件/许可/说明，再次运行亦退出0。产物及zip位置、hash、警告、实际命令和界限详见13B回执。原92文件及路径集合再次核验一致，VERSION.txt仍0.3.4；文档/脚本diff及bash语法通过。
+
+lsof确认LanTrans占2425，选择空闲34259启动原版；确认原版进程/UDP/TCP监听、LanTrans原端口保持。CUA两次窗口检查超时；用户先确认只有图标，随后按源码确定的⌘N入口明确确认新消息窗口出现。基础启动观察成立，证据为进程/监听和用户反馈，不冒称Agent直接看见。原版可产生自身配置/密钥及独立端口上线广播；无消息/文件发送、无双端互通验收，未停原客户端。
+
+13B本机执行完成待静态接收，GitHub任务#4；交Windows只审阅入口、锁/许可及证据范围，下一步13C离线兼容对照后再派实机任务。PR#3仍未合并，本项以13A分支为base独立PR；最终链接及提交以发布结果为准。

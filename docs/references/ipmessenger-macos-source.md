@@ -20,8 +20,8 @@
 
 ## 依赖与第三方声明
 
-项目使用系统Cocoa/AppKit/Foundation、Security、SystemConfiguration及CommonCrypto；Xcode工程以SPM引用Sparkle，最低2.0.0，当前归档没有Package.resolved，实际版本须13B固定记录。源码树未捆绑Sparkle实现；取得依赖后保留该版本的完整许可及通知，未核对前不得宣称依赖许可已收口。
+项目使用系统Cocoa/AppKit/Foundation、Security、SystemConfiguration及CommonCrypto；Xcode工程以SPM引用Sparkle，最低2.0.0，当前归档没有Package.resolved，13B已锁定2.10.1及revision，锁文件见ipmessenger-macos-Package.resolved。源码树未捆绑Sparkle实现；13B已保存该版本完整LICENSE，最终分发仍需携带相关通知。
 
-保留resource/Acknowledgement.pdf以及MessageCenter.m内H.Shirouzu的版权注释。Acknowledgement.pdf内的逐项致谢/附带条款尚待核对，应用分发前必须核对并纳入材料；顶层BSD不被当作全部第三方依赖或素材许可的替代。原图标资源只保存在上游快照；LanTrans正式品牌继续使用官方资产。
+保留resource/Acknowledgement.pdf以及MessageCenter.m内H.Shirouzu的版权注释。13B已读出Acknowledgement.pdf逐项声明并保存文本副本，列有Sparkle及其四类附带组件；最终应用分发须纳入采用模块的通知。顶层BSD不被当作全部第三方依赖或素材许可的替代。原图标资源只保存在上游快照；LanTrans正式品牌继续使用官方资产。
 
 上游源码中定义IPDict能力常量，不等于实现IPDict；当前静态检查未找到该编解码路径。附件TCP处理走传统请求，不能据上游聊天加密推断附件已满足LanTrans保护合同。以上待13C以实际对照确认。本任务不改网络合同、不构建/运行应用。
