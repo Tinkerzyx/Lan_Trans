@@ -123,3 +123,15 @@ OriginalCoreIntegration将真实ChatModel→OriginalCoreTransport→原Facade/Me
 文件失败已定位：临时/tmp/lantrans-b4c-clean-tests从git HEAD导出已提交FileIntegration.swift/FilePeerTests.py，复用当前Swift模型和既有test静态库编译file-clean-b4c，完整已提交文件基线退出0（/tmp/b4c-clean-files.log，20交替/大文件/错误授权/恢复等通过）。原工作区完整check-macos-files.sh复跑仍early EOF，首轮base64/0byte成功，第二轮repeat-1使用用户新增encoding=hex；当前MacFiles.cpp parseLegacyRequest明确要求suite0x41900004并base64解码，不支持0x40900004 hex，因此拒绝新fixture。属于新增测试要求暴露旧文件实现能力缺口，不是B4新transport回归；未改/丢弃/纳入用户三个tests/files改动，也未放宽认证校验。后续文件任务需复用已有codec补hex并保持负向向量，不能写整套工作区文件检查已通过。
 
 下一Mac B4D：审阅依赖/精确CI收口，补候选实际窗口/联系人选择/有界实机执行准备，再决定默认构建切换；尚未将默认应用换核。文件目录图片/hex缺口、12E2替换回归、13F仍待。Windows本轮只审实现/测试证据与同SHA CI，Issue/PR双处反馈完整SHA/base/范围/结论/下一方，无需客户端操作。
+
+## 13E2B4D 窗口离线验证与实机准备（2026-11-30）
+
+在B4C完整3d023604dc08e9192e80eddaf4a8cfa9ff9164ec上继续，Issue50暂无Windows回执，CI46493060259最近Windows运行/Mac排队，不能称已验收。默认构建仍不换核。
+
+候选侧栏现在同时显示发现名称、在线/离开/离线与IPv4；当前聊天卡片明确“已确认聊天身份”，不把发现在线当成认证。确认弹窗名称取同peer的presence显示名（没有则回退），仍绑定原票据/完整指纹；手工输入IPv4选择流程保持，发现列表只读，不自动换对端/自动信任。附件不可用提示改为本机功能正在接入，不误称对端能力不足。旧产品默认提示保持。
+
+新增编译隔离LANTRANS_WINDOW_RENDER仅用于fixture渲染二进制，排除真正App入口，使用WindowFixture注入事件、从未实例化SessionTransport/调用生产Prepare或Start。链接production归档仅满足类型/默认参数，不能误写“未链接网络”。模型断言检查联系人状态、明确确认/消息送达及附件禁用；NSHostingView实际离屏渲染现ChatWindow为build/ipmsg-core/window.png（1040x720逻辑点），使用候选包官方icns，人工读取图像检查三状态/地址/消息卡片/草稿区/附件提示。此为真实SwiftUI布局离屏快照，不是运行中的用户窗口或原生弹窗点击测试；没有假称实机验收。新check-original-core-window.sh进入CI。
+
+实机步骤见docs/tasks/task-013e2b4d-device-preparation.md：Windows本轮审查准备计划、回报版本/hash/指纹显示入口与端口冲突，不运行或发送。Mac下一须先核依赖/精确CI，再派独立编号执行任务，固定完整SHA和candidate二进制hash。未来按发现→整指纹核对→少量双向文字→一次断开重连/拒绝→退出端口释放顺序，有失败停在该步；不测附件，不用重启替代诊断。反馈本Issue/PR双处，不混其他repo任务。
+
+下一B4E：依赖审阅/CI收口后，实际候选窗口交互及有界Windows双机执行；本轮只完成离线窗口/模型检查及计划，不启动生产应用/广播LAN/读生产Store。B4整体/默认替换仍未完成。文件hex缺口沿B4C诊断保留（工作区新增hex拒绝，已提交base64基线通过），用户三个tests/files改动未纳入。附件文件目录图片、12E2替换回归/13F仍待。

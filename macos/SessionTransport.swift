@@ -5,6 +5,7 @@ struct PresenceContact: Identifiable, Equatable {
     let name: String
     let online: Bool
     let away: Bool
+    var address: String = ""
 }
 struct SessionEvent {
     var contacts: [PresenceContact] = []

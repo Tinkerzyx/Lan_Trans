@@ -66,7 +66,8 @@ final class SessionTransport: SessionClient {
             guard LT_ICPresenceAt(h, UInt32(index), &row) == 0 else { break }
             let id = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
             let name = withUnsafeBytes(of: row.name) { String(decoding: $0.prefix(Int(row.name_length)), as: UTF8.self) }
-            contacts.append(PresenceContact(id: id, name: name, online: row.flags & 1 != 0, away: row.flags & 2 != 0))
+            let address = withUnsafeBytes(of: row.ipv4) { $0.map { String($0) }.joined(separator: ".") }
+            contacts.append(PresenceContact(id: id, name: name, online: row.flags & 1 != 0, away: row.flags & 2 != 0, address: address))
         }
         if contacts != previousContacts { previousContacts = contacts; emit(SessionEvent(contacts: contacts, generation: generation, kind: 12)) }
         // Every poll is bounded; only the explicitly selected IPv4 can become this UI's peer.
@@ -78,7 +79,7 @@ final class SessionTransport: SessionClient {
                 proposal = row
                 peer = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
                 let fp = withUnsafeBytes(of: row.fingerprint) { String(decoding: $0, as: UTF8.self) }
-                emit(SessionEvent(generation: generation, kind: 2, peerID: peer, name: "所选局域网设备"))
+                emit(SessionEvent(generation: generation, kind: 2, peerID: peer, name: contacts.first(where: { $0.id == peer })?.name ?? "所选局域网设备"))
                 emit(SessionEvent(generation: generation, kind: 3, text: fp))
                 break
             }

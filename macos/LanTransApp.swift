@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+#if !LANTRANS_WINDOW_RENDER
 @MainActor final class Lifecycle: NSObject, NSApplicationDelegate {
     weak var model: ChatModel?
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
@@ -31,7 +32,15 @@ import UniformTypeIdentifiers
         .commands { CommandGroup(replacing: .newItem) {} }
     }
 }
+#endif
 struct ChatWindow: View {
+    private var unavailableFiles: String {
+#if LANTRANS_ORIGINAL_CORE
+        return "文件与图片功能正在接入"
+#else
+        return "对端未协商加密文件能力"
+#endif
+    }
     @ObservedObject var model: ChatModel
     var body: some View {
         HSplitView {
@@ -54,13 +63,16 @@ struct ChatWindow: View {
                 if let contact = model.contact {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: "desktopcomputer").font(.title2).foregroundColor(.accentColor)
-                        VStack(alignment: .leading, spacing: 4) { Text(contact.name).font(.headline); Text(model.ready ? "已连接" : "离线或连接中").font(.caption).foregroundColor(.secondary) }
+                        VStack(alignment: .leading, spacing: 4) { Text(contact.name).font(.headline); Text(model.ready ? "已确认聊天身份" : "等待确认或连接中").font(.caption).foregroundColor(.secondary) }
                     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.08)).cornerRadius(10)
                 } else { Text("连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
 #if LANTRANS_ORIGINAL_CORE
                 Text("已发现设备（未认证）").font(.caption).foregroundColor(.secondary)
                 ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(model.discoveredContacts) { row in
-                    Text("\(row.name.isEmpty ? "未命名设备" : row.name) · \(row.online ? (row.away ? "离开" : "在线") : "离线")").font(.caption)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(row.name.isEmpty ? "未命名设备" : row.name) · \(row.online ? (row.away ? "离开" : "在线") : "离线")").font(.caption)
+                        Text(row.address).font(.caption2).foregroundColor(.secondary).textSelection(.enabled)
+                    }
                 } } }.frame(maxHeight: 150)
 #endif
                 Spacer()
@@ -113,7 +125,7 @@ struct ChatWindow: View {
                 VStack(spacing: 10) {
                     TextEditor(text: $model.draft).font(.body).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
                     HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferFile); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
-                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? "对端未协商加密文件能力" : model.fileBusy ? "每次传输一份文件；可继续文字聊天" : "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件").font(.caption2).foregroundColor(.secondary)
+                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "每次传输一份文件；可继续文字聊天" : "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件").font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
         }

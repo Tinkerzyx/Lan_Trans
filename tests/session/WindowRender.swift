@@ -1,0 +1,38 @@
+import SwiftUI
+import AppKit
+final class WindowFixture: SessionClient {
+ var onEvent: ((SessionEvent) -> Void)?
+ let reportURL = URL(fileURLWithPath: "/unused-fixture")
+ func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void) { completion(1,0) }
+ func disconnect(_ generation: UInt64) {}
+ func trust(_ generation: UInt64, accept: Bool) {}
+ func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(1,0) }
+ func report(_ completion: @escaping (String) -> Void) { completion("offline fixture") }
+ func close() {}
+}
+@main struct WindowRender {
+ @MainActor static func main() throws {
+  let app = NSApplication.shared;
+  if let icon=NSImage(contentsOfFile:"build/macos-original-core-app/LanTrans.app/Contents/Resources/LanTrans.icns") { app.applicationIconImage=icon }
+ app.setActivationPolicy(.prohibited)
+  let m = ChatModel(client: WindowFixture());m.ip="192.0.2.10";m.connect()
+  m.apply(SessionEvent(generation:1,kind:2,peerID:"fixture-device",name:"Windows 资料电脑"))
+  let rows = [PresenceContact(id:"fixture-device",name:"Windows 资料电脑",online:true,away:false,address:"192.0.2.10"), PresenceContact(id:"away",name:"设计工作站",online:true,away:true,address:"192.0.2.11"), PresenceContact(id:"offline",name:"会议室",online:false,away:false,address:"192.0.2.12")]
+  m.apply(SessionEvent(contacts: rows,generation:1,kind:12))
+  precondition(m.discoveredContacts == rows && !m.ready)
+  m.apply(SessionEvent(generation:1,kind:3,text:String(repeating:"abcdef01",count:8)))
+  let offer=m.trustOffer!;precondition(offer.fingerprint.count==64);m.confirm(offer,accept:true)
+  m.apply(SessionEvent(generation:1,kind:4))
+  m.draft="中文 👋\n界面验证";m.send();m.apply(SessionEvent(generation:1,kind:5,packet:9,request:1,text:m.draft));m.apply(SessionEvent(generation:1,kind:7,packet:9))
+  m.apply(SessionEvent(generation:1,kind:6,packet:8,text:"收到，资料稍后发。"))
+  precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
+  let view = NSHostingView(rootView: ChatWindow(model:m));view.frame=NSRect(x:0,y:0,width:1040,height:720)
+  let window=NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false);window.contentView=view
+  view.layoutSubtreeIfNeeded()
+  guard let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) else { fatalError("No bitmap") }
+  view.cacheDisplay(in:view.bounds,to:bitmap)
+  guard let png=bitmap.representation(using:.png,properties:[:]) else {fatalError("No PNG")}
+  try png.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+  print("PASS offline window render: presence states/address, explicit trust model, receipt cards, file disabled; no transport")
+ }
+}
