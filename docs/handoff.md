@@ -855,3 +855,10 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 13A发布确认：实现提交6273552已推送codex/task-013a-source，PR https://github.com/Tinkerzyx/Lan_Trans/pull/3；总Issue #1、交接Issue #2均已创建。Windows端静态审阅范围见PR，不派发构建或网络现场任务。使用仓库名与LanTrans/13A标识隔离交接，无外部邮箱或跨仓库消息。
 
 顺带进行13B工具链预检：xcode-select -p返回/Library/Developer/CommandLineTools；xcrun --find xcodebuild失败（unable to find utility），/Applications/Xcode*.app无匹配，SDK版本27.2。尚无可用完整Xcode证据，未尝试构建、安装、切换路径或启动应用。13B下一步需先具备完整Xcode，再按原工程解析依赖并构建；本预检不标13B完成。
+
+
+## 13B Xcode已就绪，依赖下载受阻（2026-11-30，America/Los_Angeles）
+
+用户反馈已安装打开，实测完整Xcode27.2/27B52、首次初始化检查退出0、arm64、SDK27.2，系统选择路径为/Applications/Xcode.app/Contents/Developer。新分支codex/task-013b-build，以a589cff为基线。执行原项目xcodebuild -list，停在Sparkle解析/获取，未进入编译；build/task13b/project-list.log保留。同期git ls-remote未返回，curl正常GitHub HTTPS检查15秒退出28，未据此断言原因。停止本轮等待进程，无网络设置/上游代码/产品版本变更。
+
+新增13B任务卡和阶段回执，下一步GitHub连通后继续依赖解析与独立arm64构建；Xcode不用重复安装。Windows继续13A静态审阅，本轮无新Windows运行任务。原三个测试修改未合入。远程同步状态以实际push结果为准。
