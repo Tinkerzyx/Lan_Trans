@@ -850,3 +850,8 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 用户授权上传任务并继续执行。任务计划d89c3a2已成功推送main；GitHub总任务#1、13A交接任务按编号建立，本仓库Issue/PR作为交接收件箱，不新建外部邮箱。Mac在codex/task-013a-source选择性提交源码和文档，原有三个测试文件未提交修改原样保留；未声明其归属或覆盖它们。13A原始导入92文件，逐文件清单、完整BSD许可、复用清单与回执已准备。Python普通HTTPS下载官方gzip包，与用户tar解包内容的路径集合/全部SHA256一致；两个封装各自哈希见来源文档。
 
 实际执行git add/commit/push文档、git switch -c、tarfile安全路径核对及字节导入、urllib官方下载/内容比较；完成后核验导入树、git diff --check。未构建或运行应用，不改版本/产品入口/Windows源码。第三方Sparkle具体版本许可及Acknowledgement条款留13B核对，不算分发已就绪。13A交Windows做静态PR审阅，不需Windows重建/发送文件；下一Mac任务13B独立构建，先检查工具链。
+
+
+13A发布确认：实现提交6273552已推送codex/task-013a-source，PR https://github.com/Tinkerzyx/Lan_Trans/pull/3；总Issue #1、交接Issue #2均已创建。Windows端静态审阅范围见PR，不派发构建或网络现场任务。使用仓库名与LanTrans/13A标识隔离交接，无外部邮箱或跨仓库消息。
+
+顺带进行13B工具链预检：xcode-select -p返回/Library/Developer/CommandLineTools；xcrun --find xcodebuild失败（unable to find utility），/Applications/Xcode*.app无匹配，SDK版本27.2。尚无可用完整Xcode证据，未尝试构建、安装、切换路径或启动应用。13B下一步需先具备完整Xcode，再按原工程解析依赖并构建；本预检不标13B完成。
