@@ -29,6 +29,33 @@ int32_t LT_ICCopyPublicKey(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
    the original encoder for offline inspection; no send or legacy persistence. */
 int32_t LT_ICSetProfile(LT_IPCore *,const uint8_t *name,uint32_t length);
 int32_t LT_ICCopyEntryProfile(LT_IPCore *,uint8_t *,uint32_t,uint32_t *);
+/* Experimental peer control, no network I/O. Prepare first. Offer is read-only;
+   32 total records / 8 configured peers, unconfirmed offers expire after 2 min.
+   Tickets are never reused in-process; do not persist them across launches.
+   A ticket binds exact peer/key/endpoint; Confirm requires the displayed 64-byte
+   fingerprint and explicit user consent. Known pins still require activation.
+   Active peer/key/endpoint cannot be silently changed. Output is zeroed on error.
+   ipv4 is 4 network-order bytes; port is host order. Fixed arrays are ASCII with
+   no NUL: peer=68 LT3 bytes, fingerprint=64 lowercase hex. */
+typedef struct LT_ICPeerOffer {
+    uint32_t struct_size, known;
+    uint64_t ticket;
+    uint8_t ipv4[4];
+    uint16_t port, configured;
+    uint8_t peer[68], fingerprint[64];
+    uint32_t reserved; /* always zero, no implicit trailing padding */
+} LT_ICPeerOffer;
+int32_t LT_ICOfferPeer(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
+    const uint8_t *public_der,uint32_t der_length,const uint8_t *ipv4,uint32_t address_length,
+    uint16_t port,LT_ICPeerOffer *);
+int32_t LT_ICPeerAt(LT_IPCore *,uint32_t index,LT_ICPeerOffer *);
+int32_t LT_ICPeerCounts(LT_IPCore *,uint32_t *pending,uint32_t *configured);
+int32_t LT_ICConfirmPeer(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
+    uint64_t ticket,const uint8_t *fingerprint,uint32_t fingerprint_length);
+/* Queues encrypted wire only; no socket pump yet. Same UTF8/NUL/16384 contract
+   as existing Chat. A successful queue operation is not a delivery receipt. */
+int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
+    const uint8_t *text,uint32_t text_length);
 int32_t LT_ICStart(LT_IPCore *core);
 /* Stop discards queued events, advances generation, detaches host, then emits
    STOPPED. Idempotent. Stopped handles reject start/parse. No network I/O was started. */

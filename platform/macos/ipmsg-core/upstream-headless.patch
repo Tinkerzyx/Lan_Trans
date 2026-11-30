@@ -10,7 +10,7 @@
 @@ -81,0 +87,12 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
 +@property(nonatomic, strong) LTIPRuntime *lt_runtime;
-+@property(nonatomic, strong) LTIPChatLane *lt_chatLane;
++@property(nonatomic, strong) id<LTIPPacketRouter> lt_chatLane;
 +- (BOOL)lt_startWorker:(SEL)selector withObject:(id)object;
 +- (BOOL)lt_scheduleAfter:(int64_t)delay work:(void (^)(void))work;
 +- (void)lt_bindContext:(Config *)config users:(UserManager *)users;

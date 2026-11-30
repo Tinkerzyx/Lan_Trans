@@ -97,3 +97,7 @@ B2当前只完成配置/联系人/引擎对象归属，不是原线程生命周�
 ### B3B1可信会话状态与原收包入口
 
 CoreChatLane独立串行拥有既有LT_Chat，原MessageCenter先路由IP2及已配置peer的v1回执；同Store pin创建上下文，UID/端点/重放与正文语义通过后才经固定Subscription发布认证V2正文。旧原回调仍unverified。SEND只存128包/4MiB队列，单peer、无socket pump/公开配置；Prepare只建未配置lane，Start仍关闭。close先等runtime再stop lane，最后free Store，不反向同步等coreQueue。下一B3B2发现/确认/多peer映射及真实发送和tick，详见 `docs/reviews/task-013e2b3b1-chat-lane.md`。
+
+### B3B2A确认控制与多peer
+
+Facade现在绑定CorePeerDirectory，单Store下最多32提议/8配置lane，票据进程内不复用并绑定完整提议、精确指纹确认；已知pin不自动激活，活动key/端点不静默迁移。新增实验固定C控制快照160字节/offer/confirm/枚举/入队，系统随机起始包号，所有peer共用128包/4MiB未发送预算与目标轮询。仍无发现/公钥交换或socket pump/tick生产接线，Start关闭；未来worker直接调内部目录，不能反向同步公共core门面。详见 `docs/reviews/task-013e2b3b2a-peer-control.md`。

@@ -92,7 +92,7 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
         if(!ip2 && !self->_context)return LT_IC_NOT_READY;
         handled=YES;
         if(self->_closed||!self->_context){LTIPReport(self->_host,@"chat_not_ready",@"");return LT_IC_NOT_READY;}
-        if(![self room:2])return LT_IC_LIMIT;
+        if(![self room:ip2?2:0])return LT_IC_LIMIT;
         LT_DEndpoint source{};memcpy(source.address,&networkAddress,4);source.port=hostPort;
         uint32_t outcome=0;
         int32_t status=LT_ChatReceiveEx(LT_ICChatState(self->_context.get()),(const uint8_t *)copy.bytes,(uint32_t)copy.length,&source,nowMs(),&outcome);
@@ -114,6 +114,9 @@ struct LaneChatDeleter { void operator()(LT_ICChat *p)const{LT_ICChatFree(p);} }
 }
 - (LT_ChatStats)stats {
     __block LT_ChatStats state{};(void)[self run:^int32_t{if(self->_context)LT_ChatStatus(LT_ICChatState(self->_context.get()),&state);return LT_IC_OK;}];return state;
+}
+- (void)outputCount:(NSUInteger *)count bytes:(NSUInteger *)bytes {
+    (void)[self run:^int32_t{*count=self->_outbound.count;*bytes=self->_bytes;return LT_IC_OK;}];
 }
 - (void)stop {if(dispatch_get_specific((__bridge void *)self))[NSException raise:@"LTIPChatStopFromLane" format:@"Stop outside the state lane"];(void)[self run:^int32_t{[self closeOnLane];return LT_IC_OK;}];}
 @end

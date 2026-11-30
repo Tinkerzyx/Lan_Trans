@@ -10,6 +10,7 @@
 #import "Config.h"
 #import "CoreRuntime.h"
 #import "CoreChatLane.h"
+#import "CorePeerDirectory.h"
 #include <string.h>
 #ifdef LANTRANS_IPCORE_TESTING
 #import "CoreTesting.h"
@@ -18,6 +19,7 @@ static _Atomic(uint64_t) completedTestCallbacks;
 #endif
 @interface MessageCenter (CoreParser)
 - (void)parseReceivedAttachments:(NSString *)text to:(RecvMessage *)message;
+- (void)processReceiveMessageBuffer:(char *)buffer length:(ssize_t)length from:(struct sockaddr_in)address;
 @end
 static void *queueKey=&queueKey;
 static dispatch_queue_t coreQueue(void) {
@@ -41,7 +43,7 @@ static int32_t run(int32_t (^operation)(void)) {
 @property(strong) MessageCenter *engine;
 @property(strong) Config *config;
 @property(strong) LTIPRuntime *runtime;
-@property(strong) LTIPChatLane *chatLane;
+@property(strong) LTIPPeerDirectory *chatLane;
 @property(strong) UserManager *users;
 @property(strong) LTIPSubscription *subscription;
 @property(strong) NSLock *admission;
@@ -191,7 +193,7 @@ static int32_t prepare(LTIPFacade *host,const uint8_t *testPath,uint32_t testLen
         [host.engine lt_bindIdentity:identity];
         if(![[host.engine lt_identity] isEqualToData:identity]){LT_ICProvidersFree(value);preparedOwner=nil;return LT_IC_ERROR;}
         host.providers=value; value=NULL;
-        host.chatLane=[[LTIPChatLane alloc]initWithProviders:host.providers host:host.subscription];
+        host.chatLane=[[LTIPPeerDirectory alloc]initWithProviders:host.providers host:host.subscription];
         host.engine.lt_chatLane=host.chatLane;
         if(!host.chatLane){[host close];return LT_IC_ERROR;}
         if(![host append:LT_IC_PREPARED code:@"providers_ready" text:@"" peer:@"" status:0 metadata:nil]){[host close];return LT_IC_LIMIT;}
@@ -214,7 +216,7 @@ int32_t LT_ICCopyIdentity(LT_IPCore *core,uint8_t *output,uint32_t capacity,uint
 int32_t LT_ICCopyPublicKey(LT_IPCore *core,uint8_t *output,uint32_t capacity,uint32_t *length) {
     if(length)*length=0;
     if(!core||!length||(!output&&capacity))return LT_IC_ARGUMENT;
-    int32_t result=run(^int32_t{if(owner(core).closed||!owner(core).providers)return LT_IC_NOT_READY;return LT_ICProvidersPublicKey(owner(core).providers,output,capacity,length);});
+    int32_t result=run(^int32_t{if(owner(core).closed||!owner(core).providers)return LT_IC_NOT_READY;return [owner(core).chatLane copyPublicKey:output capacity:capacity length:length];});
     if(result!=LT_IC_OK && result!=LT_IC_BUFFER){*length=0;}
     return result;
 }
@@ -236,6 +238,37 @@ int32_t LT_ICCopyEntryProfile(LT_IPCore *core,uint8_t *output,uint32_t capacity,
         if(bytes.length)memcpy(output,bytes.bytes,bytes.length);return LT_IC_OK;
     });
     if(result!=LT_IC_OK&&result!=LT_IC_BUFFER)*length=0;return result;
+}
+static void copyOffer(NSDictionary *r,LT_ICPeerOffer *out) {
+    LT_ICPeerOffer result={0};result.struct_size=sizeof(result);result.known=[r[@"known"]unsignedIntValue];result.ticket=[r[@"ticket"]unsignedLongLongValue];
+    result.port=[r[@"port"]unsignedShortValue];result.configured=r[@"lane"]?1:0;
+    memcpy(result.ipv4,[r[@"address"]bytes],4);memcpy(result.peer,[r[@"peer"]bytes],68);memcpy(result.fingerprint,[r[@"fingerprint"]bytes],64);*out=result;
+}
+int32_t LT_ICOfferPeer(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,const uint8_t *address,uint32_t an,uint16_t port,LT_ICPeerOffer *out) {
+    if(out)memset(out,0,sizeof(*out));
+    if(!core||!peer||pn!=68||!der||!dn||dn>4096||!address||an!=4||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{
+        LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;
+        LT_DEndpoint endpoint={0};memcpy(endpoint.address,address,4);endpoint.port=port;NSDictionary *snapshot=nil;
+        int32_t status=[host.chatLane offerPeer:[NSData dataWithBytes:peer length:pn] key:[NSData dataWithBytes:der length:dn] endpoint:endpoint snapshot:&snapshot];
+        if(!status)copyOffer(snapshot,out);return status;
+    });
+}
+int32_t LT_ICPeerAt(LT_IPCore *core,uint32_t index,LT_ICPeerOffer *out) {
+    if(out)memset(out,0,sizeof(*out));if(!core||!out)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSArray *rows=[host.chatLane snapshots];if(index>=rows.count)return LT_IC_EMPTY;copyOffer(rows[index],out);return LT_IC_OK;});
+}
+int32_t LT_ICPeerCounts(LT_IPCore *core,uint32_t *pending,uint32_t *configured) {
+    if(pending)*pending=0;if(configured)*configured=0;if(!core||!pending||!configured)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;for(NSDictionary *r in [host.chatLane snapshots]){if(r[@"lane"])++*configured;else ++*pending;}return LT_IC_OK;});
+}
+int32_t LT_ICConfirmPeer(LT_IPCore *core,const uint8_t *peer,uint32_t pn,uint64_t ticket,const uint8_t *fingerprint,uint32_t fn) {
+    if(!core||!peer||pn!=68||!fingerprint||fn!=64||!ticket)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;return [host.chatLane confirmPeer:[NSData dataWithBytes:peer length:pn] ticket:ticket fingerprint:[NSData dataWithBytes:fingerprint length:fn]];});
+}
+int32_t LT_ICSendTextTo(LT_IPCore *core,const uint8_t *peer,uint32_t pn,const uint8_t *text,uint32_t length) {
+    if(!core||!peer||pn!=68||(!text&&length)||length>16384)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;return [host.chatLane sendToPeer:[NSData dataWithBytes:peer length:pn] text:[NSData dataWithBytes:text length:length]];});
 }
 int32_t LT_ICStart(LT_IPCore *core) {
     if(!core)return LT_IC_ARGUMENT;
@@ -367,6 +400,15 @@ int32_t LT_ICTestAddUser(LT_IPCore *core){
         UserInfo *user=[UserInfo userWithHostName:@"TEST" logOnName:@"TEST-ONLY" address:&address];
         [host.engine.lt_users appendUser:user];return LT_IC_OK;
     });
+}
+int32_t LT_ICTestOutput(LT_IPCore *core,LT_ICPeerOffer *peer,uint8_t *output,uint32_t capacity,uint32_t *length){
+    if(peer)memset(peer,0,sizeof(*peer));if(length)*length=0;
+    if(!core||!peer||!output||capacity!=60000||!length)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSDictionary *record=[host.chatLane takeOutbound];if(!record)return LT_IC_EMPTY;NSData *packet=record[@"packet"];if(packet.length>capacity)return LT_IC_LIMIT;copyOffer(record[@"owner"],peer);memcpy(output,packet.bytes,packet.length);*length=(uint32_t)packet.length;return LT_IC_OK;});
+}
+int32_t LT_ICTestDatagram(LT_IPCore *core,const uint8_t *packet,uint32_t length,const uint8_t *address,uint32_t an,uint16_t port){
+    if(!core||!packet||!length||length>60000||!address||an!=4)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;NSMutableData *bytes=[NSMutableData dataWithBytes:packet length:length];[bytes increaseLengthBy:1];struct sockaddr_in source={0};source.sin_family=AF_INET;source.sin_port=htons(port);memcpy(&source.sin_addr,address,4);[host.engine processReceiveMessageBuffer:bytes.mutableBytes length:length from:source];return LT_IC_OK;});
 }
 void LT_ICTestDrain(void){(void)run(^int32_t{return LT_IC_OK;});}
 int32_t LT_ICTestDelayedSubscription(LT_IPCore *core,uint32_t delay){

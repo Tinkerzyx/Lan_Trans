@@ -53,3 +53,7 @@ R3收到Windows P2后已独立修4e55f8f，仍待复审/新CI。当前[B3A离线
 ## B3B1可信状态与原收包接点
 
 R3修正4e55f8f及B3A fe8468f5已正式接收/精确双端CI success。当前[B3B1](../reviews/task-013e2b3b1-chat-lane.md)复用同Store/pin创建既有Chat，在独立串行状态队列接原IP2/配置后v1回执入口与停止顺序；纯内存包检查通过，交Windows审实际代码/新CI。SEND尚只排有界队列，单peer且公共配置/网络Start未开放。下一MacB3B2发现密钥交换/确认、多peer端点/生产包号及原socket发送/tick/真实I/O状态，再B4原UI；待审继续独立实施、阻塞优先回修。
+
+## B3B2A对端确认与多联系人控制
+
+B3B1已正式接收/CI46451331159双端success。当前[B3B2A](../reviews/task-013e2b3b2a-peer-control.md)接同Store有界多peer目录、进程内不复用ticket/指纹确认、端点/key冲突、系统随机起始包号、总输出预算/目标轮询及实验C控制接口，本机全通过待审/新CI。下一MacB3B2B原发现GETPUBKEY/明确确认入口到真实socket发送及tick、I/O/配置用户表状态，再B4原UI；Start仍关，不把仅控制接口当整个B3B2完成，用户无需操作。

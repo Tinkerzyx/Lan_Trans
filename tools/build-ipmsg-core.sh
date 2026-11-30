@@ -37,6 +37,8 @@ xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/Cor
 objects+=("$stage/runtime.o")
 xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreChatLane.mm -o "$stage/chat-lane.o"
 objects+=("$stage/chat-lane.o")
+xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CorePeerDirectory.mm -o "$stage/peer-directory.o"
+objects+=("$stage/peer-directory.o")
 for mode in production test; do
     mode_flags=("${flags[@]}")
     [[ "$mode" != test ]] || mode_flags+=(-DLANTRANS_IPCORE_TESTING)

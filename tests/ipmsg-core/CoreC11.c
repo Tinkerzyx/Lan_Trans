@@ -2,6 +2,9 @@
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>
+_Static_assert(sizeof(LT_ICPeerOffer)==160,"peer snapshot fixed ABI");
+_Static_assert(offsetof(LT_ICPeerOffer,ticket)==8,"peer ticket alignment");
+_Static_assert(offsetof(LT_ICPeerOffer,peer)==24,"peer identity offset");
 _Static_assert(sizeof(LT_ICEvent2)==64,"versioned event ABI");
 _Static_assert(offsetof(LT_ICEvent2,generation)==8,"V2 field offset");
 _Static_assert(sizeof(LT_ICEvent)==32,"fixed ABI layout");
@@ -10,6 +13,8 @@ int main(void) {
     LT_IPCore *core=NULL;
     assert(LT_ICCreate(NULL)==LT_IC_ARGUMENT);
     assert(LT_ICCreate(&core)==LT_IC_OK && core);
+    uint32_t pending=99,configured=99;
+    assert(LT_ICPeerCounts(core,&pending,&configured)==LT_IC_NOT_READY && !pending && !configured);
     assert(LT_ICStart(core)==LT_IC_NOT_READY);
     LT_ICEvent event={0}; uint32_t length=0;
     uint8_t output[64]; memset(output,0x5a,sizeof(output));

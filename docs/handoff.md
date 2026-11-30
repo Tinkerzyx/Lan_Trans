@@ -1035,3 +1035,15 @@ R3 P2修正4e55f8f独立提交/上传原PR#31后，B3未提交改动从定向sta
 实际check-ipmsg-core.sh退出0：新真实隔离Store/peer Chat生成包经原入口，端点/密文/签名正确但UID错均拒，重复不交正文、ACK排队；出包/真实回执往返纯内存，64并发状态、输出上限、在途认证回调暂停时Stop等待/晚包拒绝通过。原C11/Swift/Store/B1/B2/R1/R2/R3含P2/B3A保持，92源/生产符号/旧UI依赖、语法/diff通过。无IP socket、客户端、用户Store或数据发送。三个旧tests/files未提交，版本不变。
 
 完整新SHA/Issue/PR由发布正文固定；交Windows代码审阅端与精确CI。下一MacB3B2发现/公钥交换和用户确认控制入口、有界多peer/端点/生产CSPRNG、取包到原socket及重试tick与真实I/O/状态归属；再B4原UI。不能把单peer/纯内存包接线当B3B/B3/13E2完成，附件/12E2/13F仍待，用户无需操作。
+
+## 13E2B3B2A确认控制与多peer（2026-11-30，America/Los_Angeles）
+
+用户“继续b2b3”按上轮下一步B3B2执行并已告知。读取Issue#34 Windows正式接收B3B1完整1720faf1，独立核CI46451331159同head、Windows/Mac两job success；创建codex/task-013e2b3b2-peer-control。
+
+新增单Store CorePeerDirectory串行控制多lane：32总/8配置、120秒待确认提议，进程内不复用票据绑定key/peer/端点，精确指纹确认，活动换key/改址/端点复用拒绝，已知pin不自动激活。系统CSPRNG生产起始包号无回落，总未发送队列128包/4MiB且目的地/轮询取包。真实Facade新增固定C快照/Offer/Confirm/Counts/SendTo控制与public-key同目录归属；原入口路由协议选peer，Start/真实发送仍关。
+
+实际check-ipmsg-core.sh退出0，新公共C API集成检查覆盖stale ticket/错误指纹、活动冲突、两peer出包目的地、原入口到真实V2认证正文/ACK、32/8/总输出上限与排空恢复、先拒容量再写pin、Stop/重开Store及跨句柄旧票据拒绝；C11 sizeof/offset和全部旧基线保持。首次block捕获autoreleasing输出参数-Werror已改强持结果/返回后写输出。原92源/生产符号/旧UI依赖、语法/diff通过。无IP socket/客户端/生产Store或数据发送，版本及三个原tests/files修改保持未提交。
+
+完整新SHA/Issue/PR由发布正文固定，交Windows代码审阅端/新CI；这仅B3B2A，原发现GETPUBKEY/自动Offer/确认UI/原socket pump及tick、真实I/O与Config/Users归属仍待B3B2B，再B4原UI。目录内部方法供未来worker使用，不可反向同步调用core公共门面，关闭顺序runtime→目录子lane→Store保持。用户无操作任务，待审继续独立实施、阻塞优先修，13E2整体未完成。
+
+B3B2A提交前补查：接近满队列的v1回执不需要出包预留，调整lane与目录一致按0槽处理；确定性注入127个重复包排ACK后，再注入真实对端回执，断言delivery仍更新、127个原包保留，防止背压误关会话。完整同入口再次退出0，计入本次新回归；无新增网络验证。

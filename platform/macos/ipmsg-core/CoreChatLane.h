@@ -2,7 +2,10 @@
 #import <Foundation/Foundation.h>
 #import "CoreHost.h"
 #import "CoreProviders.h"
-@interface LTIPChatLane : NSObject
+@protocol LTIPPacketRouter <NSObject>
+- (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort;
+@end
+@interface LTIPChatLane : NSObject <LTIPPacketRouter>
 - (instancetype)initWithProviders:(LT_ICProviders *)providers host:(id<LTIPCoreHost>)host;
 - (int32_t)configurePeer:(NSData *)token publicKey:(NSData *)der endpoint:(LT_DEndpoint)endpoint startPacket:(uint32_t)packet;
 - (int32_t)sendText:(NSData *)text;
@@ -12,5 +15,6 @@
 - (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort;
 - (NSData *)takeOutbound; // Bounded unsent wire queue; no socket I/O in this lane.
 - (LT_ChatStats)stats;
+- (void)outputCount:(NSUInteger *)count bytes:(NSUInteger *)bytes;
 - (void)stop;
 @end
