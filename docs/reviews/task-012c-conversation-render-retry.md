@@ -58,3 +58,12 @@ API 元数据留在忽略目录 `build/task12c-ci-run.json` / `build/task12c-ci-
 ## 接收边界
 
 本项只处理面板部分更新后的缓存失效和重试。模拟委托测试不是实际 WPF 窗口或实体 Windows/Mac 验收。JSON 实机退出原因、原生引擎内部行为、真实 GUI 双机及长期恢复仍待后续独立安排；不得因本项单测成功将这些项目标为通过。原有 stash 保留，未恢复此前诊断或修复改动。
+
+
+## Mac侧接收审核（2026-11-29，America/Los_Angeles）
+
+已快进同步ecbf2f5/db9914b，阅读生产辅助方法、UpdateConversation实际接线、九个单测及CI入口。未发现本任务范围内需返工的问题：开始绘制前清空已完成键，包住面板更新及ScrollToEnd，成功后才提交，原异常继续传播；现有主动失效入口保持。九场景直接调用生产逻辑，涵盖失败后相同内容及返回旧成功内容的重试。
+
+独立API核对原CI46357162046精确head=ecbf2f55c3a361f09a24e8f4bc5145c109e05b34，completed/success，Windows/macOS两项job及每一步success，包括新增重绘单测与既有12B步骤。依据步骤状态及测试返回码约定接收九场景检查，不声称逐行读取PASS日志；本轮未下载日志或重试回执记录的403接口，未重新运行应用/本机脚本/测试。API元数据仅留本机build/macos-task12c-review/ci-result.json。
+
+12C按单点界面恢复修复接收，原始JSON实机退出仍未解决。后续按task-012-closeout.md的三个收口阶段安排，当前仅派发12D入口及材料准备。

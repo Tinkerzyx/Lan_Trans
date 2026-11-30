@@ -730,3 +730,16 @@ ImageIO/CoreGraphics 是唯一预览实现：本地普通文件、所有分量 O
 已通过GitHub API独立核对精确head=`ecbf2f55c3a361f09a24e8f4bc5145c109e05b34`的[CI 46357162046](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46357162046)：整体completed/success，Windows/macOS两job及每个步骤均completed/success。新增重绘单测步骤实际命令`.\tests\conversation-render-state.ps1`成功，该入口编译真实生产方法及九场景测试、以测试程序退出码结束，成功表示编译及九场景检查返回0；原12B XML单测步骤继续success。Windows既有客户端/核心/协议/文件/portable基线与Mac既有工具链/聊天/app/包检查单独均success，不当作新增单测在本机运行或实体GUI验收。API原元数据仅留忽略目录build/task12c-ci-run.json、task12c-ci-jobs.json。
 
 云端Windows job日志下载接口返回403 Forbidden、命令退出1，保留权限限制，未增加认证或换入口读取。因此未逐行取得PASS/9-of-9文本，单测成功依据是API步骤结果及已提交入口的退出码约定，不虚构日志内容。此项是日志下载失败而非CI失败；默认工具环境首次API读取SSL失败亦未通过修改TLS/证书/系统设置处理，随后获准状态查询正常返回元数据。完整边界见 [12C回执](reviews/task-012c-conversation-render-retry.md)。本次后续只补文档使用skip ci，不将其算作新一轮测试。原始JSON实机退出原因、实体GUI双机及原生原因仍待后续独立安排，任务12整体不标通过。
+
+
+## Mac审核接收12C并派发12D（2026-11-29，America/Los_Angeles）
+
+已快进同步ecbf2f55c3a361f09a24e8f4bc5145c109e05b34 / db9914b，核对ConversationRenderState、UpdateConversation接线、九场景测试及CI入口，未发现12C范围内需返工的问题。独立API核对[原CI46357162046](https://github.com/Tinkerzyx/Lan_Trans/actions/runs/46357162046)精确head、completed/success、Windows/macOS两项job及每一步success，含新增重绘单测和既有12B步骤；据步骤状态及测试退出码接收，不虚构逐项日志。没有下载日志、重试对方403接口、执行本机脚本或运行应用。元数据留本机build/macos-task12c-review/ci-result.json。
+
+重新对照任务十二原始要求：功能实现、合成文件/图片/连续请求、适用sanitizer和普通包已有；A源码审阅/B合并修复/C重绘恢复已接收。未完成的是最新验收入口/材料对齐、原始小JSON实机退出闭环、完整GUI两机矩阵、最终Mac实现/产物审阅及接收。启动卡tools/Start-Windows-Gui-Test.cmd仍含执行策略覆盖参数，早期Windows提示仍把图片当普通附件，准备材料尚无900字节JSON；这些是明确待整理项，不推定为此前其他安全提示或原始闪退的原因。
+
+派发12D：按系统策略整理该GUI入口及提示；在现有CI用当次EXE、固定合成JSON和原样本生成清单/独立artifact，并对齐同源码Mac包。只准备材料，不启动客户端、不读取地址/指纹/用户存储、不实机收发，本地策略限制继续保留。代码工作由Windows Agent执行并回执，本机仅提交任务/接收说明。
+
+新增task-012-closeout.md，说明还剩三个收口阶段：12D准备、12E定向复测与必要修复、12F完整矩阵/最终回执。它是阶段数，非保证三次对话；复测仍退出或出现新问题需另增单点定位/修复轮次。12E/F目前是计划项，不授权自动执行现场操作。完整Mac客户端的联系人/目录/拖放/历史/正式分发等仍是后续独立范围，不混入任务十二。
+
+本轮验证：12C源码/接线及测试静态审阅、精确CI元数据、文档链接和git diff --check；没有新增运行检查、产品改动或升版，接收/派发提交使用skip ci。

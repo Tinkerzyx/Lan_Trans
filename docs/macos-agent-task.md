@@ -1,8 +1,8 @@
 # Mac Agent 当前任务入口
 
-任务12A审阅和12B单点修复/云端验证已接收。当前只接 [任务12C：会话重绘失败后的重试](tasks/task-012c-conversation-render-retry.md)，做独立内存单测及现有CI验证并提交回执。任务12的其他运行验收不在本轮范围。
+任务12A/B/C已接收。当前只接 [任务12D：验收入口与材料](tasks/task-012d-gui-acceptance-kit.md)，不启动客户端或开展双机操作。12E定向复测、12F完整验收待后续派发；见 [剩余三个收口阶段](task-012-closeout.md)。
 
-**当前任务 12：Mac 实现与本地验证完成，交 Windows Agent 审阅验收，尚未归档。** 连续授权修正、图片消息/受限预览、实际 Swift/TCP、C11、sanitizer 与原生合成窗口见 [任务说明](tasks/task-012-macos-images-and-reliability.md) 和 handoff 文末。用户报告 Mac 发送约 0.9 KB JSON 导致 Windows 接收端闪退；实际 DLL 的合成文件兼容性回归通过，但真实 WPF 崩溃未复现/解决。12B界面数据合并修复已接收，当前按12C处理重绘重试；日志诊断及GUI验收另行安排，不得以单元测试覆盖该真实失败。
+**当前任务 12：Mac 实现与本地验证完成，交 Windows Agent 审阅验收，尚未归档。** 连续授权修正、图片消息/受限预览、实际 Swift/TCP、C11、sanitizer 与原生合成窗口见 [任务说明](tasks/task-012-macos-images-and-reliability.md) 和 handoff 文末。用户报告 Mac 发送约 0.9 KB JSON 导致 Windows 接收端闪退；实际 DLL 的合成文件兼容性回归通过，但真实 WPF 崩溃未复现/解决。12B合并修复及12C重绘恢复已接收，当前按12D整理入口和材料；GUI复测/必要诊断另行安排，不得以单元测试覆盖该真实失败。
 
 **任务 11 有条件接收：单文件图形实现、原 CI、Windows 共享/C11 与实际文件基线通过。** 原生合成窗口与 64 MiB 测试依据回执；真实 Windows/Mac GUI 文件及连续传输修正尚未验收。见 [接收与发现](tasks/task-011-macos-single-file.md)、[操作卡](macos-app.md) 和 handoff 文末，不能扩大为完整文件产品验收。执行基线为 bcda1ac/19ad7fe 加本轮最新任务文档。
 
