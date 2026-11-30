@@ -780,3 +780,11 @@ artifact API确认三个实际上传且未过期、同完整源码SHA的包：[W
 正常浏览器尝试固定Windows artifact页面，清单显示GitHub标题Page not found；页面创建/绑定超时，未取得包，未进一步确认404原因。没有将它写成artifact已过期或用户权限结论，也未换下载入口、增加认证、改系统设置或操作登录/安全提示。Windows应用清单当时未见运行中的LanTrans窗口，未打开用户应用内容、强退进程、运行GUI启动脚本或指纹工具；尚无本次启动策略拒绝证据。完整脱敏事实与来源见12E回执新增节。
 
 当前等待可访问GitHub的参与者正常取得固定Windows验收包并按卡放置，之后再核对和正常启动；未下载/运行新软件、未发JSON、未开展双机通信，实际阶段仍未执行/未确认，不用旧包或源码重编译替代12E材料。后续仍只做一次指定单例，不提前12F。文档记录正常提交推送，skip ci。
+
+### 12E后续：材料已核对，规定启动入口策略拒绝
+
+用户要求再次核实包是否实际存在。API当时返回403 rate limit exceeded，未当作包不存在；随后从用户正常浏览器的Actions固定run页面直接看到三个artifact及3.92 MB的Windows GUI验收包，点击下载后Chrome显示有新下载好的内容。此前404原因仍不归因。用户再反馈包内文件已经放好。
+
+Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha为固定6f1f5f8ac279885582e010947f80fd462169aef8，版本0.3.4，LanTrans-0.3.4.exe实际4249600字节，SHA256=ac58119d14fc2cc8480ca608c6614d903e21128e9ac364b89fe8483f6d2f0184，与acceptance-build.json一致；gui-900.json为900字节且hash与任务固定c031d3cb…一致。完整hash见12E回执，均是材料核对而非接收落盘结果。
+
+随后仅通过规定cmd入口尝试一次正常启动：`& $env:ComSpec /d /c tools\Start-Windows-Gui-Test.cmd`。实际退出1，输出Start-Windows-Gui-Test.ps1 cannot be loaded because running scripts is disabled on this system，SecurityError / UnauthorizedAccess。PS正文尚未运行，客户端、地址显示/指纹工具均未启动，不能记为接收闪退。依12E任务要求在策略拒绝处停止，未改策略、提权、重试、直接改走EXE或其他启动路径。材料来源问题已收口，Windows启动条件仍受限，Mac就绪未知；单例未发送、目标未核对，不标12E通过或进入12F。未读系统日志/转储/用户文件，未改应用或版本。阶段记录与handoff正常推送，skip ci。
