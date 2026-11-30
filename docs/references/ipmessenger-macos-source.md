@@ -13,7 +13,7 @@
 | 加密聊天 | MessageCenter.m、CryptoManager.m、CryptoCapability.m、RSAPublicKey.m | shared/engine/Chat、Crypto、IPDict | 优先已有验证实现；上游v1作为兼容对照，13C核对编码与签名 |
 | 文件 | MessageCenter.m、SendAttachment.m、RecvFile.m | MacFiles、FileWire | 复用任务管理/进度候选；接现有加密请求、授权和文件体合同 |
 | 目录 | MessageCenter.m的sendDirectory及目录下载 | FileWire及后续目录功能 | 优先整段流程复用；核对路径、目录边界、取消及空目录 |
-| 图片 | RecvClipboard.m、ReceiveControl.m | ImagePreview.swift、MacFiles | 复用剪贴板附件及原生交互；保留受限预览、核对图片位 |
+| 图片 | RecvClipboard.m、ReceiveControl.m | ImagePreview.swift、MacFiles | 上游剪贴板图片接收显示可复用；不推断双向图片语义，保留受限预览，13C核对图片位和双向流程 |
 | UI | AppControl、SendControl、ReceiveControl及XIB | macos中的SwiftUI | 保留可用整块原生UI候选；13D以改动量和交付为依据选择 |
 | 配置 | Config.m、PrefControl.m | ChatStore、Mac会话配置 | 原版实验配置隔离；生产保留单一身份与存储 |
 | 更新与打包 | Info.plist、Xcode工程、Sparkle引用 | tools/build-macos-app.sh | 构建配置可复用；发布时替换原更新源/公钥和品牌 |

@@ -1,6 +1,6 @@
 # 任务13 macOS IPMessenger复用与集成
 
-状态：计划已推送main（d89c3a2），13A已执行，待PR审阅；下一执行阶段13B。用户确认优先直接利用可用模块，分步交接。首目标Apple Silicon上的发现、聊天、文件/文件夹与图片互传，打印后置。
+状态：计划已推送main（d89c3a2），13A基线已获Windows静态接收，正在补合流前文档勘误；13B未完成。用户确认优先直接利用可用模块，分步交接。首目标Apple Silicon上的发现、聊天、文件/文件夹与图片互传，打印后置。
 
 ## 实施原则
 
@@ -39,7 +39,7 @@ Windows app/core/win7及已修改的upstream/ipmsg-master保持工作。归档�
 
 ## GitHub组织
 
-沿用Tinkerzyx/Lan_Trans，一个总Issue对应任务13，13A至13F作为子Issue；当前只有本地任务卡，远程Issue/PR尚未创建。后续按执行阶段创建，子任务编号用于Issue、PR、提交和回执，避免另外一套编号。
+沿用Tinkerzyx/Lan_Trans，一个总Issue对应任务13，13A至13F作为子Issue；已建立[总任务#1](https://github.com/Tinkerzyx/Lan_Trans/issues/1)、[13A交接#2](https://github.com/Tinkerzyx/Lan_Trans/issues/2)及[PR#3](https://github.com/Tinkerzyx/Lan_Trans/pull/3)，Windows已接收13A基线，PR尚未合并。后续按执行阶段创建，子任务编号用于Issue、PR、提交和回执，避免另外一套编号。
 
 建议短分支：codex/task-013a-source、codex/task-013b-build、codex/task-013c-compat；集成按13E子编号独立建分支。13A先保留上游原貌，后续适配单独提交，不能覆盖Windows上游树。每个PR注明解决的问题、复用模块、变更范围、命令/结果和下一任务；main维持可构建，实验路径不替换正式入口。
 
