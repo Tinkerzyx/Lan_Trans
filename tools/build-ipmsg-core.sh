@@ -27,8 +27,22 @@ for name in "${sources[@]}"; do
     xcrun clang "${flags[@]}" -c "$stage/src/$name.m" -o "$stage/$name.o"
     objects+=("$stage/$name.o")
 done
-xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/LanTransIPCore.m -o "$stage/bridge.o"
-xcrun libtool -static -o "$output/libLanTransIPCore.a" "${objects[@]}" "$stage/bridge.o"
+provider_sources=(platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/ChatStore.cpp platform/macos/MacCrypto.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp)
+for source in "${provider_sources[@]}"; do
+    object="$stage/$(basename "$source" .cpp)-provider.o"
+    xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -c "$source" -o "$object"
+    objects+=("$object")
+done
+for mode in production test; do
+    mode_flags=("${flags[@]}")
+    [[ "$mode" != test ]] || mode_flags+=(-DLANTRANS_IPCORE_TESTING)
+    xcrun clang "${mode_flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/LanTransIPCore.m -o "$stage/bridge-$mode.o"
+    xcrun clang++ "${mode_flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreProviders.mm -o "$stage/providers-$mode.o"
+    suffix=""; [[ "$mode" != test ]] || suffix="-test"
+    xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
+done
+nm -g "$output/libLanTransIPCore.a" > "$output/production-symbols.txt" 2>/dev/null
+if rg 'LT_ICTest' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
 printf '%s\n' "$stage" > "$output/latest-stage.txt"
 # AppKit data types (NSImage/NSFont) remain; original windows/updater must not.
 nm -u "$output/libLanTransIPCore.a" > "$output/undefined-symbols.txt" 2>/dev/null

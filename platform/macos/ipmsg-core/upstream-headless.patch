@@ -2,8 +2,10 @@
 +++ b/MessageCenter.h
 @@ -9,0 +10 @@
 +#import "CoreHost.h"
-@@ -81,0 +83 @@
+@@ -81,0 +83,3 @@
 +@property(nonatomic, weak) id<LTIPCoreHost> lt_host;
++- (void)lt_bindIdentity:(NSData *)identity;
++- (NSData *)lt_identity;
 --- a/MessageCenter.m
 +++ b/MessageCenter.m
 @@ -13 +13 @@
@@ -15,26 +17,35 @@
 @@ -21 +21 @@
 -#import "NoticeControl.h"
 +
-@@ -555,0 +556,5 @@
+@@ -527 +527 @@
+-		_selfLogOnName	= [NSUserName() copy];
++		_selfLogOnName	= @"";
+@@ -553,0 +554,5 @@
++- (void)lt_bindIdentity:(NSData *)identity {
++    self.selfLogOnName = [[NSString alloc] initWithData:identity encoding:NSASCIIStringEncoding];
++}
++- (NSData *)lt_identity { return [self.selfLogOnName dataUsingEncoding:NSASCIIStringEncoding]; }
++
+@@ -555,0 +561,5 @@
 +    if (!self.lt_host || ![self.lt_host coreNetworkReady]) {
 +        LTIPReport(self.lt_host, @"network_not_ready", @"");
 +        return NO;
 +    }
 +
-@@ -591 +596 @@
+@@ -591 +601 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -593,5 +598 @@
+@@ -593,5 +603 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.UDPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.UDPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -599 +600 @@
+@@ -599 +605 @@
 -			[NSApp terminate:self];
 +
-@@ -612,21 +613,5 @@
+@@ -612,21 +618,5 @@
 -		while (bind(_udpSocket, (struct sockaddr*)&addr, sizeof(addr)) < 0) {
 -			ERR(@"Startup:Message:bind error(errno=%d)", errno);
 -			// Dockアイコンバウンド
@@ -61,37 +72,37 @@
 +            return NO;
 +        }
 +
-@@ -661 +646 @@
+@@ -661 +651 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -663,5 +648 @@
+@@ -663,5 +653 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketOpen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketOpen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -683 +664 @@
+@@ -683 +669 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -685,5 +666 @@
+@@ -685,5 +671 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketBind.title", nil);
 -			alert.informativeText = [NSString stringWithFormat:NSLocalizedString(@"Err.TCPSocketBind.msg", nil), self.portNo];
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -702 +679 @@
+@@ -702 +684 @@
 -			[NSApp requestUserAttention:NSCriticalRequest];
 +
-@@ -704,5 +681 @@
+@@ -704,5 +686 @@
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle = NSAlertStyleCritical;
 -			alert.messageText = NSLocalizedString(@"Err.TCPSocketListen.title", nil);
 -			alert.informativeText = NSLocalizedString(@"Err.TCPSocketListen.msg", nil);
 -			[alert runModal];
 +			LTIPReport(self.lt_host, @"upstream_error", @"");
-@@ -1118,29 +1091,5 @@
+@@ -1118,29 +1096,5 @@
 -			// 再送確認
 -			NSAlert* alert = [[NSAlert alloc] init];
 -			alert.alertStyle		= NSAlertStyleCritical;
@@ -126,38 +137,38 @@
 +            @synchronized (self.sendList) { [self.sendList removeObjectForKey:retryKey]; }
 +            return;
 +        }
-@@ -1340 +1289 @@
+@@ -1340 +1294 @@
 -								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, AppControlGetHostName(), cmd];
 +								IPMSG_VERSION, (UInt32)pNo, self.selfLogOnName, [self.lt_host coreHostName], cmd];
-@@ -1602 +1551 @@
+@@ -1602 +1556 @@
 -	[utf8Str appendFormat:@"HN:%@\n", AppControlGetHostName()];
 +	[utf8Str appendFormat:@"HN:%@\n", [self.lt_host coreHostName]];
-@@ -1862 +1811 @@
+@@ -1862 +1816 @@
 -				UInt32 ipAddress = AppControlGetIPAddress();
 +				UInt32 ipAddress = [self.lt_host coreIPv4Address];
-@@ -2148,5 +2097 @@
+@@ -2148,5 +2102 @@
 -			dispatch_async(dispatch_get_main_queue(), ^{
 -				(void)[[NoticeControl alloc] initWithTitle:NSLocalizedString(@"SealOpenDlg.title", nil)
 -											 message:fromUser.summaryString
 -												date:nil];
 -			});
 +			LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2203,5 +2148 @@
+@@ -2203,5 +2153 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			(void)[[NoticeControl alloc] initWithTitle:fromUser.summaryString
 -										 message:appendix
 -											date:nil];
 -		});
 +		LTIPReport(self.lt_host, @"peer_notice", appendix ?: @"");
-@@ -2388,3 +2329 @@
+@@ -2388,3 +2334 @@
 -		dispatch_async(dispatch_get_main_queue(), ^{
 -			[(AppControl*)NSApp.delegate receiveMessage:recvMsg];
 -		});
 +		[self.lt_host coreReceivedMessage:recvMsg];
-@@ -2949 +2888 @@
+@@ -2949 +2893 @@
 -															AppControlGetHostName(),
 +															[self.lt_host coreHostName],
-@@ -3420,0 +3360 @@
+@@ -3420,0 +3365 @@
 +    attach.lt_host = self.lt_host;
 --- a/RecvAttachment.h
 +++ b/RecvAttachment.h

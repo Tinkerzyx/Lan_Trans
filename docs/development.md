@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：13D已按用户确定路线接收0a5b15d28f49651f469330d670f8c5ec424c5ec4，当前[13E1代码审阅](tasks/task-013e1-core-extraction.md)：原Mac内核独立目标和离线C/Swift桥接已实现并本机验证，尚未接生产身份/网络或替换LanTrans入口。Windows审代码/CI，不运行客户端或发送。下述任务12记录仍保留其独立范围。
+最新任务13路线：13E1已接收，当前[13E2A代码审阅](tasks/task-013e2a-core-providers.md)：生产身份/既有Store提供器、单owner和串行完整事件已实现并本机检查；原网络/配置/单例线程及LanTrans界面接线仍待13E2B，不标13E2整体完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

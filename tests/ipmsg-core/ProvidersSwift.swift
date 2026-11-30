@@ -1,0 +1,108 @@
+import Foundation
+import Dispatch
+import Darwin
+func check(_ value: @autoclosure () -> Bool, _ label: String) { if !value() { fatalError(label) } }
+func make() -> OpaquePointer {
+    var out: OpaquePointer?
+    check(LT_ICCreate(&out) == 0 && out != nil, "Create")
+    return out!
+}
+func prepare(_ handle: OpaquePointer, _ path: String) -> Int32 {
+    let bytes=Array(path.utf8)
+    return bytes.withUnsafeBufferPointer { LT_ICTestPrepare(handle,$0.baseAddress,UInt32($0.count)) }
+}
+func identity(_ handle: OpaquePointer) -> Data {
+    var bytes=[UInt8](repeating:0,count:68),n:UInt32=0
+    check(bytes.withUnsafeMutableBufferPointer{LT_ICCopyIdentity(handle,$0.baseAddress,68,&n)} == 0 && n == 68,"Bound original engine identity")
+    return Data(bytes)
+}
+func publicKey(_ handle: OpaquePointer) -> Data {
+    var n:UInt32=0
+    check(LT_ICCopyPublicKey(handle,nil,0,&n) == 3 && n > 0 && n <= 4096,"Query public key")
+    var bytes=[UInt8](repeating:0,count:Int(n))
+    check(bytes.withUnsafeMutableBufferPointer{LT_ICCopyPublicKey(handle,$0.baseAddress,UInt32($0.count),&n)} == 0,"Existing Store key")
+    return Data(bytes.prefix(Int(n)))
+}
+func read(_ handle: OpaquePointer) -> (Int32,LT_ICEvent2,String,String,String) {
+    var event=LT_ICEvent2(),n:UInt32=0
+    var bytes=[UInt8](repeating:0,count:65536)
+    let result=bytes.withUnsafeMutableBufferPointer{LT_ICRead2(handle,&event,$0.baseAddress,UInt32($0.count),&n)}
+    if result != 0 { return (result,event,"","","") }
+    check(event.struct_size == 64 && event.abi_version == 2,"Explicit V2 layout")
+    let a=Int(event.code_length),b=a+Int(event.text_length),c=b+Int(event.peer_length)
+    check(c == Int(n),"Copied spans")
+    return (result,event,String(decoding:bytes[0..<a],as:UTF8.self),String(decoding:bytes[a..<b],as:UTF8.self),String(decoding:bytes[b..<c],as:UTF8.self))
+}
+func take(_ handle: OpaquePointer) -> (LT_ICEvent2,String,String,String) {
+    let value=read(handle);check(value.0 == 0,"Read V2")
+    check(LT_ICPop2(handle,value.1.generation,value.1.sequence) == 0,"Exact event consumption")
+    return (value.1,value.2,value.3,value.4)
+}
+func callback(_ handle:OpaquePointer,_ text:String,_ delay:UInt32=0,_ generation:UInt64=1) {
+    let bytes=Array(text.utf8)
+    check(bytes.withUnsafeBufferPointer{LT_ICTestCallback(handle,delay,generation,$0.baseAddress,UInt32($0.count))} == 0,"Host callback")
+}
+let root=FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("LanTrans-core-E2-"+UUID().uuidString)
+try FileManager.default.createDirectory(at:root,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+defer { try? FileManager.default.removeItem(at:root) }
+let resolved=realpath(root.path,nil)!
+let canonicalRoot=String(cString:resolved);free(resolved)
+let store=canonicalRoot+"/same-store"
+let first=make(),second=make()
+check(LT_ICPrepare(first) == 5,"Test library cannot open production providers")
+check(prepare(first,"relative") == 6,"Provider failure rolls back lease")
+let failed=take(first);check(failed.0.status == 6 && failed.1 == "provider_prepare_failed" && failed.2 == "storage_unsafe","Stable provider failure reason without personal paths")
+let preparedStatus=prepare(first,store)
+check(preparedStatus == 0,"Test provider binds actual existing Store implementation, status=\(preparedStatus)")
+let ready=take(first);check(ready.0.kind == 6 && ready.1 == "providers_ready","Prepared event")
+check(identity(first) == Data(("LT3-"+String(repeating:"a",count:64)).utf8),"Provider token reached original MessageCenter")
+let before=publicKey(first)
+check(prepare(second,canonicalRoot+"/must-not-create") == 7,"Only one prepared owner")
+check(!FileManager.default.fileExists(atPath:canonicalRoot+"/must-not-create"),"No second Store side effects")
+check(LT_ICStart(first) == 5,"Prepared identity does not enable legacy network/storage")
+_ = take(first)
+callback(first,"完整原因 中文👋")
+LT_ICTestDrain()
+let notice=take(first);check(notice.1 == "provider_notice" && notice.2 == "完整原因 中文👋","Host text no longer discarded")
+let body=Array("正文 中文👋".utf8)
+check(body.withUnsafeBufferPointer{LT_ICTestMessage(first,$0.baseAddress,UInt32($0.count))} == 0,"Original host message callback")
+LT_ICTestDrain()
+var legacy=LT_ICEvent(),needed:UInt32=123
+check(LT_ICRead(first,&legacy,nil,0,&needed) == 5 && needed == 0,"V1 cannot hide message trust status")
+let message=take(first)
+check(message.0.kind == 3 && message.0.status == 5 && message.2 == "正文 中文👋" && message.3 == "LT3-"+String(repeating:"a",count:64),"Explicit peer and unverified status")
+DispatchQueue.concurrentPerform(iterations:64){callback(first,"并发\($0)")}
+LT_ICTestDrain()
+let lock=NSLock();var received=Set<String>()
+DispatchQueue.concurrentPerform(iterations:4){ _ in
+    for _ in 0..<256 {
+        let value=read(first)
+        if value.0 == 4 { break }
+        check(value.0 == 0,"Concurrent read")
+        let status=LT_ICPop2(first,value.1.generation,value.1.sequence)
+        if status == 5 { continue }
+        check(status == 0,"Concurrent exact pop")
+        lock.lock();check(received.insert(value.3).inserted,"Consume once");lock.unlock()
+    }
+}
+check(received == Set((0..<64).map{"并发\($0)"}),"All worker events serialized exactly once")
+let callbackTarget=LT_ICTestCompleted()+1
+callback(first,"old owner",40)
+check(LT_ICStop(first) == 0,"Stop releases provider lease")
+let stopped=take(first);check(stopped.0.kind == 5 && stopped.0.generation == 2,"Stop generation")
+check(prepare(second,store) == 0,"Next owner uses same Store path")
+_ = take(second)
+check(publicKey(second) == before,"Key reused, no second key namespace")
+LT_ICFree(first)
+let deadline=Date().addingTimeInterval(2)
+while LT_ICTestCompleted()<callbackTarget && Date()<deadline { Thread.sleep(forTimeInterval:0.001) }
+check(LT_ICTestCompleted()>=callbackTarget,"Delayed callback actually executed")
+LT_ICTestDrain()
+check(read(second).0 == 4,"Late closed-owner callback cannot enter new owner")
+check(LT_ICStop(second) == 0,"Stop second owner");LT_ICFree(second)
+let overflow=make()
+for _ in 0..<72 { callback(overflow,String(repeating:"x",count:60000)) }
+LT_ICTestDrain()
+let terminal=take(overflow);check(terminal.0.status == 2 && terminal.1 == "event_overflow","Explicit bounded callback failure")
+check(LT_ICStart(overflow) == 5,"Overflow closes admission");LT_ICFree(overflow)
+print("PASS providers: isolated existing Store/key reuse, original LT3 binding, single owner, full V2 text/peer/status, concurrent exact events, Stop/Free late callback isolation")

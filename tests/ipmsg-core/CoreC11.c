@@ -2,6 +2,8 @@
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>
+_Static_assert(sizeof(LT_ICEvent2)==64,"versioned event ABI");
+_Static_assert(offsetof(LT_ICEvent2,generation)==8,"V2 field offset");
 _Static_assert(sizeof(LT_ICEvent)==32,"fixed ABI layout");
 _Static_assert(offsetof(LT_ICEvent,kind)==16,"fixed ABI offset");
 int main(void) {

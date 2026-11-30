@@ -41,3 +41,19 @@ Config和CryptoManager等仍作为原内核编译依赖保留，并未接LanTran
 C11检查固定ABI、容量不足不写/不消费、空队列和停止代次；Swift调用同一静态库，对现有6组Windows legacy参考核对中文/emoji、ID、64位大小、目录/多附件和类型，检查无效UTF8/NUL/损坏和部分合法输入不发布部分事件、队列上限、停止后拒绝及独立句柄。
 
 这是原解析器→实际宿主桥接→C ABI→Swift的离线数据通路，不是虚构网络消息。LT_IC_MESSAGE为后续保留类型，本阶段不发布认证聊天事件。未来身份/信任/现代IPDict/加密附件/实际回调取消/目录体仍需按13E2验证；12E2原请求缺口未因本步自动完成。普通CI应用artifact仍是现生产Mac应用，不能当作已换内核的LanTrans产品。
+
+## 13E2A 更新 当前实现边界
+
+13E1描述为历史基线，以下为当前行为。公开入口和原宿主回调已统一进入内部串行队列，不再仅依赖调用者串行；Free仍不得与外部正在使用同一句柄的调用竞争。V1 Read/Pop两次调用的配对仍由调用者串行，支持并发消费者的新V2使用generation+sequence精确消费，不能把旧Read结果误用于下一事件。
+
+显式LT_ICPrepare在生产库调用现有LT_MacIdentityRead及lt_chat::Store(productionStorePath())；不接受用户身份/存储路径覆盖。它会读取机器身份并可能创建既有LanTrans目录中的私钥，必须由应用在后台明确调用，不在Create或检查程序自动执行。准备好的token实际写入原MessageCenter，原init的系统用户名默认值已去除。私钥不跨ABI，CopyPublicKey只导出公钥。现有生产路径为ChatStore已有的LanTransDev路径，不另造目录/Keychain命名空间。
+
+同进程仅允许一个准备中的派生内核持有提供器；第二个返回BUSY，且不打开第二个Store。失败释放准备租约；Stop/Free关闭提供器并释放租约。这个约束只覆盖本派生目标，尚未代替正式应用入口处停用旧MacSession的接线，也不是跨进程锁。原应用尚未调用新Prepare，未与旧引擎并启。
+
+V1事件仍32字节，新LT_ICEvent2为64字节、abi_version=2，复制code/text/peer各UTF8 span和状态、序号；宿主正文不再丢弃。原收信回调会提供peer与正文，但标记upstream_message_unverified/NOT_READY；V1拒绝读取这种消息，避免旧布局吞掉未核验状态。当前没有真实网络输入，不把此消息桥接当认证聊天。存储错误只发稳定错误码，不包含路径或私有材料。
+
+队列增加4MiB总字节限额；宿主回调溢出使该句柄关闭并发明确event_overflow事件，API输入超限则返回错误。异步回调先复制数据，再按捕获代次送串行队列；Stop/Free之后的旧回调不能进入新owner。生产身份准备是同步串行操作，Stop会等待在执行的系统/存储操作完成后关闭；此阶段没有运行原UDP/TCP线程，不能据这些测试声称已验证原socket线程取消。
+
+测试库libLanTransIPCore-test.a以LANTRANS_IPCORE_TESTING独立编译，固定TEST身份和临时Store入口仅存在该库；生产库nm检查无LT_ICTest符号。测试库的公开Prepare拒绝生产路径，测试需显式调用隔离测试入口。测试使用真实ChatStore/MacCrypto实现生成临时密钥，重开同目录验证同一公钥；没有读取实际机器身份或用户存储。测试路径用POSIX realpath规范化，保持Store现有拒符号链接规则，不改保护逻辑。
+
+Start仍总返回NOT_READY。原Config/UserManager/CryptoManager单例、端点/定时器/UDP-TCP线程和加密适配尚未完成，不能简单改coreNetworkReady为YES。接收13E2A后，13E2B要把这些接点实际统一到原内核会话并保持单一身份库，然后才在LanTrans界面验证发现/文字。12E2和文件/目录合同未因本步自动完成。

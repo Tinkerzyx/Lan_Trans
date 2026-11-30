@@ -945,3 +945,11 @@ Mac本轮pgrep/lsof复核仍唯一原IPMessenger占UDP/TCP2425。静态检查固
 交Windows13E1代码审阅/CI；接收后Mac13E2先接原内核的真实身份/单一配置密钥/单例线程归属，再在LanTrans界面做发现/文字。12E2仍采用路径需回归，替换要等价映射。完整head/PR/Issue发布在交接正文。
 
 13E1发布/CI确认：PR https://github.com/Tinkerzyx/Lan_Trans/pull/17，Issue#16；实现f455f96c9e98a650f2912429cc84dd6c1b99c9ab。gh run view独立核对CI46401087364精确head、completed/success，Windows/Mac两job及全部步骤成功，新增原内核C11/Swift离线步骤success。未下载逐行CI日志，不虚构远端具体输出；原生产Mac app artifact不是换内核产品。本补记录只文档，代码不变，skip ci；审阅head与实现/CI SHA在交接正文分别列明。
+
+## 13E1接收及13E2A身份存储和串行事件（2026-11-30，America/Los_Angeles）
+
+已gh读取Issue#16/PR#17，Windows按b9f55b61247888e57cc2df985873800484869c67明确接收13E1离线范围，无阻塞；要求先提供器/线程/事件数据接线。新分支codex/task-013e2a-providers，实际接CoreProviders到现MacIdentity/ChatStore生产路径，Prepare原MessageCenter绑定token，进程内单准备owner，失败/Stop/Free释放；没有调用生产Prepare读用户存储。
+
+C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2含code/text/peer/status和代次序号，Stop/Free拒旧回调；完整文本不再丢失，未核验消息不能经旧布局读成认证消息。隔离test库固定身份与路径入口不进入生产，nm检查无测试符号。Start仍NOT_READY；原Config/UserManager/CryptoManager和原线程/定时器待13E2B，未简单打开旧引擎。
+
+实际检查入口最终退出0，旧C11/Swift参考及新增真实Store临时密钥复用/单owner/原身份绑定/并发事件/延迟回调完成后隔离/资源上限通过；提供器程序再运行3次均0。Mac bash空数组与测试/var链接路径初始化失败已修正，生产Store规则未改。语法/diff和92源验证通过，CI接同入口待实际核对。无联网/客户端重启/消息文件发送/系统设置改动，三个原测试修改保留，版本不变。交Windows13E2A代码审阅，接收后Mac13E2B接原配置/密码学/单例线程及发现文字；完整head/PR/Issue在发布正文。
