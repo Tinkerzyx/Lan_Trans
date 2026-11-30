@@ -309,26 +309,26 @@ namespace LanTrans {
             Text("ConversationSubtitle", contact == null ? "选择联系人开始聊天" : (contact.Online ? "在线" : "离线") + (String.IsNullOrWhiteSpace(contact.Address) ? "" : " · " + contact.Address.Trim()));
             var messages = history.Values.Where(value => contact != null && Attribute(value, "peer") == contact.Id).OrderBy(value => Int64.Parse(Attribute(value, "time"))).TakeLastCompat(300).ToList();
             string signature = selectedId + String.Concat(messages.Select(value => value.ToString(SaveOptions.DisableFormatting) + PrintSignature(value))) + (contact != null && contact.Online && contact.PrintImages);
-            if (signature == messageSignature) return;
-            messageSignature = signature;
-            var panel = Find<StackPanel>("MessagePanel");
-            panel.Children.Clear();
-            if (messages.Count == 0) {
-                var empty = new StackPanel { Margin = new Thickness(12, 26, 12, 20), HorizontalAlignment = HorizontalAlignment.Center };
-                empty.Children.Add(new TextBlock { Text = "↗", FontSize = 38, Foreground = Contact.Paint("#91B7A7"), HorizontalAlignment = HorizontalAlignment.Center });
-                empty.Children.Add(new TextBlock { Text = contact == null ? "设备相连，消息即达" : "和 " + contact.Name + " 开始对话", FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 380, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 8) });
-                empty.Children.Add(new TextBlock { Text = "消息与文件通过局域网直接传输\n对方离线时，消息保存在本机等待补发", FontSize = 13, TextAlignment = TextAlignment.Center, Foreground = Contact.Paint("#687C88"), LineHeight = 23 });
-                panel.Children.Add(empty);
-            } else {
-                string date = "";
-                foreach (var node in messages) {
-                    DateTime time = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Int64.Parse(Attribute(node, "time"))).ToLocalTime();
-                    string nextDate = time.ToString("yyyy 年 M 月 d 日");
-                    if (date != nextDate) { panel.Children.Add(new TextBlock { Text = nextDate, Foreground = Contact.Paint("#71848F"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 14) }); date = nextDate; }
-                    panel.Children.Add(Message(node, time));
+            ConversationRenderState.Update(ref messageSignature, signature, () => {
+                var panel = Find<StackPanel>("MessagePanel");
+                panel.Children.Clear();
+                if (messages.Count == 0) {
+                    var empty = new StackPanel { Margin = new Thickness(12, 26, 12, 20), HorizontalAlignment = HorizontalAlignment.Center };
+                    empty.Children.Add(new TextBlock { Text = "↗", FontSize = 38, Foreground = Contact.Paint("#91B7A7"), HorizontalAlignment = HorizontalAlignment.Center });
+                    empty.Children.Add(new TextBlock { Text = contact == null ? "设备相连，消息即达" : "和 " + contact.Name + " 开始对话", FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 380, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 8) });
+                    empty.Children.Add(new TextBlock { Text = "消息与文件通过局域网直接传输\n对方离线时，消息保存在本机等待补发", FontSize = 13, TextAlignment = TextAlignment.Center, Foreground = Contact.Paint("#687C88"), LineHeight = 23 });
+                    panel.Children.Add(empty);
+                } else {
+                    string date = "";
+                    foreach (var node in messages) {
+                        DateTime time = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(Int64.Parse(Attribute(node, "time"))).ToLocalTime();
+                        string nextDate = time.ToString("yyyy 年 M 月 d 日");
+                        if (date != nextDate) { panel.Children.Add(new TextBlock { Text = nextDate, Foreground = Contact.Paint("#71848F"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 14) }); date = nextDate; }
+                        panel.Children.Add(Message(node, time));
+                    }
                 }
-            }
-            Find<ScrollViewer>("MessageScroll").ScrollToEnd();
+                Find<ScrollViewer>("MessageScroll").ScrollToEnd();
+            });
         }
         private FrameworkElement Message(XElement node, DateTime time) {
             bool outgoing = Attribute(node, "direction") == "out";
