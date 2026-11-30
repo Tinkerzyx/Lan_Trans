@@ -22,6 +22,7 @@ static dispatch_time_t deadline(void){return dispatch_time(DISPATCH_TIME_NOW,6*N
 @end
 @interface TimerHost : NSObject <LTIPCoreHost>
 @property(strong) dispatch_semaphore_t exhausted;
+@property(copy) void (^onExhausted)(void);
 @property(assign) NSUInteger expiryNotices,rejections;
 @end
 @implementation TimerHost
@@ -29,7 +30,7 @@ static dispatch_time_t deadline(void){return dispatch_time(DISPATCH_TIME_NOW,6*N
 - (NSString *)coreHostName{return @"TEST";}
 - (uint32_t)coreIPv4Address{return 0;}
 - (void)coreReport:(NSString *)code text:(NSString *)text{
-    (void)text;if([code isEqualToString:@"retry_exhausted"])dispatch_semaphore_signal(self.exhausted);
+    (void)text;if([code isEqualToString:@"retry_exhausted"]){if(self.onExhausted)self.onExhausted();dispatch_semaphore_signal(self.exhausted);}
     if([code isEqualToString:@"retry_timer_rejected"])self.rejections++;
     if([code isEqualToString:@"attachments_changed"])self.expiryNotices++;
 }
@@ -126,6 +127,31 @@ int main(void){@autoreleasepool{
     for(NSUInteger i=0;i<64;i++)check([sender.lt_runtime timerWithInterval:86400 repeats:NO userInfo:nil block:^(LTIPTimer *t){(void)t;abort();}]!=nil,"Fill timer slots for actual sendMessage");
     [sender sendMessage:message to:@[user]];
     check(sender.sendList.count==0 && host.rejections==rejectedBefore+1,"Failed retry registration removes record and reports explicitly");detach(sender);
+
+    // Pause the OLD tick after it passed the entry check, at its exhaustion
+    // report, before cleanup. Replacement must happen inside this window.
+    sender=engine(host,11);OfflineSender *concurrentSender=sender;message.packetNo=12;
+    host.onExhausted=^{dispatch_semaphore_signal(entered);dispatch_semaphore_wait(release,DISPATCH_TIME_FOREVER);};
+    [sender sendMessage:message to:@[user]];
+    RetryInfo *expiring=sender.sendList.allValues.firstObject;expiring.retryCount=3;
+    check(dispatch_semaphore_wait(entered,deadline())==0,"Old tick already acquired record and entered exhaustion");
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),^{[concurrentSender sendMessage:message to:@[user]];dispatch_semaphore_signal(fired);});
+    __block RetryInfo *newRecord=nil;NSDate *replacementDeadline=[NSDate dateWithTimeIntervalSinceNow:2];
+    while(!newRecord && replacementDeadline.timeIntervalSinceNow>0){
+        @synchronized(sender.sendList){RetryInfo *current=sender.sendList[expiring.identifyKey];if(current && current!=expiring)newRecord=current;}
+        if(!newRecord)[NSThread sleepForTimeInterval:0.001];
+    }
+    check(newRecord!=nil,"Same-key replacement inserted while old exhaustion is paused");
+    dispatch_semaphore_signal(release);
+    check(dispatch_semaphore_wait(fired,deadline())==0 && dispatch_semaphore_wait(host.exhausted,deadline())==0,"Both replacement registration and old exhaustion finish");
+    host.onExhausted=nil;
+    @synchronized(sender.sendList){check(sender.sendList[expiring.identifyKey]==newRecord && newRecord.retryTimer.isValid,"Old exhaustion cannot remove replacement or its new timer");}
+    NSDate *retryDeadline=[NSDate dateWithTimeIntervalSinceNow:2];
+    while(sender.sends<3 && retryDeadline.timeIntervalSinceNow>0)[NSThread sleepForTimeInterval:0.001];
+    check(sender.sends==3,"Replacement timer actually retries after old exhaustion completes");
+    char replacementAck[]="1:902:TEST:HOST:33:12";
+    [sender processReceiveMessageBuffer:replacementAck length:(ssize_t)strlen(replacementAck) from:address];
+    check(!newRecord.retryTimer.isValid && sender.sendList.count==0,"Replacement remains correctly ACK-cancellable");detach(sender);
 
     sender=engine(host,6);SendAttachment *attachment=[SendAttachment new];attachment.packetNo=10;attachment.fileID=1;
     NSUInteger notices=host.expiryNotices;[sender addAttachment:attachment];

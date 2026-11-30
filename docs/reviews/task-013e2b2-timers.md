@@ -32,3 +32,9 @@ invalidate立即关闭句柄准入，至多投递一次串行取消；不在旧s
 本段补齐已开放的原发现/收信路径所需retry/trash生命周期代码，不将B2整个产品运行时标完成：真实收包下可中断I/O、原配置/联系人并发状态归属、原CryptoManager单例/私有存储隔离、生产信任与协议接点仍须B3/B4实际接线。原连接/下载任务仍待授权/取消提供器，不能直接置ready。12E2采用/替换路径回归、文件目录图片、13F最终实体测试仍待。
 
 按用户“继续下一步，不因待审停住”的要求，Windows审本代码/测试/新精确CI；反馈本Issue与对应PR双处，写交接标识、完整SHA、范围、阻塞项或通过结论、CI和下一执行方。Mac下一工作是B3同一Store密码学/信任提供器的离线实现；R3有阻塞反馈先回修，R3未接收前不把依赖链写为全部通过或切生产。无需Windows运行客户端/发送或用户操作，也不另派一轮计划审阅。
+
+## Windows P2耗尽清理竞态修正
+
+Windows对原042d5a0明确暂不接收：旧tick在前置timer检查后已进入耗尽报告，而同key新消息在它最终remove前替换记录，会被旧remove误删。现将耗尽后的删除改为sendList同锁比较当前记录仍为本次retryInfo才移除；若已替换，立即返回，不清新记录/附件。invalidate仍异步，不在集合锁内等待runtime。
+
+确定性回归使用测试宿主的retry_exhausted报告暂停已通过旧记录检查的真实tick。另一线程调用实际sendMessage插入同key新记录（timer登记等待被暂停的runtime队列）；确认替换发生后才放行旧回调，检查新记录/句柄仍在、新timer实际继续重发、原RECVMSG仍能正确ACK取消。不是只在tick开始前替换，也不是靠重复运行碰概率。`bash tools/check-ipmsg-core.sh`含本回归退出0，完整旧基线继续通过，日志build/ipmsg-core/check-r3-review-fix.log。本修正新完整SHA/CI由原Issue/PR回执固定，旧CI即使成功也不代替修正提交，R3仍待Windows复审，不标整体接收。

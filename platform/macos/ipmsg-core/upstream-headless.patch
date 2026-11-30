@@ -363,8 +363,8 @@
 -																	repeats:YES];
 -		}
 +            LTIPReport(self.lt_host, @"retry_exhausted", @"");
++            @synchronized (self.sendList) { if(self.sendList[retryKey]!=retryInfo)return; [self.sendList removeObjectForKey:retryKey]; }
 +            [self removeAttachmentUser:retryInfo.toUser packetNo:retryInfo.packetNo fileID:_ANY_FILE_ID];
-+            @synchronized (self.sendList) { [self.sendList removeObjectForKey:retryKey]; }
 +            return;
 +        }
 @@ -1233,0 +1181 @@

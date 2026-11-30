@@ -1009,3 +1009,9 @@ R3复用R1 dispatch source，增加LTIPTimer周期/单次/失效句柄，与延�
 实际bash tools/check-ipmsg-core.sh退出0，正式archive TimerTests覆盖无RunLoop周期/自取消、64/65共享上限、Stop执行屏障、原sendMessage/retry三次耗尽、原合成RECVMSG解析与下一周期无重试、旧键替换、ACK早于发布、容量拒绝清记录、过期/外持附件移除取消。旧C11/Swift/Store/B1/B2/R1/R2回归保持；构建验证92源及生产符号，语法/diff通过。没有IP socket、客户端、数据发送或生产Store访问。此前rg一个未存在头路径返回2后改为实际源码路径读取，不改产品依赖。
 
 新完整SHA/Issue/PR由发布正文固定；Windows只审实际增量/新CI，不要求用户操作。Mac下一实施B3离线密码学/信任提供器，R3阻塞项优先回修，不因待审停止独立实现，也不把未审/CI写成通过。B2真实并发/可中断I/O及B3/B4、附件/12E2/13F仍未整体完成；版本及三个既有tests/files修改保持。
+
+## R3 Windows P2优先修正（2026-11-30，America/Los_Angeles）
+
+继续B3期间读到Issue#30 Windows反馈：042d5a0耗尽回调可能删除同key并发替换的新RetryInfo，暂不接收。按用户优先回修要求，将未提交B3文件定向stash（只CoreProviders、派生补丁、B3测试和检查脚本；三个原tests/files修改不stash），切回原R3分支独立修复。
+
+耗尽报告后同sendList锁内比较对象身份再remove，记录已替换则返回，不清新记录。实际TimerTests宿主暂停已进入耗尽的旧tick，再另一线程实际sendMessage替换同key，确认替换完成后放行旧tick；新记录存活、timer能实际重发、合成原ACK取消成功。完整check-ipmsg-core.sh退出0，日志check-r3-review-fix.log；diff通过，无网络/生产Store。修正单独上传原PR#31/Issue#30完整新SHA及新CI，B3不混入，R3仍未接收。随后恢复B3独立工作，不因复审停止。
