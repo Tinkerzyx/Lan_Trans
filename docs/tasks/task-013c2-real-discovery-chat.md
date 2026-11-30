@@ -1,10 +1,10 @@
 # LanTrans 13C2 原版Mac与Windows发现及文字验证
 
-状态：13C2A操作卡已准备，交Windows审阅端静态接收；两端准备和现场发送尚未执行。前置13C1已获Windows接收851d8d98e5d4c2649497800d0f515796bd27570b，PR#7尚未合并。属于原版候选兼容验证，不是正式产品验收。
+状态：13C2A已由Windows接收；当前13C2B，Mac准备已完成，Windows执行端待准备。13C2C未派发。前置13C1已获Windows接收851d8d98e5d4c2649497800d0f515796bd27570b，PR#7尚未合并。属于原版候选兼容验证，不是正式产品验收。
 
 ## 交接信息
 
-交接标识：Tinkerzyx/Lan_Trans::13C2A::WINDOWS-REVIEW。交接对象：Windows审阅端。当前只审操作卡、固定材料和步骤是否可执行，不运行客户端、不发消息或文件。
+当前交接标识：Tinkerzyx/Lan_Trans::13C2B::WINDOWS-EXECUTE。交接对象：Windows执行端。按13C2B任务卡准备材料、必要构建、正常启动及监听核验，不发送文字或文件。先前13C2A静态审阅已接收完成。
 
 当前操作卡的审阅PR和完整40位head SHA在本任务Issue与对应PR正文列出；两处都必须明确，不能只提供短SHA。若PR变更，发布者更新head及需复审的增量。测试材料基线固定为851d8d98e5d4c2649497800d0f515796bd27570b；操作卡文档提交不自动替换受测程序基线。
 
@@ -51,4 +51,6 @@ Mac执行端用bash tools/build-ipmessenger-baseline.sh准备固定基线的原�
 
 反馈放本任务Issue及对应PR，两处保持一致。标题写交接标识、阶段、审阅/执行SHA。审阅答复模板：结论（接收/需改项）、完整40位审阅SHA、实际审阅范围、是否构建/运行/发送、剩余条件、下一执行方和唯一下一步。执行答复另附受测材料基线/各自hash、实际动作/观察与未测项。
 
-13C2A当前下一执行方是Windows审阅端，仅静态审阅。接收后由Mac协调端派13C2B，两端分别准备；两端准备就绪后由Mac协调端派13C2C。现场结束由Mac整理docs/reviews/task-013c2-real-discovery-chat.md交Windows审阅，随后Mac做13C3综合差异，再交两端13D决策。无需先合并旧PR才能准备本卡；最终集成发布前再正常合流和回归。
+13C2A已接收；当前下一执行方是Windows执行端，按13C2B任务卡准备；Mac准备已完成。两端准备就绪后由Mac协调端派13C2C。现场结束由Mac整理docs/reviews/task-013c2-real-discovery-chat.md交Windows审阅，随后Mac做13C3综合差异，再交两端13D决策。无需先合并旧PR才能准备本卡；最终集成发布前再正常合流和回归。
+
+当前执行入口更新：[Windows13C2B准备](task-013c2b-windows-prepare.md)；Mac已完成准备，下一方为Windows执行端。13C2C开始时如已核验唯一正确实例则复用，不重复打开。旧13C2A仅审阅的范围现已结束。

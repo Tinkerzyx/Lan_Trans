@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：13A/13B/13C1已获Windows静态接收；当前为[13C2A操作卡审阅](tasks/task-013c2-real-discovery-chat.md)，不构建/启动/发送。接收后另派两端准备和现场步骤。下述任务12记录仍保留其独立范围，不将旧JSON启动卡用于13C2。
+最新任务13路线：13C2A已接收；当前[Windows13C2B准备](tasks/task-013c2b-windows-prepare.md)，允许固定材料核验、必要正常构建、正常启动及2425检查，不发送文字或文件。Mac准备已完成，双方就绪后另派现场步骤。下述任务12记录仍保留其独立范围，不将旧JSON启动卡用于13C2。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 
@@ -105,3 +105,7 @@ GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 M
 任务 3 的发现状态机、v1/IPDict 发现语义与独立 Mac UDP 探针见 `docs/discovery.md`。共享检查已包含假时钟与 C11 发现调用测试；`bash tools/check-discovery.sh` 另行执行有界真实 UDP 回环，自动测试仅使用回环临时端口。
 
 `docs/wire-protocol.md` 记录 v1 与 IPDict 两条现有路径及尚未覆盖的协议项。`bash tools/check-portable.sh` 编译共享 v1 帧解析器、IPDict 无加密基础编解码器，运行固定字节样本、边界测试和 C11 调用回环；需要 C++17 与 C11 编译器，可在 CLT 环境运行，不替代跨机互通验收。完整 Xcode 仅在实际应用工程或调试工具需要时配置。
+
+## 13C2B最新派发
+
+13C2A已接收，当前[Windows执行端准备](tasks/task-013c2b-windows-prepare.md)：核验固定材料、必要正常构建、正常EXE启动及唯一2425检查；不发送文字或文件。Mac准备已完成，双方就绪后另派13C2C。此为当前任务13入口，前述13C2A待审状态已经完成。

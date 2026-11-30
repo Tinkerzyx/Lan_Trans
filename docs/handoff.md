@@ -903,3 +903,11 @@ lsof确认LanTrans占2425，选择空闲34259启动原版；确认原版进程/U
 材料固定源851d8d98e5d4c2649497800d0f515796bd27570b；Win LanTrans0.3.4与原Mac IPMessenger0.14.3，同端口2425。原Mac34259不算就绪，旧Mac LanTrans由用户正常退出；不强退、不覆盖身份。静态检查Windows旧启动卡发现任务12 JSON提示，本新任务预先用已核验EXE正常打开，不运行旧卡或在策略拒绝后换入口。附件和图片不测，身份/加密不可直接核验单列。
 
 实际命令：git status/log/branch，读development/handoff及任务/启动器源码，创建codex/task-013c2-plan并编辑文档，检查链接和增量diff。未构建/启动/端口探测/现场发送，不改版本/上游/产品，三个既有测试修改保留。后续发布完整SHA和PR由Issue/PR正文载明。
+
+## 13C2A接收及13C2B派发（2026-11-30，America/Los_Angeles）
+
+实际gh读取Issue#8/PR#9：Windows接收46bd6934f4f28710a3d576e2ad3804fbbbd8574a，无阻塞；提示已正确启动的唯一实例应复用。用户确认旧Mac两应用已退出、两端同网可配合。创建codex/task-013c2-prepare，git archive固定851d8d9的Mac原版/脚本/锁/清单至build/task13c2/baseline；重建退出0，92原文件哈希一致，app0.14.3/arm64，主程序hash/大小见Mac回执。
+
+pgrep/lsof先确认旧进程与2425/34259监听无匹配，再按已审参数正常启动新app2425。实际唯一IPMessenger进程及UDP/TCP2425成立，无LanTrans进程；不改策略/防火墙/身份，不强退，不读私有内容。正常启动可有自身上线广播；未发送文字/文件或派现场13C2C，新窗口尚未直接观察。
+
+新增13C2B Windows执行卡与Mac准备回执。Windows接手是执行准备，不再重复静态审阅A。允许固定源核验、必要正常构建、直接EXE启动及唯一2425检查，不发消息/附件。反馈Issue与对应PR，完整head及固定受测SHA分开，Mac接收双方回执后派13C2C。原三个测试修改未纳入，不改产品或版本。首次批量状态编辑遇脚本文本编码错误后改用补丁完成；最终文档链接/diff检查通过。
