@@ -4,7 +4,7 @@
 
 ## 双平台开发
 
-新开发对话从 [任务 12 承接摘要](docs/task-012-resume.md) 开始，按其中的项目状态和获准测试范围继续维护。
+当前新对话只接 [任务12A：接收界面源码阅读](docs/tasks/task-012a-receive-source-review.md)，输出分析文档。总体状态见 [任务12承接入口](docs/task-012-resume.md)。
 
 Windows / Apple Silicon Mac 的环境搭建见 [开发说明](docs/development.md)，详细交接见 [handoff](docs/handoff.md)，通俗进度见 [Mac 当前能做什么](docs/mac-status.md)。Mac 已有原生 SwiftUI app、手动连接、指纹信任、加密文字和单文件选择/保存/进度/取消，使用 app 无需终端；见 [操作卡](docs/macos-app.md)。[任务 12](docs/tasks/task-012-macos-images-and-reliability.md) 已修连续授权并实现图片消息/受限预览，交 Windows 审阅。Mac 接收图片需明确保存后才预览，与下文 Windows 图片自动缓存行为不同。用户报告的 Windows 接收约 0.9 KB JSON 闪退尚未解决；实体 GUI 两机、目录和完整客户端行为仍待验收/补齐。Windows 现有客户端继续保留。
 

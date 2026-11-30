@@ -1,8 +1,8 @@
 # Mac Agent 当前任务入口
 
-新对话先读 [任务 12 承接摘要与执行范围](task-012-resume.md)。当前工作是本项目兼容性验收与崩溃诊断；下文历史记录不扩大设备、网络或数据访问权限。
+新对话当前只接 [任务 12A：两个 C# 文件的只读审阅](tasks/task-012a-receive-source-review.md)，输出分析文档。任务 12 的实现/验收状态见下文；其中构建、运行和两机测试不在当前派发范围。
 
-**当前任务 12：Mac 实现与本地验证完成，交 Windows Agent 审阅验收，尚未归档。** 连续授权修正、图片消息/受限预览、实际 Swift/TCP、C11、sanitizer 与原生合成窗口见 [任务说明](tasks/task-012-macos-images-and-reliability.md) 和 handoff 文末。用户报告 Mac 发送约 0.9 KB JSON 导致 Windows 接收端闪退；实际 DLL 的合成文件兼容性回归通过，但真实 WPF 崩溃未复现/解决。Windows Agent 按承接摘要限定的范围核对运行构建及必要的本应用脱敏错误信息，并在获准的测试设备上组织 GUI 验收；不得以合成结果覆盖该失败。
+**当前任务 12：Mac 实现与本地验证完成，交 Windows Agent 审阅验收，尚未归档。** 连续授权修正、图片消息/受限预览、实际 Swift/TCP、C11、sanitizer 与原生合成窗口见 [任务说明](tasks/task-012-macos-images-and-reliability.md) 和 handoff 文末。用户报告 Mac 发送约 0.9 KB JSON 导致 Windows 接收端闪退；实际 DLL 的合成文件兼容性回归通过，但真实 WPF 崩溃未复现/解决。当前先按任务12A阅读接收界面源码；运行构建核对、日志诊断及GUI验收留待审阅结果明确后单独安排，不得以合成结果覆盖该失败。
 
 **任务 11 有条件接收：单文件图形实现、原 CI、Windows 共享/C11 与实际文件基线通过。** 原生合成窗口与 64 MiB 测试依据回执；真实 Windows/Mac GUI 文件及连续传输修正尚未验收。见 [接收与发现](tasks/task-011-macos-single-file.md)、[操作卡](macos-app.md) 和 handoff 文末，不能扩大为完整文件产品验收。执行基线为 bcda1ac/19ad7fe 加本轮最新任务文档。
 

@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-新开发对话先读 [任务 12 承接摘要](task-012-resume.md)，其中区分已完成实现、待验收故障和获准测试范围。历史协议/负例测试说明仅用于本应用隔离回归，不扩大对设备、网络或数据的访问权限。
+当前派发仅为 [任务12A源码阅读](tasks/task-012a-receive-source-review.md)，无需构建、运行或安装依赖。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 
 任务 10 图形聊天已接收，任务 11 单文件选择/保存/进度/取消的实现与自动基线有条件接收；实体 GUI 两机和 IME/权限现场仍待测。任务 12 已在 Mac 完成跨 offer 序号修正、图片消息/受限预览与本地检查，交 Windows 审阅；真实接收 JSON 闪退未解决，GUI 两机验收未通过。Windows GUI 测试构建/入口/样本已准备。通俗进度见 mac-status.md，开发执行见 macos-agent-task.md。
 
@@ -21,8 +21,10 @@ Windows 正式客户端仍为 WPF / .NET Framework 4.8 和现有 C++ 引擎，Wi
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r tests/requirements.txt
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-windows.ps1 -Python .\.venv\Scripts\python.exe
+powershell -NoProfile -File tools/check-windows.ps1 -Python .\.venv\Scripts\python.exe
 ```
+
+以上示例沿用现有 PowerShell 执行策略；若环境不允许执行脚本，记录原始错误并交由环境管理员处理，不改变策略。本轮只读任务不运行此命令。
 
 检查会完整构建 Windows 应用，验证 SDK 自动选择、十进制版本进位、EXE/DLL 版本与官方图标、内嵌资源、真实消息加解密/签名、启停、发现、文件夹与图片双向传输。测试使用临时端口及隔离目录，不替换已安装的客户端，也不发布更新。生产设备身份与测试固定身份分开编译。
 
@@ -72,9 +74,9 @@ Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-
 
 进度：任务 8 一次当前 LAN/两设备的用户辅助加密文本往返已接收，证据及边界见其文末；不是长期/换网/附件或正式产品验收。任务 9 的阶段/原因 schema、状态命令及受控恢复合同见 [聊天诊断](chat-diagnostics.md)，自动检查继续由 check-macos-chat.sh 运行，不需用户重搭环境或重复手动聊天。
 
-共享协议实现可单独检查：Windows 使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tools/check-portable.ps1`，Mac 使用 `bash tools/check-portable.sh`。Windows 入口以 MSVC `/W4 /WX` 编译 v1、IPDict 和真正的 C11 调用程序；Mac 入口支持已有 sanitizer 参数。二者均读取同一组固定参考样本。
+共享协议实现可单独检查：Windows 使用 `powershell -NoProfile -File tools/check-portable.ps1`，Mac 使用 `bash tools/check-portable.sh`。Windows 入口以 MSVC `/W4 /WX` 编译 v1、IPDict 和真正的 C11 调用程序；Mac 入口支持已有 sanitizer 参数。二者均读取同一组固定参考样本。
 
-IPDict 密码学参考使用 `powershell -NoProfile -ExecutionPolicy Bypass -File tests/export-crypto.ps1`，依赖已有 Windows 构建产物和 tests/requirements.txt。它调用实际 Windows 签名/封装/解封装方法并由独立 Python 双向验证，固定输入说明及 Mac 回传验收方式见 `tests/protocol/crypto-reference.md`；工具与公开合成测试密钥不进入正式客户端。
+IPDict 密码学参考使用 `powershell -NoProfile -File tests/export-crypto.ps1`，依赖已有 Windows 构建产物和 tests/requirements.txt。它调用实际 Windows 签名/封装/解封装方法并由独立 Python 双向验证，固定输入说明及 Mac 回传验收方式见 `tests/protocol/crypto-reference.md`；工具与公开合成测试密钥不进入正式客户端。
 
 `.github/workflows/ci.yml` 在主线推送、PR 和手动触发时运行两个任务：Windows 2022 的现有应用构建/核心回归，以及 macOS 15 arm64 的工具链/跨语言检查。构建工具和测试输出位于被忽略的 `build/`；Windows 便携 EXE 可以从该次 Actions 的 artifact 下载，产物不进入 Git 源码历史。
 
