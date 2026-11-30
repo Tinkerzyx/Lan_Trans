@@ -1015,3 +1015,13 @@ R3复用R1 dispatch source，增加LTIPTimer周期/单次/失效句柄，与延�
 继续B3期间读到Issue#30 Windows反馈：042d5a0耗尽回调可能删除同key并发替换的新RetryInfo，暂不接收。按用户优先回修要求，将未提交B3文件定向stash（只CoreProviders、派生补丁、B3测试和检查脚本；三个原tests/files修改不stash），切回原R3分支独立修复。
 
 耗尽报告后同sendList锁内比较对象身份再remove，记录已替换则返回，不清新记录。实际TimerTests宿主暂停已进入耗尽的旧tick，再另一线程实际sendMessage替换同key，确认替换完成后放行旧tick；新记录存活、timer能实际重发、合成原ACK取消成功。完整check-ipmsg-core.sh退出0，日志check-r3-review-fix.log；diff通过，无网络/生产Store。修正单独上传原PR#31/Issue#30完整新SHA及新CI，B3不混入，R3仍未接收。随后恢复B3独立工作，不因复审停止。
+
+## 13E2B3A内部离线密码学提供器（2026-11-30，America/Los_Angeles）
+
+R3 P2修正4e55f8f独立提交/上传原PR#31后，B3未提交改动从定向stash恢复，分支codex/task-013e2b3-crypto-provider先快进新R3再pop，补丁自动合并无冲突；三个原tests/files始终未stash/提交。R3修正CI46444954661当前in_progress，不预填已接收。
+
+同LT_ICProviders/既有Store新增内部CheckPeer/ConfirmPeer/Transform。明确指纹确认、canonical LT3/DER、每次检查pin、未知/变化/自钥拒绝；直接复用已有LT_CSign/Verify/Seal/Open和MacCrypto，不导出Store私钥，不新增生产身份/Store。派生旧CryptoManager共享入口抛拒绝、直接startup返回NO。公开C门面/原网络尚未接新原语，Start不开放，不把低层验签当语义身份/端点/重放已认证。
+
+实际check-ipmsg-core.sh退出0，新增测试真实临时Store/临时对端密钥：未知不写pin/指纹确认/重开密钥pin复用/变钥自钥拒绝、同Store签验封装打开与已有接口交叉、合法帧SIGN篡改/查询及短输出清理/坏封装、旧启动入口拒绝。全旧C11/Swift/Store/B1/B2/R1/R2/R3含P2确定性回归保持，92源/正式符号/旧UI依赖验证、语法/diff通过。测试ADL data重载编译错误已修正；初读误用.h为.hpp/glob不存在路径后按rg --files定位，未安装依赖。
+
+新完整SHA/Issue/PR由发布正文列出。Windows只审B3A内部提供器增量/新CI，R3原PR另复审；下一MacB3B原MessageCenter身份/协议/信任实际接线及单状态队列，再B4原LanTrans界面。无生产Prepare/用户密钥Store/IP绑定或数据发送，未升版，不标B3/B2/13E2全部完成。当前用户无需操作。

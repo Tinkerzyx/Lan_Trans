@@ -980,3 +980,127 @@
 @@ -24 +25 @@
 -@property(strong)	NSTimer*			trashTimer;		// 破棄タイマ
 +@property(strong)	LTIPTimer*			trashTimer;		// 破棄タイマ
+--- a/CryptoManager.m
++++ b/CryptoManager.m
+@@ -60,9 +60 @@
+-+ (instancetype)sharedManager
+-{
+-	static CryptoManager*	sharedInstance = nil;
+-	static dispatch_once_t	once;
+-	dispatch_once(&once, ^{
+-		sharedInstance = [[CryptoManager alloc] init];
+-	});
+-	return sharedInstance;
+-}
+++ (instancetype)sharedManager { [NSException raise:@"LTIPLegacyCryptoDisabled" format:@"Use the owned LanTrans Store provider"]; return nil; }
+@@ -109,109 +101 @@
+-- (BOOL)startup
+-{
+-	// RSA2048
+-	if (self.selfCapability.supportRSA2048) {
+-		// セットアップ
+-		if (![self setupKeyPairForSizeInBits:2048]) {
+-			ERR(@"Failed Generate KeyPair for RSA2048. -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		// 公開鍵：暗号化可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey2048.nativeKey,
+-											 kSecKeyOperationTypeEncrypt,
+-											 kSecKeyAlgorithmRSAEncryptionPKCS1)) {
+-			ERR(@"RSA2048 PublicKey not support Encryption -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		// 秘密鍵：復号化可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey2048,
+-											 kSecKeyOperationTypeDecrypt,
+-											 kSecKeyAlgorithmRSAEncryptionPKCS1)) {
+-			ERR(@"RSA2048 PrivateKey not support Decryption -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		// 秘密鍵：署名可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey2048,
+-											 kSecKeyOperationTypeSign,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1)) {
+-			ERR(@"RSA2048 PrivateKey not support Sign SHA1 -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey2048,
+-											 kSecKeyOperationTypeSign,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256)) {
+-			ERR(@"RSA2048 PrivateKey not support Sign SHA256 -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		// 公開鍵：検証可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey2048.nativeKey,
+-											 kSecKeyOperationTypeVerify,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1)) {
+-			ERR(@"RSA2048 PublicKey not support Verify SHA1 -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey2048.nativeKey,
+-											 kSecKeyOperationTypeVerify,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256)) {
+-			ERR(@"RSA2048 PublicKey not support Verify SHA256 -> disable");
+-			self.selfCapability.supportRSA2048 = NO;
+-		}
+-		// 利用可能
+-		else {
+-			DBG(@"RSA2048 KeyPair setup succeeded");
+-		}
+-	}
+-
+-	// RSA1024
+-	if (self.selfCapability.supportRSA1024) {
+-		if (![self setupKeyPairForSizeInBits:1024]) {
+-			ERR(@"Failed Generate KeyPair for RSA1024. -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		// 公開鍵：暗号化可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey1024.nativeKey,
+-											 kSecKeyOperationTypeEncrypt,
+-											 kSecKeyAlgorithmRSAEncryptionPKCS1)) {
+-			ERR(@"RSA1024 PublicKey not support Encryption -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		// 秘密鍵：復号化可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey1024,
+-											 kSecKeyOperationTypeDecrypt,
+-											 kSecKeyAlgorithmRSAEncryptionPKCS1)) {
+-			ERR(@"RSA1024 PrivateKey not support Decryption -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		// 秘密鍵：署名可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey1024,
+-											 kSecKeyOperationTypeSign,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1)) {
+-			ERR(@"RSA1024 PrivateKey not support Sign SHA1 -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		else if (!SecKeyIsAlgorithmSupported(self.privateKey1024,
+-											 kSecKeyOperationTypeSign,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256)) {
+-			ERR(@"RSA1024 PrivateKey not support Sign SHA256 -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		// 公開鍵：検証可否チェック
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey1024.nativeKey,
+-											 kSecKeyOperationTypeVerify,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA1)) {
+-			ERR(@"RSA1024 PublicKey not support Verify SHA1 -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		else if (!SecKeyIsAlgorithmSupported(self.publicKey1024.nativeKey,
+-											 kSecKeyOperationTypeVerify,
+-											 kSecKeyAlgorithmRSASignatureMessagePKCS1v15SHA256)) {
+-			ERR(@"RSA1024 PublicKey not support Verify SHA256 -> disable");
+-			self.selfCapability.supportRSA1024 = NO;
+-		}
+-		// 利用可能
+-		else {
+-			DBG(@"RSA1024 KeyPair setup succeeded");
+-		}
+-	}
+-
+-	return YES;
+-}
++- (BOOL)startup { return NO; }

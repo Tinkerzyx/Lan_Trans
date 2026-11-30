@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：13E1、13E2A、B1和B2配置/R1已按范围接收；R2源码静态通过、CI46439783889双端success满足其条件。当前[13E2B2-R3重试/过期定时器](reviews/task-013e2b2-timers.md)已实现并本机验证，待代码审阅与新CI。Mac接续B3密码学/信任离线提供器，不因待审停止独立工作；真实并发/可中断I/O、连接下载和B4 LanTrans界面仍待，Start关闭，不标13E2整体完成。
+最新任务13路线：B2配置/R1/R2按实际范围已通过；R3旧head有Windows P2，已独立修为4e55f8f并补确定性耗尽竞态回归，仍待复审/新CI。当前[B3A同Store离线提供器](reviews/task-013e2b3a-crypto-provider.md)实现签验/封装/打开和明确pin确认、本机检查通过，待审；原MessageCenter实际身份/信任/协议接线与单状态队列还有B3B，B4原LanTrans界面/附件/12E2/13F仍待。待审不停止独立实现，但不切生产，Start仍关闭，13E2整体未完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

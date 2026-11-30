@@ -89,3 +89,7 @@ B2当前只完成配置/联系人/引擎对象归属，不是原线程生命周�
 ### B2重试/过期定时器（R3）
 
 派生RetryInfo/SendAttachment使用内部LTIPTimer，可失效、周期或单次，实际仍用R1系统dispatch source；与延迟发现共享64槽，无主RunLoop依赖。原retry0.75秒/三重发、ACK键及24小时过期不变。invalidate立即关句柄准入、异步取消，已执行回调由Stop等待；不得在旧集合锁内同步等待。Stop后清retry/附件记录，替换键/早ACK/登记失败都有明确处理。原网络Start、附件发送/连接/下载仍关，B3/B4待接，详见 `docs/reviews/task-013e2b2-timers.md`。
+
+### B3A离线密码学/信任提供器
+
+内部CoreProviders复用同一Store.ownKey与pin，显式指纹确认，签验/封装/打开直接用既有LT_C*接口；不导私钥、不自信任/自动换钥。原CryptoManager单例/直接startup明确拒绝。此为低层离线全IPDict帧原语，尚无语义身份/端点/重放或原MessageCenter生产接线，不发布已认证消息，也不改公开LanTransIPCore ABI/Start门槛。下一B3B原流程及状态队列接线，详见 `docs/reviews/task-013e2b3a-crypto-provider.md`。

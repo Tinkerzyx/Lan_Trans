@@ -45,3 +45,7 @@ R1已正式接收，精确CI46435403183双端success；当前[13E2B2-R2](../revi
 ## R3原重试/过期定时器
 
 R2源码静态通过，精确CI46439783889双端success满足接收条件。当前[R3实现](../reviews/task-013e2b2-timers.md)迁移retry/trash到同一有界runtime，保留原间隔/次数/ACK键和过期记录语义，本机检查通过；交Windows审实际代码/新CI。用户要求待审期间继续计划：Mac下一B3同Store密码学/信任离线提供器，阻塞反馈先回修，未接收依赖不切生产；无需重复计划审阅。真实I/O、并发状态归属和连接下载门槛未据此完成，B2/13E2仍不整体关闭。
+
+## B3A内部提供器与待接的原流程
+
+R3收到Windows P2后已独立修4e55f8f，仍待复审/新CI。当前[B3A离线提供器](../reviews/task-013e2b3a-crypto-provider.md)复用同Store签验/封装打开、只读pin检查/明确指纹确认，旧CryptoManager共享/启动入口禁用；本机通过，不是原消息流程已接。下一MacB3B将原MessageCenter身份/信任/协议和既有Chat语义接线，并先解决状态队列/Stop互等问题；Windows审已交实际代码，有阻塞优先修，待审不停止独立实施。Start仍NOT_READY，B3/13E2不整体关闭。
