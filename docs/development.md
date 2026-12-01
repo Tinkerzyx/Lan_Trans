@@ -12,7 +12,7 @@
 
 ## 当前范围
 
-最新任务13路线（2026-12-01）：D1W/PR106已由Mac正式接收；D2A/PR108完整3cc30d96843dde7b8cfab2ee93cddd003eec74c0已由Windows正式接收，CI46696430886双端成功。D2B流状态、D2C不覆盖目录保存和D2D checked/CTR/UI接收已本地实现并通过定向真实回环（见handoff末节）；D3复用发送及D4实际Windows树流/原decoder交叉核验已本地完成；整个D将在PR110对最终SHA加ci:full集中双端CI和Windows审阅，范围与限制见[集中说明](reviews/task-013e2b5d-directory-milestone.md)。当前尚未最终接收，不称实体互通完成。图片/实体/B4F/12E2/13F仍待完成。
+最新任务13路线（2026-12-01）：D1W/PR106已由Mac正式接收；D2A/PR108完整3cc30d96843dde7b8cfab2ee93cddd003eec74c0已由Windows正式接收，CI46696430886双端成功。D2B流状态、D2C不覆盖目录保存和D2D checked/CTR/UI接收已本地实现并通过定向真实回环（见handoff末节）；D3复用发送及D4实际Windows树流/原decoder交叉核验已本地完成；整个D将在PR110对最终SHA加ci:full集中双端CI和Windows审阅，范围与限制见[集中说明](reviews/task-013e2b5d-directory-milestone.md)。旧完整3e0df7ab..集中CI46714556013双端全部成功，但Windows集中审阅提出目录枚举预算/取消P2；现已本地修复并补宽目录/确定性枚举取消测试，最终修复SHA在同PR110集中复验/复审。当前尚未最终接收，不称实体互通完成。图片/实体/B4F/12E2/13F仍待完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

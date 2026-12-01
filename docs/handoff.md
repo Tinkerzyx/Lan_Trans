@@ -1647,3 +1647,16 @@ Windows固定text SHA256 213d3c425a6056030d8ec0089ca6afff49a32721dd521b58aa93734
 D4 Mac新增实际Windows66053字节捕获流→Sink按3/4096/65536分段落盘，核65575体/65553多chunk模式/中文17/emoji5/empty/zero及条目数。DirectoryOracle从原拼头tree改读这个真实capture，实际checked0x62/连续CTR/保存/动态total同65575及截断/取消/context撤销/已有目标均通过。定向clang++编译DirectorySinkTests运行退出0；按check-original-core-integration.sh swiftc命令重新编译ui-integration，再LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d4-live.log），包含Mac真实producer→base64/hex peer、多chunk/取消及旧文件/聊天全部回归。check-ipmsg-core.sh同时接两份独立Python流/hash核验，供最终干净CI复现。
 
 D1–D4整个D代码与本地隔离交叉核验已收口，接下来对最终完整SHA加ci:full集中双端CI/Windows审阅，最终SHA/CI/反馈要求见Issue109/PR110。完整范围和限制见reviews/task-013e2b5d-directory-milestone.md；不称Windows真实落盘/同一次产品CTR链路/实体双机通过，远端权限/时间未恢复，B4F/实体目录/12E2仍后续。用户原三项tests/files不stage，原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。接收后进入下一大分支E图片迁移，不自动合并发行。
+
+
+## D集中审阅P2修复：目录枚举预算/取消（2026-12-01）
+
+已拉Windows整个D回执PR110 review6137783032，完整3e0df7ab79816a7b897f5e049fe743fa206c728f：CHANGES_REQUIRED/1项P2。旧集中CI46714556013已completed/success，双端全部steps成功，但旧预检全量contentsOfDirectory/逐项stat且无停止观察，之后原sender再枚举，不能称D最终接收。
+
+同一D分支/PR110修复，不开小步骤验收。Producer从已锚定目录fd独立openat(".")/fdopendir/readdir，有根与所有待遍历列表共享的4096名字预留预算；遇首个超额子项即拒绝，不先全量stat；每步观察stopped。原sendDirectory经stage patch复用这一份有界列表，原循环子项属性获取适配在前后观察取消并拒绝unsupported，原遍历/formatter/正文/CTR不重写。取消仍不能中断单次阻塞系统调用，明确边界。原92源未改。
+
+DirectoryProducerTests实际4100子项：超限只观察4096名字/0子项属性；根+4095边界成功；嵌套兄弟共享预留预算；枚举首项测试屏障后销毁Producer可退出join，名字1/属性0，Sink取消/失败清理且目标不存在。已有大文件背压取消与源变化/链接拒绝仍过。计数/屏障只在LANTRANS_IPCORE_TESTING编译，Producer production/test独立编译，生产符号检查同时禁止ProducerTestHooks；无生产runtime覆盖。
+
+实际命令与结果：`bash tools/check-ipmsg-core.sh`退出0（/tmp/d-enumeration-core.log，完整core/原IPC/stream/sink/新枚举测试及Win/Mac实际捕获流Python验证）。按tools/check-original-core-integration.sh的swiftc命令重新编译ui-integration，再`LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration`退出0（/tmp/d-enumeration-live.log）：实际Windows树流checked CTR接收、Mac真实树base64/hex加密发送/取消、旧checked/H1/聊天均通过。使用已有真实native metadata记录核Swift格式，未本轮重导该记录。`bash tools/build-macos-original-core-app.sh default`退出0（/tmp/d-enumeration-production.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/d-enumeration-package.log），生产签名app/zip及patch随包正确。整个D从cf347f15.. diff --check通过。本地无剩余失败；新head集中CI另核。
+
+交接标识Tinkerzyx/Lan_Trans::13E2B5D-R1::WINDOWS-FINAL-REVIEW；对象Windows审阅端，完整修复head/新CI见Issue109和PR110双处回执。审整个D并重点复核此P2路径、全局剩余预算/无重复枚举/停止与join、实际测试及生产TEST隔离；请在Issue109/PR110双处给完整SHA、结论、实际范围/证据和精确最终SHA双端CI。不恢复小步验收，ci:full保留随此次最终修复提交触发完整验证。当前无需Windows编码/用户操作。下一owner Windows集中复审；若接收则Mac进入整个E图片迁移，若仍阻塞则Mac修复D。不以旧SHA CI替代新SHA。用户三项tests/files既有改动保持不stage，Windows产品/版本0.3.4不变；无生产Store/客户端/当前LAN/用户文件操作，不合并关闭发行。B4F/实体目录/图片/12E2/13F等后续边界保留。

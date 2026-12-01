@@ -6,7 +6,7 @@
 
 - D1/D1W：原Mac sendDirectory/formatter/parser复用核验；原WindowsMakeDirHeader/DecodeDirEntry实际八头材料。
 - D2：原parser有界C头入口、逐段目录流/body/根return/finish、32深度/4096条目/64GiB声明body上限；调用线程局部parser避免交叉控制队列等待。不覆盖目标的descriptor-relative临时目录，完成后RENAME_EXCL提交，失败/取消清理；现checked snapshot、0x62认证、CTR流接收、动态字节进度和保存文件夹入口。
-- D3：原sendDirectory遍历和sendFileHeader格式继续使用，staging patch只重定向原方法send；producer是有界1MiB队列、源fd/read/完整写入适配、取消/加入及源变化检查，保留原编码；不造ZIP/私有树协议。普通文件/文件夹选择沿用原LanTrans界面和context source绑定，legacy默认不支持目录，原核图片继续独立关闭。
+- D3：原sendDirectory遍历和sendFileHeader格式继续使用，staging patch适配原方法的send、目录项列表和子项属性获取；列表由fd-relative、可取消且受全局条目预算约束的枚举提供，原遍历/formatter复用同一份结果；producer是有界1MiB队列、源fd/read/完整写入适配、取消/加入及源变化检查，保留原编码；不造ZIP/私有树协议。普通文件/文件夹选择沿用原LanTrans界面和context source绑定，legacy默认不支持目录，原核图片继续独立关闭。
 - D4：真实Windows SendDirFile原遍历/文件IO/TCP捕获66053字节树流，Mac原parser/stream/sink在不同分段逐项落盘并核完整内容；真实Windows原DecodeDirEntry消费Mac原producer394字节流并核树/body。两份固定实际流都有独立Python内容/hash验证，并实际将Windows捕获流接入Mac checked请求/连续CTR/保存的loopback oracle，65575字节body、多chunk/UTF8/empty/zero，以及截断、取消、context撤销、重连恢复和不覆盖检查通过。
 
 ## 协作来源与证据
@@ -28,3 +28,11 @@ Mac文件a:b.bin沿原formatter编码a::b.bin：Windows原ConvertShareMsgEscape�
 对象Windows审阅端，审整个D从base到最终head：原实现复用/源fd及有界队列/取消、checked context和grant认证不降级、目录状态/保存不覆盖/失败清理、源与合成测试边界、实际Win/Mac输出交叉证据、生产/TEST隔离和main/手动/ci:full门控。请在Issue109和PR110双处反馈标识、完整head SHA、结论/阻塞项、实际检查及精确CI链接，并核双端全部steps。允许对整个D修复后重跑最终SHA，不再恢复逐子步骤等待。
 
 接收后Mac推进下一大分支E（图片迁移，沿用现界面及已有图片模块），先复用已有类型意图/保存预览与实际Windows协议材料，再实现原核入口；整个E收口才集中双端验证。实体互通/B4F/12E2/13F后续，不自动合并关闭发行，无当前用户手动操作要求。
+
+## 集中审阅P2修复：枚举预算与取消
+
+Windows对3e0df7ab79816a7b897f5e049fe743fa206c728f给出CHANGES_REQUIRED：旧预检先全量Foundation目录列表/逐项stat，再让原方法重新枚举，无法被输出队列预算约束，取消join也不观察停止。本修复保留同一D汇总PR和ci:full标签，最终修复SHA/新CI见发布回执；旧集中CI46714556013已双端全部成功，但不作为修复后的验收。
+
+Producer改为从锚定目录fd用独立openat(".")/fdopendir/readdir逐项收集；根和所有待遍历父子列表共同保留4096条目预算，读到第一项超额就拒绝，超大平面目录不先逐项stat。每次枚举检查stopped并在返回前关闭DIR。原sendDirectory消费这份有界名字列表，不再全量重枚举；原循环的属性适配在每个子项前后检查stopped并拒绝不支持类型，取消不再等待整份预检完成。原遍历、文件头/正文编码和连续CTR协议不变；不承诺中断单次阻塞的文件系统系统调用。
+
+DirectoryProducerTests加入4100子项提前拒绝（仅观察4096个名字、0次子项属性获取）、根加4095边界成功、嵌套兄弟的全局预留预算，以及枚举首项屏障下的确定性取消/join（不是大文件背压计时猜测）、失败/取消的Sink清理和目标不存在。计数/屏障仅LANTRANS_IPCORE_TESTING编译，生产和测试Producer分别编译，生产nm禁止ProducerTestHooks。既有实际Windows捕获流→Sink/checked CTR和Mac原producer→peer回归保留。

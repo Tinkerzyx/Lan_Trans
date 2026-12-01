@@ -5,6 +5,7 @@
 #include "../MacFilePaths.h"
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -15,9 +16,12 @@
 namespace lt_directory {
 struct ProducerImpl {
  std::string path;int root=-1,current=-1;struct stat currentStat{};
- struct Dir {int fd;struct stat stat;};std::vector<Dir> dirs;
+ struct Dir {int fd;struct stat stat;NSArray<NSString *> *children=nil;};std::vector<Dir> dirs;
  std::mutex mutex;std::condition_variable changed;std::deque<std::vector<uint8_t>> queue;size_t queued=0;
- unsigned entries=0;
+ unsigned entries=0,reserved=1; // Root plus names reserved across every pending directory.
+#ifdef LANTRANS_IPCORE_TESTING
+ ProducerTestHooks *testHooks=nullptr;
+#endif
  std::atomic<bool> stopped{false};bool finished=false,failed=false;std::thread worker;
  ProducerImpl(std::string p,int fd):path(std::move(p)),root(dup(fd)){if(root<0)throw std::runtime_error("directory source");}
  ~ProducerImpl(){stopped=true;changed.notify_all();if(worker.joinable())worker.join();if(current>=0)close(current);for(auto &d:dirs)close(d.fd);if(root>=0)close(root);}
@@ -36,6 +40,25 @@ struct ProducerImpl {
   return parent;
  }
  bool beginDir(NSString *name,NSDictionary *attrs){if(dirs.size()>=32||entries>=4096)return false;++entries;struct stat st{};int fd=openPath(name,true,attrs,st);if(fd<0)return false;dirs.push_back({fd,st});return true;}
+ // Collect at most the remaining global entry budget. No per-child stat here;
+ // the original traversal consumes this same list and fetches attributes once.
+ // A separate open avoids sharing a readdir offset with the pinned descriptor.
+ bool collectChildren(){
+  int fd=openat(dirs.back().fd,".",O_RDONLY|O_DIRECTORY|O_NOFOLLOW|O_CLOEXEC);if(fd<0)return false;
+  DIR *directory=fdopendir(fd);if(!directory){close(fd);return false;}
+  NSMutableArray<NSString *> *children=[NSMutableArray new];bool good=true;
+  while(!stopped){
+   errno=0;struct dirent *entry=readdir(directory);if(!entry){good=errno==0;break;}
+   if(!strcmp(entry->d_name,".")||!strcmp(entry->d_name,".."))continue;
+#ifdef LANTRANS_IPCORE_TESTING
+   if(testHooks){++testHooks->names;while(testHooks->pauseEnumeration&&!stopped)std::this_thread::yield();}
+#endif
+   if(stopped||reserved>=4096){good=false;break;}
+   ++reserved;NSString *name=[[NSString alloc]initWithBytes:entry->d_name length:strlen(entry->d_name) encoding:NSUTF8StringEncoding];
+   if(!name){good=false;break;}[children addObject:name];
+  }
+  closedir(directory);if(stopped)good=false;if(good)dirs.back().children=children;return good;
+ }
  bool beforeReturn(){struct stat now{};return !dirs.empty()&&!fstat(dirs.back().fd,&now)&&unchanged(dirs.back().stat,now);}
  void endDir(){if(!dirs.empty()){close(dirs.back().fd);dirs.pop_back();}}
  bool prepareFile(NSString *name,NSDictionary *attrs){if(current>=0||entries>=4096)return false;++entries;current=openPath(name,false,attrs,currentStat);return current>=0;}
@@ -59,9 +82,8 @@ static thread_local ProducerImpl *writer=nullptr;
  if(self.source->stopped)return NO;
  NSFileManager *fm=NSFileManager.defaultManager;if(!attrs)attrs=[fm attributesOfItemAtPath:path error:nil];
  if(!self.source->beginDir(path,attrs))return NO;
- BOOL good=YES;NSArray *children=[fm contentsOfDirectoryAtPath:path error:nil];if(!children)good=NO;
- for(NSString *child in children){NSDictionary *a=[fm attributesOfItemAtPath:[path stringByAppendingPathComponent:child] error:nil];NSString *kind=a[NSFileType];if(![kind isEqual:NSFileTypeRegular]&&![kind isEqual:NSFileTypeDirectory]){good=NO;break;}}
- if(good)good=[super sendDirectory:path attrs:attrs to:sock useUTF8:utf8];
+ BOOL good=self.source->collectChildren();
+ if(good&&!self.source->stopped)good=[super sendDirectory:path attrs:attrs to:sock useUTF8:utf8];
  self.source->endDir();return good;
 }
 - (BOOL)sendFileHeader:(NSString *)path attrs:(NSDictionary *)attrs to:(int)sock useUTF8:(BOOL)utf8 {
@@ -71,6 +93,20 @@ static thread_local ProducerImpl *writer=nullptr;
 }
 - (BOOL)sendFileData:(NSString *)path to:(int)sock {(void)path;(void)sock;return self.source->sendFile();}
 @end
+extern "C" NSArray *LTIPDirectoryChildren(NSFileManager *fm,NSString *path){
+ auto *context=lt_directory::writer;
+ if(!context)return [fm contentsOfDirectoryAtPath:path error:NULL];
+ return context->stopped||context->dirs.empty()?nil:context->dirs.back().children;
+}
+extern "C" NSDictionary *LTIPDirectoryAttributes(NSFileManager *fm,NSString *path){
+ auto *context=lt_directory::writer;if(context&&context->stopped)return nil;
+#ifdef LANTRANS_IPCORE_TESTING
+ if(context&&context->testHooks)++context->testHooks->attributes;
+#endif
+ NSDictionary *attrs=[fm attributesOfItemAtPath:path error:NULL];
+ if(context){NSString *type=attrs[NSFileType];if(context->stopped||(![type isEqual:NSFileTypeRegular]&&![type isEqual:NSFileTypeDirectory]))return nil;}
+ return attrs;
+}
 extern "C" ssize_t LTIPDirectoryWrite(int fd,const void *bytes,size_t n,int flags){
  auto *context=lt_directory::writer;if(!context)return send(fd,bytes,n,flags);
  try {if(n==11&&!memcmp(bytes,"000B:.:0:3:",11)&&!context->beforeReturn()){errno=ESTALE;return -1;}if(context->emit(bytes,n))return ssize_t(n);}catch(...){}
@@ -78,7 +114,11 @@ extern "C" ssize_t LTIPDirectoryWrite(int fd,const void *bytes,size_t n,int flag
 }
 namespace lt_directory {
 std::string wireRootName(const std::string &path){@autoreleasepool {NSString *value=[NSString stringWithUTF8String:path.c_str()];NSString *name=value.lastPathComponent.precomposedStringWithCanonicalMapping;return name?std::string(name.UTF8String):std::string();}}
-Producer::Producer(const std::string &path,int root):impl_(std::make_unique<ProducerImpl>(path,root)){
+Producer::Producer(const std::string &path,int root):impl_(std::make_unique<ProducerImpl>(path,root)){start();}
+#ifdef LANTRANS_IPCORE_TESTING
+Producer::Producer(const std::string &path,int root,ProducerTestHooks *testHooks):impl_(std::make_unique<ProducerImpl>(path,root)){impl_->testHooks=testHooks;start();}
+#endif
+void Producer::start(){
  auto *context=impl_.get();context->worker=std::thread([context]{bool good=false;
   try {@autoreleasepool {@try {writer=context;LTDirectorySourceCenter *center=[LTDirectorySourceCenter new];center.source=context;good=[center sendDirectory:[NSString stringWithUTF8String:context->path.c_str()] attrs:nil to:-1 useUTF8:YES];} @catch(NSException *error){(void)error;good=false;}}}catch(...){good=false;}
   writer=nullptr;std::lock_guard<std::mutex> lock(context->mutex);context->failed=!good;context->finished=true;context->changed.notify_all();

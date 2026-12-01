@@ -45,18 +45,18 @@ xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/i
 objects+=("$stage/peer-directory.o")
 xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreFileLane.mm -o "$stage/file-lane.o"
 objects+=("$stage/file-lane.o")
-xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreDirectoryProducer.mm -o "$stage/directory-producer.o"
-objects+=("$stage/directory-producer.o")
+
 for mode in production test; do
     mode_flags=("${flags[@]}")
     [[ "$mode" != test ]] || mode_flags+=(-DLANTRANS_IPCORE_TESTING)
     xcrun clang "${mode_flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/LanTransIPCore.m -o "$stage/bridge-$mode.o"
     xcrun clang++ "${mode_flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreProviders.mm -o "$stage/providers-$mode.o"
+    xcrun clang++ "${mode_flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreDirectoryProducer.mm -o "$stage/directory-producer-$mode.o"
     suffix=""; [[ "$mode" != test ]] || suffix="-test"
-    xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
+    xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/directory-producer-$mode.o" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
 done
 nm -g "$output/libLanTransIPCore.a" > "$output/production-symbols.txt" 2>/dev/null
-if rg 'LT_ICTest' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
+if rg 'LT_ICTest|ProducerTestHooks' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
 printf '%s\n' "$stage" > "$output/latest-stage.txt"
 # AppKit data types (NSImage/NSFont) remain; original windows/updater must not.
 nm -u "$output/libLanTransIPCore.a" > "$output/undefined-symbols.txt" 2>/dev/null
