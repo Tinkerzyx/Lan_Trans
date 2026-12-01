@@ -14,6 +14,7 @@ struct Host {
  virtual uint64_t generation() const=0;
  virtual uint64_t nextTransfer()=0;
  virtual bool loopbackOnly() const=0;
+ virtual bool sendOfferDatagram(int fd,const uint8_t *p,uint32_t n,uint32_t address,uint16_t port,uint64_t,uint32_t){return sendDatagram(fd,p,n,address,port);}
  virtual bool sendDatagram(int,const uint8_t *,uint32_t,uint32_t,uint16_t)=0;
  virtual bool fileEvent(uint64_t,uint32_t,uint32_t,uint64_t,uint64_t,const uint8_t *,uint32_t,int32_t,uint32_t=0)=0;
 };

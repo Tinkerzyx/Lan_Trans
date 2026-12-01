@@ -9,6 +9,7 @@
 @protocol LTIPTransportRouter <LTIPPacketRouter>
 - (int32_t)tick;
 - (NSDictionary *)peekOutbound;
+- (BOOL)sendOutbound:(NSDictionary *)packet perform:(void (^)(void))send;
 - (int32_t)finishOutbound:(NSDictionary *)packet;
 @end
 @interface LTIPChatLane : NSObject <LTIPPacketRouter>

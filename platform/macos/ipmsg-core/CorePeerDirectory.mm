@@ -301,12 +301,12 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (BOOL)validWire:(NSDictionary *)record {
     if(_closed||[self clock]>=[record[@"expires"]unsignedLongLongValue])return NO;
-    if([record[@"file"]boolValue])return _files!=nil;
+    if([record[@"file"]boolValue])return [_files outboundCurrent:record];
     LTIPChatLane *lane=record[@"owner"][@"lane"];return lane?[lane outboundCurrent:record]:YES;
 }
 - (NSDictionary *)takeFileWire {
  NSDictionary *wire=[_files takeOutbound];if(!wire)return nil;
- return @{@"packet":wire[@"packet"],@"owner":_records[_filePeer],@"expires":wire[@"expires"],@"file":@YES};
+ return @{@"packet":wire[@"packet"],@"owner":_records[_filePeer],@"expires":wire[@"expires"],@"file":@YES,@"transfer":wire[@"transfer"],@"offer":wire[@"offer"],@"epoch":wire[@"epoch"]};
 }
 - (NSDictionary *)takeAvailable {
     if(_closed)return nil;
@@ -319,6 +319,13 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (NSDictionary *)takeOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{packet=[self takeAvailable];return LT_IC_OK;}];return packet;}
 - (NSDictionary *)peekOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{if(self->_leased && ![self validWire:self->_leased])self->_leased=nil;if(!self->_leased)self->_leased=[self takeAvailable];packet=self->_leased;return LT_IC_OK;}];return packet;}
+- (BOOL)sendOutbound:(NSDictionary *)packet perform:(void (^)(void))send {
+ __block BOOL sent=NO;(void)[self run:^int32_t{
+  if(packet!=self->_leased||![self validWire:packet])return LT_IC_NOT_READY;
+  if([packet[@"file"]boolValue])sent=[self->_files sendOutbound:packet perform:send];else {send();sent=YES;}
+  return LT_IC_OK;
+ }];return sent;
+}
 - (int32_t)finishOutbound:(NSDictionary *)packet {return [self run:^int32_t{if(!packet||packet!=self->_leased)return LT_IC_ARGUMENT;self->_leased=nil;return LT_IC_OK;}];}
 - (void)setDisplayName:(NSString *)name {NSString *copy=[name copy];(void)[self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;self->_displayName=copy;if(self->_announcing){LT_DRefresh(self->_presence,[self clock]);[self drainPresenceActionsWithMode:4];}return LT_IC_OK;}];}
 - (int32_t)setAway:(BOOL)away {

@@ -160,7 +160,7 @@ struct Engine::State {
         ok(LT_IPPutContainer(message.get(),reinterpret_cast<const uint8_t *>("FILE"),4,list.get(),LT_IP_LIST));
         offerWire=seal(own,trusted,pack(message.get()));
         event(1,0);
-        sendUDP(offerWire);
+        need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);
         attempt=1;
     }catch(const Error &error){terminal(7,error.code==4?1:error.code);}
  }
@@ -276,7 +276,7 @@ struct Engine::State {
   if(!id)return;
   try{
    if(now-created>=120000||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
-   if(!receiving&&!streaming&&attempt<4&&now-created>=std::array<uint64_t,4>{0,1000,3000,7000}[attempt]){sendUDP(offerWire);++attempt;}
+   if(!receiving&&!streaming&&attempt<4&&now-created>=std::array<uint64_t,4>{0,1000,3000,7000}[attempt]){need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);++attempt;}
    if(tcp<0)return;
    if(streaming)progress(now);
    fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);need(selected>=0||errno==EINTR,2);if(selected<=0)return;

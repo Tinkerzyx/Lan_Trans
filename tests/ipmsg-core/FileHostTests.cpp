@@ -3,6 +3,7 @@
 #include <chrono>
 #include <thread>
 #include <iostream>
+#include <future>
 using namespace lt_files;
 int main(){
  bool invalid=false;try{CoreFileHost bad(0);}catch(const std::invalid_argument&){invalid=true;}assert(invalid);
@@ -25,6 +26,23 @@ int main(){
  assert(!host.fileEvent(78,1,1,0,0,nullptr,0,0,0));
  CoreFileHost wires(44);uint8_t wire[]={1,2,3};assert(wires.sendDatagram(-1,wire,3,0x0100007f,2425));wire[0]=9;CoreFileDatagram copied{};assert(wires.takeDatagram(copied)&&copied.bytes[0]==1&&copied.port==2425);
  for(unsigned i=0;i<64;i++)assert(wires.sendDatagram(-1,wire,3,0x0100007f,2425));assert(!wires.sendDatagram(-1,wire,3,0x0100007f,2425)&&wires.stopping()&&!wires.takeDatagram(copied));
+ // Terminal lifecycle revokes invitations but never the independent ACK/control wire.
+ for(uint32_t terminal: {3u,4u,5u,6u,7u,8u}){
+  CoreFileHost lifecycle(45);assert(lifecycle.fileEvent(10,1,1,3,0,nullptr,0,0,0));
+  assert(lifecycle.sendOfferDatagram(-1,wire,3,0x0100007f,2425,10,100));CoreFileDatagram held{};assert(lifecycle.takeDatagram(held));
+  assert(lifecycle.sendOfferDatagram(-1,wire,3,0x0100007f,2425,10,100)&&lifecycle.sendDatagram(-1,wire,3,0x0100007f,2425));
+  assert(lifecycle.fileEvent(99,7,1,0,0,nullptr,0,8,0)&&lifecycle.outboundCurrent(held.transfer,held.offer,held.epoch));
+  assert(lifecycle.fileEvent(10,terminal,1,3,0,nullptr,0,0,0));bool invoked=false;
+  assert(!lifecycle.outboundCurrent(held.transfer,held.offer,held.epoch)&&!lifecycle.sendCurrent(held.transfer,held.offer,held.epoch,[&]{invoked=true;})&&!invoked);
+  CoreFileDatagram ack{};assert(lifecycle.takeDatagram(ack)&&ack.epoch==0&&!lifecycle.takeDatagram(ack));
+  assert(lifecycle.fileEvent(10,1,1,3,0,nullptr,0,0,0)&&lifecycle.sendOfferDatagram(-1,wire,3,0x0100007f,2425,10,101));
+  assert(!lifecycle.outboundCurrent(held.transfer,held.offer,held.epoch)); // even reused caller transfer ID cannot revive old epoch
+ }
+ CoreFileHost barrier(46);assert(barrier.fileEvent(1,1,1,3,0,nullptr,0,0,0)&&barrier.sendOfferDatagram(-1,wire,3,0x0100007f,2425,1,7));CoreFileDatagram leased{};assert(barrier.takeDatagram(leased));
+ std::promise<void> inside,release,terminalStarted,terminalDone;auto permission=release.get_future();auto done=terminalDone.get_future();
+ std::thread sender([&]{assert(barrier.sendCurrent(leased.transfer,leased.offer,leased.epoch,[&]{inside.set_value();permission.wait();}));});inside.get_future().wait();
+ std::thread terminal([&]{terminalStarted.set_value();assert(barrier.fileEvent(1,6,1,3,0,nullptr,0,0,0));terminalDone.set_value();});terminalStarted.get_future().wait();
+ assert(done.wait_for(std::chrono::milliseconds(20))==std::future_status::timeout);release.set_value();sender.join();terminal.join();assert(!barrier.outboundCurrent(leased.transfer,leased.offer,leased.epoch));
  CoreFileHost capacity(43);
  {Engine engine(capacity,"unused","unused",nullptr,nullptr,0,0,0,-1,false);
   for(unsigned i=0;i<65;i++){lt_session::Command c(lt_session::Command::FileCancel);c.request=i+1;engine.command(c,0);}

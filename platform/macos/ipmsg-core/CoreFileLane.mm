@@ -52,8 +52,13 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
 - (NSDictionary *)takeOutbound {
  if(!_engine||_bridge->stopping())return nil;lt_files::CoreFileDatagram wire{};
  while(_bridge->takeDatagram(wire)){if(wire.expires<=fileNow())continue;
-  return @{@"packet":[NSData dataWithBytes:wire.bytes.data() length:wire.bytes.size()],@"address":[NSData dataWithBytes:&wire.address length:4],@"port":@(wire.port),@"expires":@(wire.expires)};
+  return @{@"packet":[NSData dataWithBytes:wire.bytes.data() length:wire.bytes.size()],@"address":[NSData dataWithBytes:&wire.address length:4],@"port":@(wire.port),@"expires":@(wire.expires),@"transfer":@(wire.transfer),@"offer":@(wire.offer),@"epoch":@(wire.epoch)};
  }return nil;
+}
+- (BOOL)outboundCurrent:(NSDictionary *)wire {return _engine&&_bridge->outboundCurrent([wire[@"transfer"]unsignedLongLongValue],[wire[@"offer"]unsignedIntValue],[wire[@"epoch"]unsignedLongLongValue]);}
+- (BOOL)sendOutbound:(NSDictionary *)wire perform:(void (^)(void))send {
+ if(!_engine)return NO;
+ return _bridge->sendCurrent([wire[@"transfer"]unsignedLongLongValue],[wire[@"offer"]unsignedIntValue],[wire[@"epoch"]unsignedLongLongValue],[&]{send();});
 }
 - (void)stop {if(_bridge)_bridge->cancel();_engine.reset();_bridge.reset();LT_ICFileKeysFree(_keys);_keys=nullptr;_host=nil;}
 @end

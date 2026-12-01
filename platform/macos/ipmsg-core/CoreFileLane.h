@@ -8,5 +8,7 @@
 - (int32_t)command:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path;
 - (int32_t)tick;
 - (NSDictionary *)takeOutbound;
+- (BOOL)outboundCurrent:(NSDictionary *)wire;
+- (BOOL)sendOutbound:(NSDictionary *)wire perform:(void (^)(void))send;
 - (void)stop;
 @end
