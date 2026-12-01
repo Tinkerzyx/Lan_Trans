@@ -8,6 +8,10 @@
   <PropertyGroup>
     <Root>$(MSBuildThisFileDirectory)..\</Root><Upstream>$(Root)upstream\ipmsg-master\</Upstream>
     <OutDir>$(Root)build\crypto-reference\</OutDir><IntDir>$(OutDir)obj\</IntDir><TargetName>ExportCrypto</TargetName>
+    <OutDir Condition="'$(DirectoryStreamReference)'=='true'">$(Root)build\directory-stream-reference\</OutDir>
+    <IntDir Condition="'$(DirectoryStreamReference)'=='true'">$(OutDir)obj\</IntDir>
+    <TargetName Condition="'$(DirectoryStreamReference)'=='true'">ExportDirectoryStream</TargetName>
+    <DirectoryExclude Condition="'$(DirectoryStreamReference)'=='true'">$(Upstream)src\mainwin.cpp</DirectoryExclude>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile><Optimization>MaxSpeed</Optimization><RuntimeLibrary>MultiThreaded</RuntimeLibrary><ExceptionHandling>Sync</ExceptionHandling><MultiProcessorCompilation>true</MultiProcessorCompilation><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions><PreprocessorDefinitions>LANTRANS_ENGINE_EXPORTS;DISALBE_HOOK;WIN32;NDEBUG;_WINDOWS;_WIN32_WINNT=0x0601;WINVER=0x0601;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
@@ -15,10 +19,13 @@
     <ResourceCompile><AdditionalIncludeDirectories>$(Upstream)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ResourceCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="$(MSBuildThisFileDirectory)protocol\ExportCrypto.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)protocol\ExportCrypto.cpp" Condition="'$(DirectoryStreamReference)'!='true'" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)protocol\ExportDirectoryStream.cpp" Condition="'$(DirectoryStreamReference)'=='true'"><LanguageStandard>stdcpp17</LanguageStandard></ClCompile>
     <ClCompile Include="$(Root)core\Runtime.cpp" /><ClCompile Include="$(Root)core\EngineService.cpp" />
-    <ClCompile Include="$(Root)build\crypto-reference\DeviceIdentity.cpp" />
-    <ClCompile Include="$(Upstream)src\*.cpp" Exclude="$(Upstream)src\ipmsg.cpp" />
+    <ClCompile Include="$(Root)build\crypto-reference\DeviceIdentity.cpp" Condition="'$(DirectoryStreamReference)'!='true'" />
+    <ClCompile Include="$(Root)core\DeviceIdentity.cpp" Condition="'$(DirectoryStreamReference)'=='true'" />
+    <ClCompile Include="$(Root)build\directory-stream-reference\MainWin.cpp" Condition="'$(DirectoryStreamReference)'=='true'" />
+    <ClCompile Include="$(Upstream)src\*.cpp" Exclude="$(Upstream)src\ipmsg.cpp;$(DirectoryExclude)" />
     <ResourceCompile Include="$(Root)build\LanTrans.Engine.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
