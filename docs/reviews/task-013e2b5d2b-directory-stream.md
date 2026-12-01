@@ -1,5 +1,7 @@
 # B5D2B 逐段目录流状态
 
+> 用户最新规则：本小步保留为D开发记录，不再单独等待双端CI/最终接收。D汇总草稿为PR110，连续推进至整个D完成后加ci:full集中验收。以下原交接要求中逐步等待的部分已由docs/development.md“大分支验收与CI节奏”覆盖。
+
 交接标识 `Tinkerzyx/Lan_Trans::13E2B5D2B::WINDOWS-REVIEW`。
 完整base3cc30d96843dde7b8cfab2ee93cddd003eec74c0（D2A/PR108正式接收，CI46696430886双端全steps成功）。D1W/PR106亦已由Mac正式接收，CI46694210354双端全部steps成功，不再等待/重复导出。完整新SHA/Issue/PR见回执。
 

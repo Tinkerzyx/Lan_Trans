@@ -1593,3 +1593,10 @@ DirectoryReuseTests将实际Mac原sendDirectory IPC树按多种段宽送入新St
 交接Tinkerzyx/Lan_Trans::13E2B5D2B::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows核状态/finish/线程边界与证据范围、精确head双端全steps，Issue/PR双处回执。用户三项tests/files不stage、原92源/Windows产品/版本0.3.4保持，无生产Store/用户客户端/当前LAN/用户文件操作，不重复D1W。B4F/图片/12E2/13F及历史准备态/last-card保持，不合并关闭发行。
 
 最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2b-final.log，含原Mac真实流分段/合成Windows头树/并发parser及已有checked/H1/聊天）；`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2b-default.log、package.log）；diff --check通过。未改SwiftUI布局不重复离线window，精确新head CI另核。
+
+
+## 执行规则变更：按D大分支集中验收（2026-12-01）
+
+用户明确同意并要求“D完全完成了去双端验证，有问题再修，而不是D1 D2都来一遍”。本条覆盖此前各小任务的“等待Windows最终接收后继续”推进门槛。D2B后直接做D2C/D2D、D3、D4中的本机可执行工作，本地适当检查通过即继续；仅遇真正Windows材料/实现/实机依赖才单独交接。不得因中间CI pending或缺小步最终回执停工，不再每个小步建一套Issue/PR验收。
+
+CI改为main push/手动运行仍全量，PR只有ci:full标签才执行双端job。整个D收口时更新汇总PR、附最终完整SHA与本地证据/限制，再加ci:full，集中Windows审阅+双端CI；修复后验证最终SHA。既有小步PR保留历史，不自动合并关闭发行。用户原三项tests/files改动继续不动不stage。该策略变更是流程/文档修改，不加版本。
