@@ -14,8 +14,8 @@ Mac assigns a later execution task only with both clients' reviewed builds and a
 
 ## Future bounded sequence
 
-1. Discovery only: both sides see the expected identity/address/name; compare online/away/offline UI with actual process state. Discovery is not authenticated. If one-sided, stop at discovery and report evidence; do not send.
-2. Manually enter the intended Windows IPv4 in the existing Mac connect flow. The read-only discovered list does not select or trust a peer. Compare the entire fingerprint with Windows and explicitly confirm. A mismatch or missing offer stops the run; never clear keys to bypass it.
+1. Enter the intended Windows IPv4 and click Connect on Mac to explicitly Prepare/Start its listener. Leave the fingerprint unconfirmed and send nothing. Discovery only: both sides see the expected identity/address/name; compare online/away/offline UI with actual process state. Discovery is not authenticated. If one-sided, stop at discovery and report evidence; do not send.
+2. After discovery succeeds, continue with the already-entered target IPv4 in the Mac connect flow. The read-only discovered list does not select or trust a peer. Compare the entire fingerprint with Windows and explicitly confirm. A mismatch or missing offer stops the run; never clear keys to bypass it.
 3. After explicit mutual readiness, exchange one short UTF8 message with newline in each direction. Record real delivery/timeout indication and duplicate count. Do not treat an OS send/queue result as delivery.
 4. Disconnect, observe best-effort EXIT or up-to45s expiry, reconnect once. Existing pins still require activation on this Mac transport. Reject one offer and confirm no chat activation. Preserve drafts on failure.
 5. Quit normally; verify port release and no leftover process. Do not test files/images/folders in this run: new-core attachment flow is still pending.

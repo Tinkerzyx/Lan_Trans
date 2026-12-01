@@ -6,8 +6,22 @@ import Foundation
   precondition(condition(), "original-core model integration timeout")
  }
  @MainActor static func main() {
-  let model = ChatModel(client: SessionTransport()); model.ip = "127.0.0.1"
-  model.connect(); spin { model.trustOffer != nil }; let stale = model.trustOffer!
+  let client = SessionTransport()
+  let model = ChatModel(client: client); model.ip = "127.0.0.1"
+  let args=CommandLine.arguments;let keyPath=args[args.firstIndex(of:"--test-peer-key")!+1]
+  let der=try! Data(contentsOf:URL(fileURLWithPath:keyPath))
+  for otherPeer in [false,true] {
+   model.connect(); spin { model.trustOffer != nil }
+   let displayed=model.trustOffer!
+   // B is installed on io; main still displays A and cannot receive B yet.
+   let replacement=client.testReplaceEndpoint(der,otherPeer:otherPeer)
+   precondition(replacement != 0 && replacement != displayed.binding!.ticket)
+   model.confirm(displayed,accept:true)
+   precondition(client.testCurrentUnconfirmed(),"Old displayed A must never pin/activate B")
+   spin { model.trustOffer?.binding?.ticket == replacement }
+   precondition(!model.ready);model.confirm(model.trustOffer!,accept:false);spin { !model.active }
+  }
+  model.connect();spin {model.trustOffer != nil};let stale=model.trustOffer!
   precondition(!model.ready); model.confirm(stale, accept: true); spin { model.ready }
   spin { model.discoveredContacts.contains { $0.online } }
   model.draft = "Swift 界面模型 👋\n第二行"; model.send()

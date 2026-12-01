@@ -59,7 +59,21 @@ int main(){@autoreleasepool {
  d.time=59999;assert(![d tick]&&[contact(d)[@"online"]boolValue]);clear(d);d.time=60000;assert(![d tick]&&![contact(d)[@"online"]boolValue]);clear(d);
  assert(![d setAway:YES]);entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&0x100)&&(frame(entry[@"packet"]).command&255)==4);clear(d);
  for(unsigned i=0;i<100;i++)[d setDisplayName:@"changed profile"];
- NSArray *exit=[d goodbyePackets];assert(exit.count==2);for(NSDictionary *record in exit)assert((frame(record[@"packet"]).command&255)==2);assert([d goodbyePackets].count==0);[d stop];LT_ICProvidersFree(providers);
+ NSArray *exit=[d goodbyePackets];assert(exit.count==2);for(NSDictionary *record in exit)assert((frame(record[@"packet"]).command&255)==2);assert([d goodbyePackets].count==0);[d stop];
+ TimedDirectory *crowded=[[TimedDirectory alloc]initWithProviders:providers host:host];
+ for(unsigned i=0;i<33;i++){
+  char suffix[3];snprintf(suffix,sizeof(suffix),"%02x",i);std::string id="LT3-"+std::string(62,'c')+suffix;
+  std::string raw="1:100:"+id+":PEER:62914561:capacity";raw.push_back(0);
+  assert([crowded routePacket:[NSData dataWithBytes:raw.data() length:raw.size()] address:ip port:uint16_t(46000+i)]);
+ }
+ NSArray *all=[crowded presenceSnapshots];assert(all.count==33&&[all.lastObject[@"online"]boolValue]&&[crowded snapshots].count==0);
+ crowded.time=40000;std::string update="1:101:LT3-"+std::string(62,'c')+"20:PEER:62914820:changed";update.push_back(0);
+ assert([crowded routePacket:[NSData dataWithBytes:update.data() length:update.size()] address:ip port:46032]);
+ all=[crowded presenceSnapshots];assert(all.count==33&&[all.lastObject[@"name"]isEqual:[@"changed" dataUsingEncoding:NSUTF8StringEncoding]]&&[all.lastObject[@"seen"]unsignedLongLongValue]==40000&&([all.lastObject[@"options"]unsignedIntValue]&0x100));
+ clear(crowded);std::string keyRequest="1:102:LT3-"+std::string(62,'c')+"20:PEER:114:40500004";keyRequest.push_back(0);
+ assert([crowded routePacket:[NSData dataWithBytes:keyRequest.data() length:keyRequest.size()] address:ip port:46032]);assert(![crowded takeOutbound]&&[crowded snapshots].count==0);
+ crowded.time=45000;assert(![crowded tick]);all=[crowded presenceSnapshots];assert([all.lastObject[@"online"]boolValue]);
+ [crowded stop];LT_ICProvidersFree(providers);
  // Untargeted discovery control has no peer identity; test output must zero it.
  LT_IPCore *offline=nullptr;assert(!LT_ICCreate(&offline));path=root+"/output";assert(!LT_ICTestPrepare(offline,(const uint8_t*)path.data(),uint32_t(path.size())));NSData *discovery=packet(0x03c00001);const uint8_t loopback[4]={127,0,0,1};assert(!LT_ICTestDatagram(offline,(const uint8_t*)discovery.bytes,uint32_t(discovery.length),loopback,4,45001));
  LT_ICPeerOffer outputOwner{};std::vector<uint8_t> output(60000);uint32_t used=0;assert(!LT_ICTestOutput(offline,&outputOwner,output.data(),60000,&used));uint8_t zeroPeer[68]={};assert(!memcmp(outputOwner.peer,zeroPeer,68)&&outputOwner.port==45001);LT_ICFree(offline);

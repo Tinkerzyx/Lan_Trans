@@ -12,12 +12,6 @@ struct ChatMessage: Identifiable {
     let date: Date
     var delivery: String
 }
-struct TrustOffer: Identifiable {
-    let generation: UInt64
-    let fingerprint: String
-    let peer: String
-    var id: UInt64 { generation }
-}
 struct FileCard: Identifiable {
     let id: UInt64
     let generation: UInt64
@@ -104,7 +98,7 @@ struct ImagePreviewItem: Identifiable {
     }
     func confirm(_ offer: TrustOffer, accept: Bool) {
         guard active, !disconnecting, generation == offer.generation, outstandingTrust?.id == offer.id else { return }
-        trustOffer = nil; outstandingTrust = nil; client.trust(offer.generation, accept: accept)
+        trustOffer = nil; outstandingTrust = nil; client.trust(offer, accept: accept)
     }
     func send() {
         guard canSend else { return }
@@ -127,7 +121,7 @@ struct ImagePreviewItem: Identifiable {
         case 2:
             if let previous = contact, previous.id != e.peerID { clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
-        case 3: ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备"); outstandingTrust = trustOffer
+        case 3: ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
         case 4: fileSupported = e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
         case 5:
             append(ChatMessage(id: "\(e.generation)-out-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: true, text: e.text, date: Date(), delivery: "待发"))

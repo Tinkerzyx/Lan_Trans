@@ -218,7 +218,6 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
                 return LT_IC_OK;
             }
             NSDictionary *previous=self->_discovered[peer];
-            if(!previous && self->_discovered.count>=32)return LT_IC_LIMIT;
             for(NSData *other in self->_discovered)if(![other isEqual:peer]){NSDictionary *r=self->_discovered[other];if([r[@"address"]isEqual:ip]&&[r[@"port"]unsignedIntValue]==source.port)return LT_IC_BUSY;}
             LT_DContact before{};BOOL existed=[self contactForPeer:peer output:&before];
             if(LT_DReceive(self->_presence,&event,[self clock])!=LT_D_OK)return LT_IC_LIMIT;
@@ -226,6 +225,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
                 memcmp(before.profile.name,event.name,event.name_length)||memcmp(before.profile.host,event.host,event.host_length)||
                 memcmp(before.profile.source.address,event.source.address,4)||before.profile.source.port!=event.source.port;
             if(changed)self->_presenceDirty=YES;[self noticePresence];[self drainPresenceActions];
+            if(!previous && self->_discovered.count>=32)return LT_IC_LIMIT; // Presence already accepted independently.
             uint64_t now=[self clock];BOOL same=previous&&[previous[@"address"]isEqual:ip]&&[previous[@"port"]unsignedIntValue]==source.port;
             NSMutableDictionary *seen=same?[previous mutableCopy]:[NSMutableDictionary new];
             seen[@"address"]=ip;seen[@"port"]=@(source.port);seen[@"seen"]=@(now);seen[@"name"]=[NSData dataWithBytes:event.name length:event.name_length];self->_discovered[peer]=seen;

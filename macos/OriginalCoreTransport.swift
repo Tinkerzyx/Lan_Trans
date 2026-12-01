@@ -9,6 +9,9 @@ final class SessionTransport: SessionClient {
     let reportURL = FileManager.default.temporaryDirectory.appendingPathComponent("LanTrans-core-report.txt")
     private let io = DispatchQueue(label: "LanTrans.original-core.ui")
     private var handle: OpaquePointer?
+#if LANTRANS_ORIGINAL_CORE_TEST
+    private var testHoldDrain = false
+#endif
     private var timer: DispatchSourceTimer?
     private var generation: UInt64 = 0
     private var target: [UInt8] = []
@@ -31,6 +34,9 @@ final class SessionTransport: SessionClient {
             guard target[0] > 0, target[0] < 224 else { DispatchQueue.main.async { completion(0, 1) }; return }
             guard generation < UInt64.max else { DispatchQueue.main.async { completion(0, 2) }; return }
             generation += 1
+#if LANTRANS_ORIGINAL_CORE_TEST
+            testHoldDrain = false
+#endif
             var result = LT_ICCreate(&handle)
 #if LANTRANS_ORIGINAL_CORE_TEST
             let args = ProcessInfo.processInfo.arguments
@@ -58,7 +64,15 @@ final class SessionTransport: SessionClient {
             timer = source; source.resume()
         }
     }
+    private func binding(_ row: LT_ICPeerOffer) -> TrustBinding {
+        TrustBinding(peer: withUnsafeBytes(of: row.peer) { String(decoding:$0,as:UTF8.self) }, ticket: row.ticket,
+                     fingerprint: withUnsafeBytes(of:row.fingerprint) { String(decoding:$0,as:UTF8.self) },
+                     address: withUnsafeBytes(of:row.ipv4) { Array($0) }, port: row.port)
+    }
     private func drain() {
+#if LANTRANS_ORIGINAL_CORE_TEST
+        if testHoldDrain { return }
+#endif
         guard let h = handle else { return }
         var contacts: [PresenceContact] = []
         for index in 0..<512 {
@@ -80,7 +94,7 @@ final class SessionTransport: SessionClient {
                 peer = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
                 let fp = withUnsafeBytes(of: row.fingerprint) { String(decoding: $0, as: UTF8.self) }
                 emit(SessionEvent(generation: generation, kind: 2, peerID: peer, name: contacts.first(where: { $0.id == peer })?.name ?? "所选局域网设备"))
-                emit(SessionEvent(generation: generation, kind: 3, text: fp))
+                emit(SessionEvent(trustBinding: binding(row), generation: generation, kind: 3, text: fp))
                 break
             }
         }
@@ -105,17 +119,45 @@ final class SessionTransport: SessionClient {
         var state = LT_ICState()
         if LT_ICGetState(h, &state) != 0 || state.state != 3 { finish(reason: "core_stopped", failed: true) }
     }
-    func trust(_ gen: UInt64, accept: Bool) {
+    // Legacy generation-only actions cannot authorize this transport.
+    func trust(_ gen: UInt64, accept: Bool) {}
+    func trust(_ offer: TrustOffer, accept: Bool) {
         io.async { [self] in
-            guard gen == generation, let h = handle, let row = proposal, !ready else { return }
+            guard offer.generation == generation, let h = handle, let row = proposal, !ready,
+                  let shown = offer.binding, shown == binding(row), shown.fingerprint == offer.fingerprint else { return }
             guard accept else { finish(reason: "trust_declined"); return }
-            let result = withUnsafeBytes(of: row.peer) { p in withUnsafeBytes(of: row.fingerprint) { f in
-                LT_ICConfirmPeer(h, p.bindMemory(to: UInt8.self).baseAddress, 68, row.ticket, f.bindMemory(to: UInt8.self).baseAddress, 64)
+            // Only the immutable snapshot carried by the displayed offer crosses native confirmation.
+            let identity = Array(shown.peer.utf8), fingerprint = Array(shown.fingerprint.utf8)
+            let result = identity.withUnsafeBufferPointer { p in fingerprint.withUnsafeBufferPointer { f in
+                LT_ICConfirmPeer(h, p.baseAddress, UInt32(p.count), shown.ticket, f.baseAddress, UInt32(f.count))
             } }
-            if result == 0 { ready = true; emit(SessionEvent(generation: gen, kind: 4)) }
+            if result == 0 { ready = true; emit(SessionEvent(generation: offer.generation, kind: 4)) }
             else { finish(reason: "trust_offer_expired", failed: true) }
         }
     }
+#if LANTRANS_ORIGINAL_CORE_TEST
+    // Deterministic cross-queue replacement: caller holds main delivery while io
+    // installs a real native same-peer/new-endpoint proposal and queues its UI event.
+    func testReplaceEndpoint(_ der: Data, otherPeer: Bool = false) -> UInt64 {
+        io.sync {
+            guard let h=handle, let old=proposal else { return 0 }
+            let shown=binding(old);let identity=Array((otherPeer ? "LT3-"+String(repeating:"c",count:64) : shown.peer).utf8);var next=LT_ICPeerOffer()
+            let port: UInt16=shown.port == 65535 ? 65534 : shown.port+1
+            let result=identity.withUnsafeBufferPointer { p in shown.address.withUnsafeBufferPointer { a in der.withUnsafeBytes { k in
+                LT_ICOfferPeer(h,p.baseAddress,68,k.bindMemory(to:UInt8.self).baseAddress,UInt32(k.count),a.baseAddress,4,port,&next)
+            } } }
+            guard result==0 else {return 0};testHoldDrain=true;proposal=next
+            emit(SessionEvent(trustBinding:binding(next),generation:generation,kind:3,text:binding(next).fingerprint))
+            return next.ticket
+        }
+    }
+    func testCurrentUnconfirmed() -> Bool {
+        io.sync { guard let h=handle, let current=proposal else {return false};var row=LT_ICPeerOffer()
+            for i in 0..<32 {if LT_ICPeerAt(h,UInt32(i),&row) != 0 {break};if row.ticket==current.ticket {return row.known==0 && row.configured==0}}
+            return false
+        }
+    }
+#endif
     func send(_ text: String, generation gen: UInt64, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
             var packet: UInt32 = 0

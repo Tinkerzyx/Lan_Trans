@@ -4,6 +4,7 @@ import socket,subprocess,sys,tempfile,time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'chat'))
 from ChatPeerTests import Harness,LOCAL,REMOTE,CAPS,open_envelope,parse
 from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.hazmat.primitives import serialization
 
 def main(binary):
  with tempfile.TemporaryDirectory(prefix='lantrans-swift-session-') as tmp:
@@ -12,8 +13,9 @@ def main(binary):
   peer.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);peer.sock.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,131072);peer.sock.bind(('127.0.0.1',0));peer.sock.settimeout(.1)
   with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as port:port.bind(('127.0.0.1',0));bind=port.getsockname()[1]
   peer.target=('127.0.0.1',bind)
-  p=subprocess.Popen([binary,'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-  seen={};incoming_round=0;public=None;end=time.monotonic()+60
+  (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
+  p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+  seen={};replied=set();incoming_round=0;public=None;end=time.monotonic()+60
   try:
    while p.poll() is None and time.monotonic()<end:
     try:frame,source=peer.sock.recvfrom(65535)
@@ -32,11 +34,15 @@ def main(binary):
     assert public is not None
     signed,_=open_envelope(frame,peer.key,public);d=dict(parse(signed));packet=int(d[b'PKT'],16)
     if packet not in seen:
+     expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','timeout draft'][len(seen)].encode()
+     assert d[b'BODY']==expected,'complete UTF8/LF body mismatch'
      seen[packet]=frame
      continue # withhold initial receipt, require identical cached retry
     assert seen[packet]==frame
     if len(seen)>=3:continue # timeout case: never acknowledge
     peer.v1(0x21,str(packet).encode())
+    if packet in replied:continue
+    replied.add(packet)
     incoming_round+=1
     text='独立对端 👋\n'+('第一轮' if incoming_round==1 else '第二轮')
     incoming=peer.seal(100+incoming_round,text.encode());peer.sock.sendto(incoming,peer.target);peer.sock.sendto(incoming,peer.target)

@@ -1,5 +1,19 @@
 import Foundation
 
+struct TrustBinding: Equatable {
+    let peer: String
+    let ticket: UInt64
+    let fingerprint: String
+    let address: [UInt8]
+    let port: UInt16
+}
+struct TrustOffer: Identifiable {
+    let generation: UInt64
+    let fingerprint: String
+    let peer: String
+    var binding: TrustBinding? = nil
+    var id: String { "\(generation):\(binding?.peer ?? peer):\(binding?.ticket ?? 0):\(fingerprint)" }
+}
 struct PresenceContact: Identifiable, Equatable {
     let id: String
     let name: String
@@ -8,6 +22,7 @@ struct PresenceContact: Identifiable, Equatable {
     var address: String = ""
 }
 struct SessionEvent {
+    var trustBinding: TrustBinding? = nil
     var contacts: [PresenceContact] = []
     var generation: UInt64
     var kind: UInt32
@@ -31,6 +46,7 @@ protocol SessionClient: AnyObject {
     var supportsTextSend: Bool { get }
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
     func disconnect(_ generation: UInt64)
+    func trust(_ offer: TrustOffer, accept: Bool)
     func trust(_ generation: UInt64, accept: Bool)
     func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
@@ -38,6 +54,7 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    func trust(_ offer: TrustOffer, accept: Bool) { trust(offer.generation, accept: accept) }
     var supportsTextSend: Bool { true }
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }
 }
