@@ -367,6 +367,15 @@ static int32_t enableFiles(LTIPFacade *h,NSData *peer){
  if(result){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}else h.filePeer=peer;
  return result;
 }
+int32_t LT_ICGetPeerFileCapabilities(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t length,LT_ICPeerFileCapabilities *out){
+ if(out)memset(out,0,sizeof(*out));if(!core||!out||!peer||length!=68)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||h.state!=LT_IC_STATE_RUNNING||generation!=h.generation)return LT_IC_NOT_READY;
+  NSDictionary *row=[h.chatLane fileCapabilities:[NSData dataWithBytes:peer length:length]];if(!row)return LT_IC_NOT_READY;
+  out->struct_size=sizeof(*out);out->generation=h.generation;out->ticket=[row[@"ticket"]unsignedLongLongValue];out->revision=[row[@"revision"]unsignedLongLongValue];
+  out->options=[row[@"options"]unsignedIntValue];out->crypto=[row[@"crypto"]unsignedIntValue];out->flags=[row[@"flags"]unsignedIntValue];
+  memcpy(out->ipv4,[row[@"address"]bytes],4);out->port=[row[@"port"]unsignedShortValue];return LT_IC_OK;
+ });
+}
 int32_t LT_ICFilesEnable(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t length){
  if(!core||!peer||length!=68)return LT_IC_ARGUMENT;
  return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||generation!=h.generation)return LT_IC_NOT_READY;return enableFiles(h,[NSData dataWithBytes:peer length:length]);});

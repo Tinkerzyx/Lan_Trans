@@ -72,6 +72,19 @@ int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
    peer span is exact68-byte identity. Queueing is not delivery. */
 int32_t LT_ICSendTextTracked(LT_IPCore *,const uint8_t *,uint32_t,const uint8_t *,uint32_t,uint32_t *packet);
 int32_t LT_ICStart(LT_IPCore *core);
+/* Read-only observations, NOT file authorization or local TCP readiness.
+   options are host-status bits; crypto is the validated public-answer mask.
+   Flags: confirmed pin/lane=1, online matching endpoint=2, host file+encrypted+
+   IPDict options=4, modern RSA/AES/SHA256/CTR=8, legacy packet-IV subset=16.
+   Caller must bind generation/ticket/revision and separately prepare TCP. */
+typedef struct LT_ICPeerFileCapabilities {
+    uint32_t struct_size, options, crypto, flags;
+    uint64_t generation, ticket, revision;
+    uint8_t ipv4[4];
+    uint16_t port, reserved;
+} LT_ICPeerFileCapabilities;
+int32_t LT_ICGetPeerFileCapabilities(LT_IPCore *,uint64_t generation,
+    const uint8_t *peer,uint32_t peer_length,LT_ICPeerFileCapabilities *);
 /* Experimental local file control. generation is from LT_ICGetState (not a UI
    generation), peer exact68-byte currently configured identity. One file peer
    per running handle. Enable prepares TCP only; does NOT advertise/establish

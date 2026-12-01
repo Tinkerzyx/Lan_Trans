@@ -2,6 +2,8 @@
 #include <assert.h>
 #include <stddef.h>
 #include <string.h>
+_Static_assert(sizeof(LT_ICPeerFileCapabilities)==48,"capabilities snapshot ABI");
+_Static_assert(offsetof(LT_ICPeerFileCapabilities,revision)==32,"capability revision offset");
 _Static_assert(sizeof(LT_ICPresence)==616,"presence snapshot ABI");
 _Static_assert(offsetof(LT_ICPresence,peer)==36,"presence identity offset");
 _Static_assert(sizeof(LT_ICReceiveStats)==24,"traffic snapshot ABI");

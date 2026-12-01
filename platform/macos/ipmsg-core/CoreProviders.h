@@ -38,6 +38,7 @@ int32_t LT_ICProvidersTransform(LT_ICProviders *,uint32_t operation,
     const uint8_t *frame,uint32_t frame_length,uint8_t *,uint32_t,uint32_t *);
 /* Shared existing key-exchange codec, chat-only local capability declaration. */
 int32_t LT_ICProvidersPublicAnswer(const LT_ICProviders *,uint8_t *,uint32_t,uint32_t *);
+int32_t LT_ICProvidersDecodeAnswerCapabilities(const uint8_t *,uint32_t,uint8_t *,uint32_t,uint32_t *,uint32_t *);
 int32_t LT_ICProvidersDecodeAnswer(const uint8_t *,uint32_t,uint8_t *,uint32_t,uint32_t *);
 int32_t LT_ICProvidersValidRequest(const uint8_t *,uint32_t);
 /* Owned Chat context pins a validated peer key; borrows the provider's own key.

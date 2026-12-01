@@ -160,10 +160,31 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         if(same){if([old[@"known"]unsignedIntValue]!=known){NSMutableDictionary *updated=[old mutableCopy];updated[@"known"]=@(known);old=[updated copy];self->_records[p]=old;}selected=old;return LT_IC_OK;}
         if(!old && self->_records.count>=32)return LT_IC_LIMIT;
         uint64_t ticket=newOfferTicket();if(!ticket)return LT_IC_LIMIT;
-        NSDictionary *record=@{@"peer":p,@"key":der,@"address":ip,@"port":@(endpoint.port),@"fingerprint":[NSData dataWithBytes:fingerprint length:64],@"known":@(known),@"ticket":@(ticket),@"created":@([self clock])};
+        NSDictionary *record=@{@"peer":p,@"key":der,@"address":ip,@"port":@(endpoint.port),@"fingerprint":[NSData dataWithBytes:fingerprint length:64],@"known":@(known),@"ticket":@(ticket),@"created":@([self clock]),@"crypto":@0,@"cap_revision":@1};
         self->_records[p]=record;if(!old)[self->_order addObject:p];selected=record;return LT_IC_OK;
     }];
     if(result==LT_IC_OK)*snapshot=selected;return result;
+}
+// Capabilities are observations attached to this exact key/endpoint/ticket,
+// never an authorization or a claim that a listener has been prepared.
+- (void)updateCapabilities:(NSData *)peer crypto:(NSNumber *)crypto {
+ NSDictionary *old=_records[peer];if(!old)return;
+ if(crypto&&[old[@"crypto"]isEqual:crypto])return;
+ NSMutableDictionary *updated=[old mutableCopy];uint64_t revision=[old[@"cap_revision"]unsignedLongLongValue];
+ if(!revision||revision==UINT64_MAX){updated[@"cap_revision"]=@0;updated[@"crypto"]=@0;}
+ else {updated[@"cap_revision"]=@(revision+1);if(crypto)updated[@"crypto"]=crypto;}
+ _records[peer]=[updated copy];
+}
+- (NSDictionary *)fileCapabilities:(NSData *)peer {
+ __block NSDictionary *out=nil;(void)[self run:^int32_t{
+  if(self->_closed)return LT_IC_NOT_READY;NSDictionary *r=self->_records[peer];if(!r)return LT_IC_NOT_READY;
+  LT_DContact contact{};BOOL same=[self contactForPeer:peer output:&contact]&&
+    [r[@"address"]isEqual:addressBytes(contact.profile.source)]&&[r[@"port"]unsignedIntValue]==contact.profile.source.port;
+  uint32_t options=same?contact.profile.options:0,crypto=[r[@"crypto"]unsignedIntValue];
+  uint64_t revision=[r[@"cap_revision"]unsignedLongLongValue];BOOL confirmed=r[@"lane"]&&[r[@"known"]unsignedIntValue]==1;
+  uint32_t flags=(confirmed?1u:0u)|(same&&contact.online?2u:0u)|((options&0x02240000)==0x02240000?4u:0u)|((crypto&0x40500004)==0x40500004?8u:0u)|((crypto&0x40900004)==0x40900004?16u:0u);
+  out=@{@"options":@(options),@"crypto":@(crypto),@"flags":@(flags),@"ticket":r[@"ticket"],@"revision":@(revision),@"address":r[@"address"],@"port":r[@"port"]};return LT_IC_OK;
+ }];return out;
 }
 - (int32_t)confirmPeer:(NSData *)peer ticket:(uint64_t)ticket fingerprint:(NSData *)fingerprint {
     if(peer.length!=68||fingerprint.length!=64||!ticket)return LT_IC_ARGUMENT;
@@ -217,9 +238,9 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
             NSData *peer=[NSData dataWithBytes:event.token length:68];
             if(!memcmp(event.token,LT_ICProvidersIdentity(self->_providers),68))return LT_IC_OK;
             NSData *ip=addressBytes(source);NSDictionary *active=self->_records[peer];
-            if(active[@"lane"] && (![active[@"address"]isEqual:ip]||[active[@"port"]unsignedIntValue]!=source.port)){[self report:@"peer_endpoint_changed" text:@""];return LT_IC_BUSY;}
+            if(active[@"lane"] && (![active[@"address"]isEqual:ip]||[active[@"port"]unsignedIntValue]!=source.port)){[self updateCapabilities:peer crypto:@0];[self report:@"peer_endpoint_changed" text:@""];return LT_IC_BUSY;}
             if(mode==2){
-                if(LT_DReceive(self->_presence,&event,[self clock])==LT_D_OK){self->_presenceDirty=YES;[self noticePresence];
+                if(LT_DReceive(self->_presence,&event,[self clock])==LT_D_OK){[self updateCapabilities:peer crypto:nil];self->_presenceDirty=YES;[self noticePresence];
                     [self->_discovered removeObjectForKey:peer];if(!active[@"lane"]){[self->_records removeObjectForKey:peer];[self->_order removeObject:peer];}}
                 return LT_IC_OK;
             }
@@ -230,7 +251,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
             BOOL changed=!existed||!before.online||before.profile.options!=event.options||before.profile.name_length!=event.name_length||before.profile.host_length!=event.host_length||
                 memcmp(before.profile.name,event.name,event.name_length)||memcmp(before.profile.host,event.host,event.host_length)||
                 memcmp(before.profile.source.address,event.source.address,4)||before.profile.source.port!=event.source.port;
-            if(changed)self->_presenceDirty=YES;[self noticePresence];[self drainPresenceActions];
+            if(changed){[self updateCapabilities:peer crypto:nil];self->_presenceDirty=YES;}[self noticePresence];[self drainPresenceActions];
             if(!previous && self->_discovered.count>=32)return LT_IC_LIMIT; // Presence already accepted independently.
             uint64_t now=[self clock];BOOL same=previous&&[previous[@"address"]isEqual:ip]&&[previous[@"port"]unsignedIntValue]==source.port;
             NSMutableDictionary *seen=same?[previous mutableCopy]:[NSMutableDictionary new];
@@ -256,11 +277,12 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
             if(![self queueControl:0x73 body:text peer:peer endpoint:source])return LT_IC_LIMIT;
             NSMutableDictionary *updated=[r mutableCopy];updated[@"answered"]=@(now);self->_discovered[peer]=updated;return LT_IC_OK;
         }
-        uint8_t der[4096];uint32_t n=0;
-        if(LT_ICProvidersDecodeAnswer(body,length,der,4096,&n)!=LT_IC_OK){[self report:@"peer_key_rejected" text:@""];return LT_IC_ARGUMENT;}
+        uint8_t der[4096];uint32_t n=0,crypto=0;
+        if(LT_ICProvidersDecodeAnswerCapabilities(body,length,der,4096,&n,&crypto)!=LT_IC_OK){[self updateCapabilities:peer crypto:@0];[self report:@"peer_key_rejected" text:@""];return LT_IC_ARGUMENT;}
         uint64_t previous=[self->_records[peer][@"ticket"]unsignedLongLongValue];NSDictionary *snapshot=nil;
         int32_t status=[self offerPeer:peer key:[NSData dataWithBytes:der length:n] endpoint:source snapshot:&snapshot];
-        if(status){[self report:@"peer_key_rejected" text:@""];return status;}
+        if(status){[self updateCapabilities:peer crypto:@0];[self report:@"peer_key_rejected" text:@""];return status;}
+        [self updateCapabilities:peer crypto:@(crypto)];
         if(previous!=[snapshot[@"ticket"]unsignedLongLongValue])LTIPReport(self->_host,@"peer_offer_ready",[[NSString alloc]initWithData:peer encoding:NSASCIIStringEncoding]);
         return LT_IC_OK;
     }];

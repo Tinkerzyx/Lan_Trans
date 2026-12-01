@@ -49,16 +49,19 @@ bool publicRequestSupported(const uint8_t *p,uint32_t n){
  if(!p||!n||n>8)return false;
  try{return (publicHex(std::string(reinterpret_cast<const char *>(p),n))&0x40100004)==0x40100004;}catch(...){return false;}
 }
-Key parsePublicAnswer(const uint8_t *p,uint32_t n){
+Key parsePublicAnswer(const uint8_t *p,uint32_t n){return parsePublicAnswer(p,n,nullptr);}
+Key parsePublicAnswer(const uint8_t *p,uint32_t n,uint32_t *capabilities){
+ if(capabilities)*capabilities=0;
  require(p&&n&&n<=1024,"public_invalid");const std::string body(reinterpret_cast<const char *>(p),n);
  const auto colon=body.find(':'),dash=body.find('-');require(colon!=std::string::npos&&dash!=std::string::npos&&dash>colon,"public_invalid");
- require((publicHex(body.substr(0,colon))&0x40100004)==0x40100004,"public_capability_unsupported");
+ const uint32_t declared=publicHex(body.substr(0,colon));
+ require((declared&0x40100004)==0x40100004,"public_capability_unsupported");
  require(publicHex(body.substr(colon+1,dash-colon-1))==65537,"public_invalid");
  const auto text=body.substr(dash+1);require(text.size()==512,"public_invalid");
  std::vector<uint8_t> der={0x30,0x82,1,0x0a,2,0x82,1,1,0};
  for(size_t i=0;i<text.size();i+=2)der.push_back(static_cast<uint8_t>(publicHex(text.substr(i,2))));
  der.insert(der.end(),{2,3,1,0,1});LT_CKey *key=nullptr;
- require(!LT_MacCryptoKeyImport(der.data(),static_cast<uint32_t>(der.size()),0,&key),"public_invalid");return Key(key,LT_MacCryptoKeyFree);
+ require(!LT_MacCryptoKeyImport(der.data(),static_cast<uint32_t>(der.size()),0,&key),"public_invalid");if(capabilities)*capabilities=declared;return Key(key,LT_MacCryptoKeyFree);
 }
 std::string publicAnswer(const LT_CKey *key,uint32_t capabilities){
  require(capabilities==0x40500004||capabilities==0x41d00004,"public_capability_unsupported");uint8_t modulus[256];require(lt_crypto::backend::keyInfo(key,modulus),"storage_public_export_failed");

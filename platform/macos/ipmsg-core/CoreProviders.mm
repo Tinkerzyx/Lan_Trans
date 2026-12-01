@@ -131,6 +131,10 @@ int32_t LT_ICProvidersDecodeAnswer(const uint8_t *p,uint32_t length,uint8_t *out
     if(n)*n=0;if(!p||!length||length>1024||!n||(!out&&cap))return LT_IC_ARGUMENT;
     try{auto key=lt_chat::parsePublicAnswer(p,length);auto der=lt_chat::exportPublic(key.get());*n=(uint32_t)der.size();if(cap<der.size())return LT_IC_BUFFER;memcpy(out,der.data(),der.size());return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
 }
+int32_t LT_ICProvidersDecodeAnswerCapabilities(const uint8_t *p,uint32_t length,uint8_t *out,uint32_t cap,uint32_t *n,uint32_t *capabilities){
+ if(n)*n=0;if(capabilities)*capabilities=0;if(!p||!length||length>1024||!n||!capabilities||(!out&&cap))return LT_IC_ARGUMENT;
+ try{uint32_t declared=0;auto key=lt_chat::parsePublicAnswer(p,length,&declared);auto der=lt_chat::exportPublic(key.get());*n=(uint32_t)der.size();if(cap<der.size())return LT_IC_BUFFER;memcpy(out,der.data(),der.size());*capabilities=declared;return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
+}
 int32_t LT_ICProvidersValidRequest(const uint8_t *p,uint32_t n){return lt_chat::publicRequestSupported(p,n)?LT_IC_OK:LT_IC_ARGUMENT;}
 struct LT_ICChat {
     lt_chat::Key peer{nullptr,LT_MacCryptoKeyFree};

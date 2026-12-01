@@ -4,6 +4,7 @@
 - (int32_t)offerPeer:(NSData *)peer key:(NSData *)key endpoint:(LT_DEndpoint)endpoint snapshot:(NSDictionary **)snapshot;
 - (int32_t)confirmPeer:(NSData *)peer ticket:(uint64_t)ticket fingerprint:(NSData *)fingerprint;
 - (NSArray<NSDictionary *> *)snapshots;
+- (NSDictionary *)fileCapabilities:(NSData *)peer;
 - (int32_t)sendToPeer:(NSData *)peer text:(NSData *)text packet:(uint32_t *)packet;
 - (int32_t)sendToPeer:(NSData *)peer text:(NSData *)text;
 - (int32_t)tick;
