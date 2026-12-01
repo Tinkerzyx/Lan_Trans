@@ -23,6 +23,7 @@ struct FileCard: Identifiable {
     var image = false
     var previewKey: String { "\(generation)-\(id)" }
     var failure: Int32
+    var binding: FileBinding? = nil
     var active: Bool { state <= 3 }
     var label: String {
         switch state {
@@ -132,9 +133,14 @@ struct ImagePreviewItem: Identifiable {
             if let index = messages.firstIndex(where: { $0.generation == e.generation && $0.packet == e.packet && $0.outgoing }) { messages[index].delivery = e.kind == 7 ? "送达" : "超时未送达"; if e.kind == 8 && draft.isEmpty { draft = messages[index].text } }
         case 9: error = "消息未发送，请稍后重试。草稿已保留。"; pendingRequests[e.request] = nil
         case 11:
+            if let bound = e.fileBinding {
+                guard bound.generation == generation, bound.transfer == e.transfer,
+                      bound.nativeGeneration != 0, bound.peer == e.peerID, bound.peer == contact?.id else { return }
+            }
+            if let old = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }), old.binding != e.fileBinding { return }
             fileSubmitting = false
             if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].completed = e.completed; files[i].failure = e.exitCode }
-            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, failure: e.exitCode)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
+            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
             if let card = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }) {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }

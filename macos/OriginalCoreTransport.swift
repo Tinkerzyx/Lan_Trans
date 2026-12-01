@@ -2,6 +2,32 @@
 import Foundation
 import Darwin
 
+// Decode the local metadata contract without JSON floating-point conversion of IDs.
+struct OriginalFileMetadata: Decodable {
+    let generation: String, transfer: String, total: String, completed: String
+    let state: UInt32, direction: UInt32, attribute: UInt32
+    let error: Int32
+    let name: String
+    private static func decimal(_ value: String) -> UInt64? {
+        guard !value.isEmpty, value.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
+        return UInt64(value)
+    }
+    static func event(_ text: String, generation: UInt64, nativeGeneration: UInt64, peer: String) -> SessionEvent? {
+        guard generation != 0, nativeGeneration != 0, peer.utf8.count == 68,
+              let data = text.data(using: .utf8), data.count <= 32768,
+              let value = try? JSONDecoder().decode(Self.self, from: data),
+              decimal(value.generation) == nativeGeneration,
+              let id = decimal(value.transfer), id != 0,
+              let total = decimal(value.total), let done = decimal(value.completed), done <= total,
+              (1...8).contains(value.state), (1...2).contains(value.direction),
+              value.name.utf8.count <= 4096, !value.name.utf8.contains(0) else { return nil }
+        let bound = FileBinding(generation: generation, nativeGeneration: nativeGeneration, peer: peer, transfer: id)
+        return SessionEvent(fileBinding: bound, generation: generation, kind: 11, exitCode: value.error,
+                            text: value.name, peerID: peer, transfer: id, total: total, completed: done,
+                            fileState: value.state, direction: value.direction, attribute: value.attribute)
+    }
+}
+
 // Same UI protocol, one serial owner of the original core; no MacSession network loop.
 final class SessionTransport: SessionClient {
     var supportsTextSend: Bool { true }
@@ -109,7 +135,14 @@ final class SessionTransport: SessionClient {
             let text = String(decoding: bytes[Int(meta.code_length)..<end], as: UTF8.self)
             let sourcePeer = String(decoding: bytes[end..<Int(n)], as: UTF8.self)
             guard LT_ICPop2(h, meta.generation, meta.sequence) == 0 else { finish(reason: "core_event_failed", failed: true); return }
-            if code == "chat_authenticated", ready, sourcePeer == peer {
+            if code == "file_event", ready, sourcePeer == peer {
+                var state = LT_ICState()
+                guard LT_ICGetState(h, &state) == 0, state.state == 3,
+                      let event = OriginalFileMetadata.event(text, generation: generation, nativeGeneration: state.generation, peer: sourcePeer) else {
+                    finish(reason: "core_file_metadata_failed", failed: true); return
+                }
+                emit(event)
+            } else if code == "chat_authenticated", ready, sourcePeer == peer {
                 incoming &+= 1
                 emit(SessionEvent(generation: generation, kind: 6, packet: incoming, text: text, peerID: peer))
             } else if ready, sourcePeer == peer, let packet = UInt32(text), code == "chat_delivered" || code == "chat_timeout" {

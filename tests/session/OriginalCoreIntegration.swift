@@ -28,6 +28,36 @@ import Foundation
   spin { model.messages.contains { $0.outgoing && $0.delivery == "送达" } }
   spin { model.messages.contains { !$0.outgoing && $0.text == "独立对端 👋\n第一轮" } }
   precondition(model.draft.isEmpty)
+  // Local metadata/card tests use synthetic events, no file enable or file commands.
+  let metadata: [String: Any] = ["generation":"17", "transfer":"18446744073709551615", "total":"9007199254740993", "completed":"0", "state":2, "direction":2, "attribute":1, "error":0, "name":"中文 👋.bin"]
+  func decode(_ fields: [String:Any], native: UInt64 = 17, peer: String = String(repeating:"a",count:68)) -> SessionEvent? {
+    let text=String(data:try! JSONSerialization.data(withJSONObject:fields),encoding:.utf8)!
+    return OriginalFileMetadata.event(text,generation:model.generation,nativeGeneration:native,peer:peer)
+  }
+  let decoded=decode(metadata)!
+  precondition(decoded.transfer == UInt64.max && decoded.total == 9007199254740993 && decoded.text == "中文 👋.bin")
+  precondition(decode(metadata,native:18) == nil && decode(metadata,peer:"short") == nil)
+  for (key,value) in [("transfer","18446744073709551616"),("transfer","-1"),("transfer","0"),("total","1e5"),("completed","9007199254740994"),("generation","+17"),("name","bad\0name")] {
+    var invalid=metadata;invalid[key]=value;precondition(decode(invalid)==nil)
+  }
+  for (key,value) in [("state",9),("direction",0),("transfer",77)] {
+    var invalid=metadata;invalid[key]=value;precondition(decode(invalid)==nil)
+  }
+  precondition(OriginalFileMetadata.event(String(repeating:"x",count:32769),generation:1,nativeGeneration:17,peer:String(repeating:"a",count:68)) == nil)
+  let count=model.files.count
+  model.apply(decoded);precondition(model.files.count == count,"Other peer metadata must not create a card")
+  let actualPeer=model.contact!.id
+  let pending=decode(metadata,peer:actualPeer)!
+  model.apply(pending);precondition(model.files.last?.binding == pending.fileBinding && model.files.last?.id == UInt64.max)
+  var terminal=metadata;terminal["state"]=8
+  var wrong=decode(terminal,peer:actualPeer)!;wrong.fileBinding=FileBinding(generation:model.generation,nativeGeneration:18,peer:actualPeer,transfer:UInt64.max)
+  model.apply(wrong);precondition(model.files.last?.state == 2,"Different native generation cannot update an existing card")
+  wrong.fileBinding=nil;model.apply(wrong);precondition(model.files.last?.state == 2)
+  var staleFile=decode(terminal,peer:actualPeer)!;staleFile.generation=model.generation+1
+  model.apply(staleFile);precondition(model.files.last?.state == 2)
+  model.apply(decode(terminal,peer:actualPeer)!);precondition(model.files.last?.state == 8 && !model.fileSupported)
+  print("PASS original metadata exact64/UTF8/bounds/native generation and card peer/binding isolation; synthetic only")
+
   let old = model.generation; model.disconnect(); spin { !model.active }
   model.connect(); spin { model.trustOffer != nil }
   precondition(model.generation != old && !model.ready)

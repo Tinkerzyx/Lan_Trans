@@ -21,7 +21,15 @@ struct PresenceContact: Identifiable, Equatable {
     let away: Bool
     var address: String = ""
 }
+// Local UI action identity, distinct from the on-wire protocol.
+struct FileBinding: Equatable {
+    let generation: UInt64
+    let nativeGeneration: UInt64
+    let peer: String
+    let transfer: UInt64
+}
 struct SessionEvent {
+    var fileBinding: FileBinding? = nil
     var trustBinding: TrustBinding? = nil
     var contacts: [PresenceContact] = []
     var generation: UInt64
