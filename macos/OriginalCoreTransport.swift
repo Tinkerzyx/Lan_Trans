@@ -174,6 +174,15 @@ final class SessionTransport: SessionClient {
         }
     }
 #if LANTRANS_ORIGINAL_CORE_TEST
+    func testEnableFiles() -> Bool {
+        io.sync {
+            guard ready, let h = handle else { return false }
+            var state = LT_ICState()
+            guard LT_ICGetState(h, &state) == 0 else { return false }
+            let identity = Array(peer.utf8)
+            return identity.withUnsafeBufferPointer { LT_ICFilesEnable(h, state.generation, $0.baseAddress, UInt32($0.count)) == 0 }
+        }
+    }
     // Test archive/loopback only: produce a real offer to exercise bound Cancel.
     func testOfferFile(_ path: String) -> UInt64 {
         io.sync {

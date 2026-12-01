@@ -144,6 +144,32 @@ final class BoundFileClient: SessionClient {
   client.file(3,binding:actualBinding,path:nil){id,code in precondition(id == 0 && code != 0);rejectedTerminal=true}
   spin { rejectedTerminal }
   print("PASS actual native offer event -> adapter cache -> bound public Cancel -> state6; stale UI/native/peer/ID and terminal rejection")
+  let fileRoot=source.deletingLastPathComponent()
+  func signal(_ name:String) { try! Data().write(to:fileRoot.appendingPathComponent(name)) }
+  func waitFileOffer(_ name:String) -> FileCard {
+    spin { model.files.contains { $0.generation == model.generation && $0.name == name && $0.state == 2 } }
+    return model.files.first { $0.generation == model.generation && $0.name == name && $0.state == 2 }!
+  }
+  signal("ready-incoming")
+  let rejection=waitFileOffer("core-reject.bin")
+  model.fileAction(4,card:rejection)
+  spin { model.files.first { $0.id == rejection.id && $0.generation == model.generation }?.state == 8 }
+  signal("rejected-incoming")
+  let incomingSave=waitFileOffer("core-save.bin"), destination=fileRoot.appendingPathComponent("online-saved.bin")
+  precondition(!FileManager.default.fileExists(atPath:destination.path))
+  signal("save-authorized")
+  model.fileAction(2,card:incomingSave,path:destination.path)
+  spin { model.files.first { $0.id == incomingSave.id && $0.generation == model.generation }?.state == 5 }
+  precondition(try! Data(contentsOf:destination) == Data("online-save-data!".utf8))
+  signal("saved-incoming")
+  let noOverwrite=waitFileOffer("core-existing.bin")
+  model.fileAction(2,card:noOverwrite,path:destination.path)
+  spin { model.files.first { $0.id == noOverwrite.id && $0.generation == model.generation }?.state == 7 }
+  precondition(model.files.first { $0.id == noOverwrite.id && $0.generation == model.generation }?.failure == 4)
+  precondition(try! Data(contentsOf:destination) == Data("online-save-data!".utf8))
+  precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasSuffix(".part") })
+  print("PASS independent Python signed offers -> live adapter pending/Reject8/Save5 exact17 bytes/no-overwrite7-error4")
+  signal("existing-finished")
   let old = model.generation; model.disconnect(); spin { !model.active }
   model.connect(); spin { model.trustOffer != nil }
   precondition(model.generation != old && !model.ready)
@@ -152,6 +178,22 @@ final class BoundFileClient: SessionClient {
   model.draft = "Swift 重连 👋\n第二轮"; model.send()
   spin { model.messages.filter { $0.outgoing && $0.delivery == "送达" }.count == 2 }
   spin { model.messages.contains { !$0.outgoing && $0.text == "独立对端 👋\n第二轮" } }
+  precondition(client.testEnableFiles())
+  signal("ready-reconnected")
+  let reconnected=waitFileOffer("core-reconnect.bin"), reconnectedDestination=fileRoot.appendingPathComponent("reconnected-saved.bin")
+  precondition(reconnected.binding?.generation != incomingSave.binding?.generation)
+  let cardCount=model.files.count
+  model.fileAction(2,card:incomingSave,path:reconnectedDestination.path)
+  precondition(model.files.count == cardCount && !FileManager.default.fileExists(atPath:reconnectedDestination.path))
+  var oldSaveRejected=false
+  client.file(2,binding:incomingSave.binding!,path:reconnectedDestination.path){id,code in precondition(id == 0 && code != 0);oldSaveRejected=true}
+  spin { oldSaveRejected }
+  signal("reconnect-authorized")
+  model.fileAction(2,card:reconnected,path:reconnectedDestination.path)
+  spin { model.files.first { $0.id == reconnected.id && $0.generation == model.generation }?.state == 5 }
+  precondition(try! Data(contentsOf:reconnectedDestination) == Data("online-save-data!".utf8))
+  precondition(!model.fileSupported)
+  print("PASS Stop/reconnect/reconfirm/new file context and independent TCP Save; old displayed card/native action rejected")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

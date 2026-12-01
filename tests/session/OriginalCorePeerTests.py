@@ -3,6 +3,7 @@ from pathlib import Path
 import socket,subprocess,sys,tempfile,time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'chat'))
 from ChatPeerTests import Harness,LOCAL,REMOTE,CAPS,open_envelope,parse
+from OriginalCoreFileOracle import FileOracle
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 
@@ -14,10 +15,12 @@ def main(binary):
   with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as port:port.bind(('127.0.0.1',0));bind=port.getsockname()[1]
   peer.target=('127.0.0.1',bind)
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
+  files=FileOracle(peer,root)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-  seen={};replied=set();incoming_round=0;public=None;end=time.monotonic()+60
+  seen={};replied=set();incoming_round=0;public=None;end=time.monotonic()+90
   try:
    while p.poll() is None and time.monotonic()<end:
+    files.pump()
     try:frame,source=peer.sock.recvfrom(65535)
     except socket.timeout:continue
     assert source==peer.target
@@ -51,8 +54,9 @@ def main(binary):
    code=p.wait(timeout=5);output=p.stdout.read().decode()
    assert code==0,output
    assert len(seen)==3 and 'PASS actual Swift original-core' in output
+   assert files.saved==2 and files.stage==3, 'both independent incoming saves required'
    print(output.strip())
   finally:
    if p.poll() is None:p.terminate();p.wait(timeout=5)
-   peer.sock.close()
+   files.close();peer.sock.close()
 if __name__=='__main__':main(sys.argv[1])
