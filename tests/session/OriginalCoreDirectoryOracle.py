@@ -1,5 +1,5 @@
 """Independent directory receive peer: actual Windows header fixture composition.
-Not a claim that Windows SendDirFile ran this tree. Only isolated loopback data.
+Uses the actual captured Windows SendDirFile tree. Only isolated loopback data.
 """
 import socket,time,os
 from pathlib import Path
@@ -13,12 +13,17 @@ class DirectoryOracle(FileOracle):
  def __init__(self,peer,root,server):
   self.peer,self.root,self.server=peer,root,server
   self.stage=-1;self.wire=None;self.last_send=0;self.connection=None;self.requests=0;self.offline=False;self.revoked=False;self.restored=False;self.downloaded=set()
+  # Real Windows SendDirFile capture, not a composition of directory headers.
   fields={}
-  for line in (Path(__file__).parents[1]/'protocol/directory-header-reference.txt').read_text().splitlines():
+  for line in (Path(__file__).parents[1]/'protocol/windows-directory-stream-reference.txt').read_text().splitlines():
    if line and not line.startswith('#'):
     k,v=line.split(' ',1);fields[k]=bytes.fromhex(v)
-  self.tree=b''.join(fields[k] for k in ['root.header','nested.header','regular17.header','regular17.body-example','regular0.header','retparent.header','empty-directory.header','retparent.header','retparent.header'])
-  self.partial=len(fields['root.header'])+len(fields['nested.header'])+len(fields['regular17.header'])+3
+  self.tree=fields['tree.stream'];at=0;self.partial=0
+  while at<len(self.tree):
+   n=int(self.tree[at:at+4],16);parts=self.tree[at+5:at+n].decode('utf8').split(':');size=int(parts[1],16);kind=int(parts[2],16)&255;at+=n
+   if kind==1 and size:self.partial=at+min(3,size);break
+  assert self.partial
+
  def pump(self):
   if (self.root/'directory-revoke').exists() and not self.revoked:
    self.peer.v1(3|0x03c00000,b'Withdraw directory context');self.offline=True;self.revoked=True

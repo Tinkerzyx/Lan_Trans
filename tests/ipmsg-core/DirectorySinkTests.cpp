@@ -23,6 +23,13 @@ int main(){
  {std::ifstream capture("tests/protocol/macos-directory-stream-reference.txt");assert(capture);std::string row;Bytes actual;while(std::getline(capture,row)){if(row.empty()||row[0]=='#')continue;auto sep=row.find(' ');assert(row.substr(0,sep)=="tree.stream");for(size_t i=sep+1;i<row.size();i+=2)actual.push_back(uint8_t(std::stoul(row.substr(i,2),nullptr,16)));}assert(!actual.empty());
   auto target=root/"mac-export";lt_directory::Sink sink(target.string(),"目录 资料 👋");assert(feed(sink,actual,3)&&sink.finish());assert(read(target/"嵌套"/"中文 文件.bin")=="directory fixture"&&read(target/"a_b.bin")=="colon"&&fs::is_empty(target/"嵌套"/"empty")&&fs::file_size(target/"zero.bin")==0);clean(root);
  }
+ // Actual Windows SendDirFile capture, not a header-composed test tree.
+ {std::ifstream capture("tests/protocol/windows-directory-stream-reference.txt");assert(capture);std::string row;Bytes actual;while(std::getline(capture,row)){if(row.rfind("tree.stream ",0)!=0)continue;for(size_t i=12;i<row.size();i+=2)actual.push_back(uint8_t(std::stoul(row.substr(i,2),nullptr,16)));}assert(actual.size()==66053);
+  for(unsigned width:{3u,4096u,65536u}){auto target=root/("windows-export-"+std::to_string(width));lt_directory::Sink sink(target.string(),"目录 资料 👋");assert(feed(sink,actual,width)&&sink.finish());assert(sink.total()==65575&&sink.completed()==65575);
+   assert(read(target/"嵌套"/"中文 文件.bin")=="directory fixture"&&read(target/"表情 👋.txt")=="emoji"&&fs::is_empty(target/"嵌套"/"empty")&&fs::file_size(target/"zero.bin")==0);
+   auto chunks=read(target/"嵌套"/"chunks.bin");assert(chunks.size()==65553);for(size_t n=0;n<chunks.size();++n)assert(uint8_t(chunks[n])==uint8_t(n*37+11));unsigned count=0;for(const auto &entry:fs::recursive_directory_iterator(target)){(void)entry;++count;}assert(count==6);clean(root);
+  }
+ }
  // Existing directories, files and symlink targets are never replaced.
  auto existing=root/"existing";fs::create_directory(existing);std::ofstream(existing/"keep")<<"sentinel";
  for(auto target:{existing,existing/"keep"}){bool rejected=false;try{lt_directory::Sink sink(target.string(),"目录 资料 👋");}catch(...){rejected=true;}assert(rejected&&read(existing/"keep")=="sentinel");}clean(root);

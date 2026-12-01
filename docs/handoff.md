@@ -1638,3 +1638,12 @@ Windows原DecodeDirEntry消费原Mac实际394字节流（stream3497aded817b265c8
 实际PS7命令：& ./tests/export-directory-stream.ps1 -UpdateFixtures -Python python、& ./tests/export-crypto.ps1 -Python python最终均退出0，固定/新生成及旧密码学/负向/offer/W1/D1W全部通过；diff --check通过。首次新源缺C++17编译失败，已对该源指定stdcpp17解决，无剩余失败。日志build/reviews/task-013e2b5d4w/full-reference.log（本地忽略）。
 Windows固定text SHA256 213d3c425a6056030d8ec0089ca6afff49a32721dd521b58aa937342463a1db7；stream342122582c7082d460e38a7f59671de1fae7e3fb834b94ac3c4524f2bfafa945；规范manifest68ee52d64a5b411b6f138f4e3fed810bafc29870d4337a83b22f437135c9f46f。详见reviews/task-013e2b5d4w-windows-tree-interop.md。
 范围是真实Windows树发送+Windows原decoder消费Mac树；明文在CTR前，未跑签名/CTR协商、Windows真实RecvDirFile落盘/GUI/实体互通、强制部分头写/背压。无需用户客户端/Store/LAN/用户目录；自有临时树在build下清理，原92源/产品/版本不变。下一Mac消费此实际流继续D4、整合D汇总后最终SHA集中CI；不合并关闭发行。
+
+
+## D4已整合，进入整个D集中验收（2026-12-01）
+
+拉取Windows D4W PR111完整69a53fd1ac55debf5ace8f208c4f261cadd3bcca，base4bdbaa86b5c9bddd0ea42d7c610746dc65442bf6。普通fetch本轮成功，diff --check通过。静态核实际SendDirFile原遍历/文件IO、独立test ctor/dtor无ReadRegistry/Terminate、Cfg仅实例内存初始化、原decoder和规范manifest、MSBuild独立输出及工具脚本清理范围。python3 verify_directory_stream.py windows固定流和mac实际流均退出0，各stream/text/manifest SHA256与交接相符。Mac未运行Windows生成器。cherry-pick为8b301cceeb6fa49734477b6c073da057e41f441c，八blob与原相同，不合并关闭Windows PR。
+
+D4 Mac新增实际Windows66053字节捕获流→Sink按3/4096/65536分段落盘，核65575体/65553多chunk模式/中文17/emoji5/empty/zero及条目数。DirectoryOracle从原拼头tree改读这个真实capture，实际checked0x62/连续CTR/保存/动态total同65575及截断/取消/context撤销/已有目标均通过。定向clang++编译DirectorySinkTests运行退出0；按check-original-core-integration.sh swiftc命令重新编译ui-integration，再LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d4-live.log），包含Mac真实producer→base64/hex peer、多chunk/取消及旧文件/聊天全部回归。check-ipmsg-core.sh同时接两份独立Python流/hash核验，供最终干净CI复现。
+
+D1–D4整个D代码与本地隔离交叉核验已收口，接下来对最终完整SHA加ci:full集中双端CI/Windows审阅，最终SHA/CI/反馈要求见Issue109/PR110。完整范围和限制见reviews/task-013e2b5d-directory-milestone.md；不称Windows真实落盘/同一次产品CTR链路/实体双机通过，远端权限/时间未恢复，B4F/实体目录/12E2仍后续。用户原三项tests/files不stage，原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。接收后进入下一大分支E图片迁移，不自动合并发行。

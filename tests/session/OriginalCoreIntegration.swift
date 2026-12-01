@@ -358,8 +358,10 @@ final class BoundFileClient: SessionClient {
   signal("directory-authorized-0");model.fileAction(2,card:directory,path:folderTarget.path)
   spin { model.files.last?.state==5 }
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
-  precondition(FileManager.default.fileExists(atPath:folderTarget.appendingPathComponent("空目录").path))
-  precondition(model.files.last?.completed==17 && model.files.last?.total==17)
+  precondition(FileManager.default.fileExists(atPath:folderTarget.appendingPathComponent("嵌套/empty").path))
+  precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/chunks.bin"))==Data((0..<65553).map {UInt8(($0*37+11)&255)}))
+  precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("表情 👋.txt"))==Data("emoji".utf8))
+  precondition(model.files.last?.completed==65575 && model.files.last?.total==65575)
   signal("directory-saved");let broken=waitFileOffer("目录 资料 👋"), brokenTarget=fileRoot.appendingPathComponent("truncated-directory")
   signal("directory-authorized-1");model.fileAction(2,card:broken,path:brokenTarget.path)
   spin { model.files.last?.state==7 };precondition(!FileManager.default.fileExists(atPath:brokenTarget.path))
@@ -378,7 +380,7 @@ final class BoundFileClient: SessionClient {
   model.fileAction(2,card:existingFolder,path:folderTarget.path);spin { model.files.last?.state==7 }
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
   precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasPrefix(".LanTrans-dir-") })
-  print("PASS live checked encrypted directory receive: independent fixture tree exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
+  print("PASS live checked encrypted directory receive: actual Windows SendDirFile stream exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
   precondition(model.canOfferDirectory && !model.canOfferImage)
   for encoding in ["base64","hex"] {
     let name="outgoing-\(encoding)-folder", root=fileRoot.appendingPathComponent(name)
