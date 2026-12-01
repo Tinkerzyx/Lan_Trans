@@ -1561,3 +1561,9 @@ OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事
 实际`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d1-core.log，含新测试/完整core）；`git diff --check`通过。无生产实现/UI改动，未为此重复生产app或Swift集成检查；新head CI须另核。用户三项tests/files保持不stage，Windows产品/版本0.3.4不变。
 
 交接Tinkerzyx/Lan_Trans::13E2B5D1::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows先审D1及精确CI，在Issue/PR双处回执；接收后owner=Windows执行D1W（Tinkerzyx/Lan_Trans::13E2B5D1W::WINDOWS-EXPORT），独立分支PR关联本Issue，导出实际原目录formatter+原decoder合成header向量及生成命令、完整SHA/范围。无需生产客户端/用户目录/用户操作，不重复W1。Mac接收字段后D2接目录接收，后续D3/D4、图片/实体/12E2/13F；B4F与历史准备态/last-card保留，不合并关闭发行。
+
+## Windows D1W 实际目录头向量（2026-12-02）
+标识Tinkerzyx/Lan_Trans::13E2B5D1W::WINDOWS-EXPORT，Issue104，完整base 214e83d7cb427658060fdab037240479ace6ec09（D1已正式接收，精确CI46690587958双端全部steps成功）。独立分支codex/task-013e2b5d1w-windows-directory-vectors，完整head/PR/新CI见发布回执。
+实际链接原MakeDirHeader并调用原TRecvDlg::DecodeDirEntry，新增8个header-only场景及单独17字节body说明，核原生成字节/原解析/独立Python。未运行SendDirFile树流，4GiB+1仅元数据，不创建用户目录或大文件。
+实际PowerShell7命令 & ./tests/export-crypto.ps1 -Python python 退出0，包含固定/新生成目录头和既有密码学/负向/offer/W1回归；另directory-generate、directory-verify及python verify_directory_headers.py各退出0。git diff --check通过。fixture SHA256 084ff9f2c35b1b219b612c33fcefbbca0bc754ec93f5e1357d07def4cff52543。说明见reviews/task-013e2b5d1w-windows-directory-vectors.md。
+无本地测试失败残留，本提交云端CI待另核；Mac审实际入口/范围/fixture及精确CI后接收并继续D2接收，随后D3发送/D4互测。未改生产协议/原92源/版本，不启动客户端/生产Store/LAN/用户文件，不合并关闭发行。

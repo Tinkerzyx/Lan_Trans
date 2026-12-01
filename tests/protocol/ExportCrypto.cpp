@@ -75,9 +75,13 @@ static Bytes unwrap(Context &recipient,const IPDict &envelope) {
 #include "FileOfferReference.h"
 #include "ReceiveRequestCapacity.h"
 #include "CapabilityReference.h"
+#include "DirectoryHeaderReference.h"
 int main(int argc,char **argv) {
     try {
         require(argc==4,"Usage: ExportCrypto generate|verify keys.txt vectors.txt");
+        if(std::string(argv[1])=="directory-generate"||std::string(argv[1])=="directory-verify") {
+            ReferenceApp app;directoryHeaderReference(std::string(argv[1])=="directory-generate",argv[3]);return 0;
+        }
         if(std::string(argv[1])=="file-capabilities") {
             ReferenceApp app; capabilityReference(load(argv[2]),argv[3]); return 0;
         }

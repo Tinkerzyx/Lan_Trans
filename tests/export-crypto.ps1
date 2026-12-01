@@ -43,6 +43,16 @@ if ($ExternalVectors) {
 }
 if ($LASTEXITCODE) { throw 'Independent reference verification failed.' }
 if (!$ExternalVectors) {
+    $directory = "$PSScriptRoot\protocol\directory-header-reference.txt"
+    & "$output\ExportCrypto.exe" directory-verify $keys $directory
+    if ($LASTEXITCODE) { throw 'Actual Windows directory header reference verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_directory_headers.py" $directory
+    if ($LASTEXITCODE) { throw 'Independent directory header reference verification failed.' }
+    $freshDirectory = "$output\directory-header-reference.txt"
+    & "$output\ExportCrypto.exe" directory-generate $keys $freshDirectory
+    if ($LASTEXITCODE) { throw 'Actual Windows directory header generation failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_directory_headers.py" $freshDirectory
+    if ($LASTEXITCODE) { throw 'Independent fresh directory header verification failed.' }
     & "$output\ExportCrypto.exe" verify $keys $peer
     if ($LASTEXITCODE) { throw 'Actual Windows engine rejected the independent Python peer frames.' }
     $capabilities = "$PSScriptRoot\protocol\crypto-capability-reference.txt"
