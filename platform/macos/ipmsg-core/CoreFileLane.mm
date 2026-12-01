@@ -47,7 +47,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
   NSString *name=event.name.empty()?@"":[[NSString alloc]initWithBytes:event.name.data() length:event.name.size() encoding:NSUTF8StringEncoding];
   if(!name){_bridge->cancel();return LT_IC_ERROR;}
   if(event.state==1||event.state==2||event.id==_currentTransfer){_currentTransfer=event.id;_state=event.state;_direction=event.direction;}
-  NSDictionary *info=@{@"generation":[NSString stringWithFormat:@"%llu",(unsigned long long)event.generation],@"transfer":[NSString stringWithFormat:@"%llu",(unsigned long long)event.id],@"total":[NSString stringWithFormat:@"%llu",(unsigned long long)event.total],@"completed":[NSString stringWithFormat:@"%llu",(unsigned long long)event.done],@"state":@(event.state),@"direction":@(event.direction),@"attribute":@(event.attribute),@"error":@(event.error),@"name":name};
+  NSDictionary *info=@{@"context":[NSString stringWithFormat:@"%llu",(unsigned long long)self.context],@"generation":[NSString stringWithFormat:@"%llu",(unsigned long long)event.generation],@"transfer":[NSString stringWithFormat:@"%llu",(unsigned long long)event.id],@"total":[NSString stringWithFormat:@"%llu",(unsigned long long)event.total],@"completed":[NSString stringWithFormat:@"%llu",(unsigned long long)event.done],@"state":@(event.state),@"direction":@(event.direction),@"attribute":@(event.attribute),@"error":@(event.error),@"name":name};
   if([_host respondsToSelector:@selector(coreFileEvent:peer:)])[_host coreFileEvent:info peer:_peer];
  }
  return _bridge->stopping()?LT_IC_LIMIT:LT_IC_OK;

@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线：B3B2A完整522f03bc已正式接收、CI46465035103双端success。当前[B3B2B原发现/交换与socket pump](reviews/task-013e2b3b2b-discovery-pump.md)实现并通过实际合成UDP回环/密文重试回执/16KiB/退出和期限检查，旧Chat完整回归通过，待审/新CI。公开生产Start仍关，默认启动/广播/联系人状态与接收节流待B3B2C，再B4原LanTrans UI和实体任务；无用户/Windows操作，B3/13E2整体未完成。
+最新任务13路线（2026-12-01）：PR95/Issue94完整911e5d5bd867cd09da94ccb3cbb4629911e285c7已由Windows正式接收，精确CI46659414992双端全steps success。已完成原核发现/聊天、原LanTrans界面、文件API与在线合成文件流程、已审Windows向量整合及图片发送独立门控。当前[B5C2B2B3B2A原核文件就绪上下文](reviews/task-013e2b5c2b2b3b2a-file-context.md)实现原TCP绑定后签发context、原子命令检查、revision撤销/恢复，待本head审阅/CI。下一B3B2B才接Swift自动Prepare、真实kind13与context绑定；正式附件仍关闭，目录/图片迁移、实机文件与B4F补证、12E2/13F待完成。不以本地回环或云端构建冒充Windows实机验收。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

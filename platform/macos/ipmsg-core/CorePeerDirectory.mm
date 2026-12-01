@@ -15,12 +15,16 @@ static uint64_t newOfferTicket(){
     while(value!=UINT64_MAX){if(nextOfferTicket.compare_exchange_weak(value,value+1,std::memory_order_relaxed))return value;}
     return 0;
 }
+static std::atomic<uint64_t> nextFileContext{1};
+static uint64_t allocateFileContext(){uint64_t n=nextFileContext.load();while(n!=UINT64_MAX){if(nextFileContext.compare_exchange_weak(n,n+1))return n;}return 0;}
 static uint64_t peerNow(){struct timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);return uint64_t(t.tv_sec)*1000+uint64_t(t.tv_nsec)/1000000;}
 static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:endpoint.address length:4];}
 @interface LTIPPeerDirectory () {
     BOOL _preferFiles;
     LTIPFileLane *_files;
     NSData *_filePeer;
+    BOOL _fileChecked;
+    uint64_t _fileContext,_fileTicket,_fileRevision;
     dispatch_queue_t _queue;
     LT_ICProviders *_providers;
     id<LTIPCoreHost> _host;
@@ -59,8 +63,9 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (void)dealloc { LT_DFree(_presence); }
 - (uint64_t)clock {return peerNow();}
+- (void)stopFilesOnQueue {if([_leased[@"file"]boolValue])_leased=nil;[_files stop];_files=nil;_filePeer=nil;_fileChecked=NO;_fileContext=_fileTicket=_fileRevision=0;}
 - (void)closeOnQueue {
-    [self->_files stop];self->_files=nil;self->_filePeer=nil;
+    [self stopFilesOnQueue];
     _closed=YES;for(NSDictionary *record in _records.allValues)[record[@"lane"] stop];
     [_records removeAllObjects];[_order removeAllObjects];[_discovered removeAllObjects];[_control removeAllObjects];_leased=nil;_providers=nullptr;_announcing=NO;LT_DFree(_presence);_presence=nullptr;
 }
@@ -174,6 +179,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
  if(!revision||revision==UINT64_MAX){updated[@"cap_revision"]=@0;updated[@"crypto"]=@0;}
  else {updated[@"cap_revision"]=@(revision+1);if(crypto)updated[@"crypto"]=crypto;}
  _records[peer]=[updated copy];
+ if(_fileChecked&&[_filePeer isEqual:peer])[self stopFilesOnQueue];
 }
 - (NSDictionary *)fileCapabilities:(NSData *)peer {
  __block NSDictionary *out=nil;(void)[self run:^int32_t{
@@ -312,7 +318,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (int32_t)tick {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;[self expire];
-        if(self->_files&&[self->_files tick]!=LT_IC_OK){[self->_files stop];self->_files=nil;self->_filePeer=nil;[self report:@"file_lane_stopped" text:@""];}
+        if(self->_files&&[self->_files tick]!=LT_IC_OK){[self stopFilesOnQueue];[self report:@"file_lane_stopped" text:@""];}
         LT_DStats stats{};LT_DStatus(self->_presence,&stats);uint32_t before[LT_D_CONTACTS]={};
         for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);before[i]=c.online;}
         if(LT_DTick(self->_presence,[self clock])!=LT_D_OK)return LT_IC_ERROR;
@@ -360,15 +366,38 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (int32_t)enableFiles:(NSData *)peer udp:(int)udp listener:(int)listener generation:(uint64_t)generation {
  NSData *copy=[peer copy];return [self run:^int32_t{
   if(self->_closed)return LT_IC_NOT_READY;if(self->_files)return LT_IC_BUSY;if(![self room:64])return LT_IC_LIMIT;NSDictionary *r=self->_records[copy];if(!r[@"lane"])return LT_IC_NOT_READY;
+  uint64_t context=allocateFileContext();if(!context)return LT_IC_LIMIT;
   uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);
   self->_files=[[LTIPFileLane alloc]initWithProviders:self->_providers peer:copy key:r[@"key"] address:address port:[r[@"port"]unsignedShortValue] udp:udp listener:listener generation:generation host:self->_host];
-  if(!self->_files)return LT_IC_ERROR;self->_filePeer=copy;return LT_IC_OK;
+  if(!self->_files)return LT_IC_ERROR;self->_filePeer=copy;self->_fileContext=context;self->_files.context=context;return LT_IC_OK;
  }];
 }
 - (int32_t)fileCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {
- NSData *copy=[path copy];return [self run:^int32_t{if(self->_closed||!self->_files)return LT_IC_NOT_READY;return [self->_files command:operation transfer:transfer path:copy];}];
+ NSData *copy=[path copy];return [self run:^int32_t{if(self->_closed||!self->_files||self->_fileChecked)return LT_IC_NOT_READY;return [self->_files command:operation transfer:transfer path:copy];}];
 }
-- (void)stopFiles {(void)[self run:^int32_t{[self->_files stop];self->_files=nil;self->_filePeer=nil;return LT_IC_OK;}];}
+- (BOOL)fileEligible:(NSDictionary *)row {return row&&[row[@"revision"]unsignedLongLongValue]&&([row[@"flags"]unsignedIntValue]&23)==23;}
+- (int32_t)enableFilesChecked:(NSData *)peer ticket:(uint64_t)ticket revision:(uint64_t)revision udp:(int)udp listener:(int)listener generation:(uint64_t)generation {
+ return [self run:^int32_t{NSDictionary *row=[self fileCapabilities:peer];
+  if(![self fileEligible:row]||[row[@"ticket"]unsignedLongLongValue]!=ticket||[row[@"revision"]unsignedLongLongValue]!=revision)return LT_IC_NOT_READY;
+  int32_t result=[self enableFiles:peer udp:udp listener:listener generation:generation];
+  if(!result){self->_fileChecked=YES;self->_fileTicket=ticket;self->_fileRevision=revision;}return result;
+ }];
+}
+- (NSDictionary *)fileContext:(NSData *)peer {
+ __block NSDictionary *out=nil;(void)[self run:^int32_t{
+  if(self->_closed||!self->_files||![self->_filePeer isEqual:peer])return LT_IC_NOT_READY;
+  if(self->_fileChecked){NSDictionary *caps=[self fileCapabilities:peer];
+   if(![self fileEligible:caps]||[caps[@"ticket"]unsignedLongLongValue]!=self->_fileTicket||[caps[@"revision"]unsignedLongLongValue]!=self->_fileRevision){[self stopFilesOnQueue];return LT_IC_NOT_READY;}}
+  out=@{@"context":@(self->_fileContext),@"ticket":@(self->_fileTicket),@"revision":@(self->_fileRevision),@"checked":@(self->_fileChecked)};return LT_IC_OK;
+ }];return out;
+}
+- (int32_t)fileCommandChecked:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path peer:(NSData *)peer ticket:(uint64_t)ticket revision:(uint64_t)revision context:(uint64_t)context {
+ NSData *copy=[path copy];return [self run:^int32_t{NSDictionary *current=[self fileContext:peer];
+  if(!current||!self->_fileChecked||self->_fileContext!=context||self->_fileTicket!=ticket||self->_fileRevision!=revision)return LT_IC_NOT_READY;
+  return [self->_files command:operation transfer:transfer path:copy];
+ }];
+}
+- (void)stopFiles {(void)[self run:^int32_t{[self stopFilesOnQueue];return LT_IC_OK;}];}
 - (void)stop {
     if(dispatch_get_specific((__bridge void *)self))[NSException raise:@"LTIPDirectoryStopFromControl" format:@"Stop outside control callbacks"];
     (void)[self run:^int32_t{[self closeOnQueue];return LT_IC_OK;}];

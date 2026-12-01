@@ -85,6 +85,27 @@ typedef struct LT_ICPeerFileCapabilities {
 } LT_ICPeerFileCapabilities;
 int32_t LT_ICGetPeerFileCapabilities(LT_IPCore *,uint64_t generation,
     const uint8_t *peer,uint32_t peer_length,LT_ICPeerFileCapabilities *);
+/* Local checked context, not a wire structure. Prepare returns OK with state
+   0=unavailable, 1=ready, 2=listener/enable failed; error explains 0/2.
+   Ready requires confirmed online peer, host file+encrypted+IPDict options,
+   legacy packet-IV crypto subset and a successfully bound original TCP lane.
+   Repeat Prepare is stable until revocation. Context is process-unique, never
+   reused. Capability/ticket/endpoint/online revision changes revoke it. Chat
+   remains independent. No advertisement or user-facing activation is implied. */
+typedef struct LT_ICFileContext {
+    uint32_t struct_size, state;
+    int32_t error;
+    uint32_t reserved;
+    uint64_t generation, ticket, revision, context;
+} LT_ICFileContext;
+int32_t LT_ICFilesPrepare(LT_IPCore *,uint64_t generation,const uint8_t *peer,
+    uint32_t peer_length,LT_ICFileContext *);
+/* Same operation/path rules as FileCommand below. Expected snapshot is copied;
+   exact context/ticket/revision is rechecked atomically with command admission.
+   Raw FileCommand cannot operate on a checked context. */
+int32_t LT_ICFileCommandInContext(LT_IPCore *,const LT_ICFileContext *,
+    const uint8_t *peer,uint32_t peer_length,uint32_t operation,uint64_t transfer,
+    const uint8_t *path,uint32_t path_length,uint64_t *result_transfer);
 /* Experimental local file control. generation is from LT_ICGetState (not a UI
    generation), peer exact68-byte currently configured identity. One file peer
    per running handle. Enable prepares TCP only; does NOT advertise/establish

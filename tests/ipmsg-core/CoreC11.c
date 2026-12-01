@@ -43,3 +43,6 @@ int main(void) {
     LT_ICFree(core); LT_ICFree(NULL);
     return 0;
 }
+
+_Static_assert(sizeof(LT_ICFileContext)==48,"file context ABI");
+_Static_assert(offsetof(LT_ICFileContext,context)==40,"file context offset");

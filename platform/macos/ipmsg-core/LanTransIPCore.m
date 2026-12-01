@@ -62,6 +62,7 @@ static int32_t run(int32_t (^operation)(void)) {
 @property(assign) uint16_t boundPort;
 @property(assign) BOOL away;
 @property(strong) NSData *filePeer;
+@property(assign) BOOL filesChecked;
 @property(assign) uint64_t nextFileTransfer;
 #ifdef LANTRANS_IPCORE_TESTING
 @property(assign) BOOL testStartEnabled;
@@ -85,7 +86,7 @@ static __weak LTIPFacade *preparedOwner;
     if(!self.closed) ++self.generation;
     self.closed=YES;self.state=LT_IC_STATE_FAILED;self.boundPort=0;
     [self.runtime stopAndWait]; // No pump/receive work may race best-effort EXIT.
-    [self.chatLane stopFiles];self.filePeer=nil; // Join file runner before original sockets/Store release.
+    [self.chatLane stopFiles];self.filePeer=nil;self.filesChecked=NO; // Join file runner before original sockets/Store release.
     @try {[self.engine lt_sendGoodbyePackets:[self.chatLane goodbyePackets]];}
     @finally {[self.engine shutdownServer];} // fd closes only after EXIT attempt.
     [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
@@ -374,6 +375,51 @@ int32_t LT_ICGetPeerFileCapabilities(LT_IPCore *core,uint64_t generation,const u
   out->struct_size=sizeof(*out);out->generation=h.generation;out->ticket=[row[@"ticket"]unsignedLongLongValue];out->revision=[row[@"revision"]unsignedLongLongValue];
   out->options=[row[@"options"]unsignedIntValue];out->crypto=[row[@"crypto"]unsignedIntValue];out->flags=[row[@"flags"]unsignedIntValue];
   memcpy(out->ipv4,[row[@"address"]bytes],4);out->port=[row[@"port"]unsignedShortValue];return LT_IC_OK;
+ });
+}
+int32_t LT_ICFilesPrepare(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t length,LT_ICFileContext *out){
+ if(out)memset(out,0,sizeof(*out));if(!core||!out||!peer||length!=68)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||h.state!=LT_IC_STATE_RUNNING||generation!=h.generation)return LT_IC_NOT_READY;
+  NSData *identity=[NSData dataWithBytes:peer length:length];
+  // Directory stops/joins revoked workers before Facade closes the borrowed fd.
+  if(h.filesChecked&&![h.chatLane fileContext:h.filePeer]){
+   if(h.engine.tcpSocket>=0)close(h.engine.tcpSocket);h.engine.tcpSocket=-1;h.filePeer=nil;h.filesChecked=NO;
+  }
+  out->struct_size=sizeof(*out);out->generation=h.generation;out->error=LT_IC_NOT_READY;
+  NSDictionary *caps=[h.chatLane fileCapabilities:identity];
+  if(!caps||!([caps[@"revision"]unsignedLongLongValue])||([caps[@"flags"]unsignedIntValue]&23)!=23)return LT_IC_OK;
+  out->ticket=[caps[@"ticket"]unsignedLongLongValue];out->revision=[caps[@"revision"]unsignedLongLongValue];
+  NSDictionary *current=h.filesChecked&&[h.filePeer isEqual:identity]?[h.chatLane fileContext:identity]:nil;
+  if(!current){
+   if(h.filePeer||h.engine.tcpSocket!=-1){out->state=2;out->error=LT_IC_BUSY;return LT_IC_OK;}
+   uint16_t port=0;
+#ifdef LANTRANS_IPCORE_TESTING
+   uint32_t address=htonl(INADDR_LOOPBACK);
+#else
+   uint32_t address=htonl(INADDR_ANY);
+#endif
+   int32_t result=[h.engine lt_bindTCPAddress:address port:h.boundPort boundPort:&port];
+   if(!result){result=[h.chatLane enableFilesChecked:identity ticket:out->ticket revision:out->revision udp:h.engine.udpSocket listener:h.engine.tcpSocket generation:h.generation];
+    if(result){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}
+    else {h.filePeer=identity;h.filesChecked=YES;current=[h.chatLane fileContext:identity];}}
+   if(result){out->state=2;out->error=result;return LT_IC_OK;}
+  }
+  if(current){out->state=1;out->error=LT_IC_OK;out->ticket=[current[@"ticket"]unsignedLongLongValue];out->revision=[current[@"revision"]unsignedLongLongValue];out->context=[current[@"context"]unsignedLongLongValue];}
+  return LT_IC_OK;
+ });
+}
+int32_t LT_ICFileCommandInContext(LT_IPCore *core,const LT_ICFileContext *expected,const uint8_t *peer,uint32_t pn,uint32_t operation,uint64_t transfer,const uint8_t *path,uint32_t length,uint64_t *out){
+ if(out)*out=0;
+ if(!core||!expected||!out||!peer||pn!=68||operation<1||operation>4||(!path&&length)||length>4096||(length&&memchr(path,0,length)))return LT_IC_ARGUMENT;
+ if((operation<=2&&!length)||(operation>2&&length)||(operation==1&&transfer)||(operation>1&&!transfer))return LT_IC_ARGUMENT;
+ LT_ICFileContext snapshot=*expected;
+ if(snapshot.struct_size!=sizeof(snapshot)||snapshot.reserved)return LT_IC_ARGUMENT;
+ if(snapshot.state!=1||snapshot.error||!snapshot.context||!snapshot.ticket||!snapshot.revision)return LT_IC_NOT_READY;
+ return run(^int32_t{LTIPFacade *h=owner(core);NSData *identity=[NSData dataWithBytes:peer length:pn];
+  if(h.closed||snapshot.generation!=h.generation||h.state!=LT_IC_STATE_RUNNING||!h.filesChecked||![h.filePeer isEqual:identity])return LT_IC_NOT_READY;
+  NSData *value=[NSData dataWithBytes:path length:length];if(length&&![[NSString alloc]initWithData:value encoding:NSUTF8StringEncoding])return LT_IC_ARGUMENT;
+  uint64_t id=transfer;if(operation==1){if(h.nextFileTransfer>=(UINT64_C(1)<<63))return LT_IC_LIMIT;id=h.nextFileTransfer++;}
+  int32_t result=[h.chatLane fileCommandChecked:operation transfer:id path:value peer:identity ticket:snapshot.ticket revision:snapshot.revision context:snapshot.context];if(!result)*out=id;return result;
  });
 }
 int32_t LT_ICFilesEnable(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t length){

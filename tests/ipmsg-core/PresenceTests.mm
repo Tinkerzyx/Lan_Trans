@@ -5,6 +5,7 @@
 #include "shared/engine/WirePacket.h"
 #include <arpa/inet.h>
 #include <poll.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <cassert>
 #include <chrono>
@@ -56,9 +57,19 @@ int main(){@autoreleasepool {
  assert(![capDirectory confirmPeer:capPeer ticket:[capOffer[@"ticket"]unsignedLongLongValue] fingerprint:capOffer[@"fingerprint"]]);
  NSDictionary *onlineCaps=[capDirectory fileCapabilities:capPeer];assert([onlineCaps[@"flags"]unsignedIntValue]==31);
  uint64_t capTicket=[onlineCaps[@"ticket"]unsignedLongLongValue],onlineRevision=[onlineCaps[@"revision"]unsignedLongLongValue];
+ UDP capUDP;int capTCP=socket(AF_INET,SOCK_STREAM,0);assert(capTCP>=0);sockaddr_in capBind{};capBind.sin_family=AF_INET;capBind.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+ assert(!bind(capTCP,(sockaddr*)&capBind,sizeof(capBind))&&!listen(capTCP,1));
+ assert(!fcntl(capTCP,F_SETFL,fcntl(capTCP,F_GETFL,0)|O_NONBLOCK));
+ int32_t contextResult=[capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1];assert(!contextResult);
+ NSDictionary *onlineContext=[capDirectory fileContext:capPeer];assert([onlineContext[@"context"]unsignedLongLongValue]);
+ clear(capDirectory);NSString *capSource=[NSString stringWithUTF8String:(root+"/cap-source.bin").c_str()];assert([[@"fixture" dataUsingEncoding:NSUTF8StringEncoding]writeToFile:capSource atomically:YES]);
+ assert(![capDirectory fileCommandChecked:1 transfer:7 path:[capSource dataUsingEncoding:NSUTF8StringEncoding] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]);
+ NSDictionary *fileLease=nil;auto leaseDeadline=ms()+3000;while(ms()<leaseDeadline){assert(![capDirectory tick]);fileLease=[capDirectory peekOutbound];if([fileLease[@"file"]boolValue])break;if(fileLease)[capDirectory finishOutbound:fileLease];usleep(1000);}assert([fileLease[@"file"]boolValue]);
  capDirectory.time=45000;assert(![capDirectory tick]);NSDictionary *beforeTimeout=[capDirectory fileCapabilities:capPeer];
  assert([beforeTimeout[@"flags"]unsignedIntValue]==31&&[beforeTimeout[@"revision"]unsignedLongLongValue]==onlineRevision);
  capDirectory.time=45001;assert(![capDirectory tick]);NSDictionary *offlineCaps=[capDirectory fileCapabilities:capPeer];
+ __block BOOL oldWireSent=NO;assert(![capDirectory sendOutbound:fileLease perform:^{oldWireSent=YES;}]);assert(!oldWireSent);
+ assert(![capDirectory fileContext:capPeer]);assert([capDirectory fileCommandChecked:3 transfer:1 path:[NSData data] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]==LT_IC_NOT_READY);close(capTCP);
  uint64_t offlineRevision=[offlineCaps[@"revision"]unsignedLongLongValue];
  assert(!([offlineCaps[@"flags"]unsignedIntValue]&2)&&offlineRevision>onlineRevision&&[offlineCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[offlineCaps[@"crypto"]unsignedIntValue]==0x41d00004);
  assert([offlineCaps[@"options"]isEqual:onlineCaps[@"options"]]);

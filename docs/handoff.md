@@ -1492,3 +1492,18 @@ Mac实际审阅：fetch pull/93/head到独立remote ref，不覆盖工作区；g
 下一Windows审本新head媒体门控与六文件已审依赖的集成、精确CI，在本Issue及对应PR双处回执；无需启动生产客户端或用户配合。接收后owner=Mac做B3B2真就绪与撤销，不再要求Windows重新从零生成已完成W1。不合并关闭发行。
 
 最终 `bash tools/check-original-core-window.sh` 退出0（/tmp/b3b1-window.log，含有界runner测试、实际SwiftUI/PNG渲染）；`python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b3b1-package.log）；`git diff --check`通过。新head CI待结果，不借W1/H1父提交成功替代组合head验证，未实际启用生产附件。
+
+
+## B5C2B2B3B2A 原核文件就绪上下文（2026-12-01）
+
+已拉取PR95 Windows正式接收回执（完整911e5d5bd867cd09da94ccb3cbb4629911e285c7），独立核精确CI46659414992 Windows/macOS均success。接收范围B3B1媒体门控/W1集成，不再等待或重做W1。本轮在该head上建立codex/task-013e2b5c2b2b3b2a-file-context。
+
+新增48字节LT_ICFileContext与FilesPrepare/FileCommandInContext。原TCP bind成功、confirmed/online/host组合/legacy40900004子集满足且actor复核ticket/revision后签发不复用context；不要求EC含CTR，实际Windows65920006可就绪。重复Prepare稳定，冲突失败保UDP/Chat。命令在actor内同事务检查context/ticket/revision；raw API不能降级checked lane。cap revision变化（含自然offline）同步撤回借出文件packet并停止/加入runner；Facade下次Prepare关闭其借用fd、允许重绑新context。新增本地file_event.context十进制字符串，不改on-wire。旧卡事件/入向ID同generation复用仍须下一Swift分支按context处理，当前没有生产自动Prepare/kind13/UI附件启用。
+
+测试已提交：DiscoveryPumpTests真实loopback端口占用/释放/Windows无CTR声明Ready/重复Prepare/Offer Cancel/context事件/raw降级拒绝/能力丢失即拒旧命令/同generation恢复新context/旧Offer Save Cancel Reject/ticket revision错误/EXIT/Stop；后续既有文字密文重试回执、最大正文和文件流程继续通过。PresenceTests确定性45000/45001ms自然离线建立真实checked lane、借出FILE，失效后旧发送回调不执行、context/命令均拒绝；不等待45秒或修改生产时钟。C11尺寸/offset与生产包符号验证新增API。
+
+实际命令：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`最终退出0（/tmp/b3b2a-integration.log，包含完整核心与独立Python/Swift聊天、在线Save/Reject/Cancel/重连及H1八组合）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2a-window.log，离线实际SwiftUI渲染及有界runner）；`bash tools/build-macos-app.sh production`、`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2a-default.log、package.log）。`git diff --check`通过。开发中新增测试出现变量同名编译错误、NSString误用NSNumber方法及借用listener遗漏O_NONBLOCK，均已在测试中修正，最终完整核心/集成通过；没有修改产品网络/认证去绕开失败。
+
+保留且不stage用户原有tests/files/FileIntegration.swift、FilePeerTests.py、ImagePeerTests.py，新增可复现测试不依赖它们；本轮未重复legacy图片/文件工作区回归，也不将其视为新head CI证据。原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。历史准备态/last-card偶发与B4F现场补证仍保留。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2A::WINDOWS-REVIEW。完整发布SHA/Issue/PR/精确CI在GitHub双处回执。Windows审原核C ABI、actor原子检查与撤销/借用fd顺序、实际EC分层、合成测试及精确head双端全steps；当前无用户/生产客户端操作要求。接收后Mac做B3B2B Swift真实Ready/context source+card绑定、自动轮询撤销及旧事件过滤，处理同generation新context的incoming ID重复，保持图片独立禁用。再目录/图片/实机文件/12E2/13F；不合并关闭发行。
