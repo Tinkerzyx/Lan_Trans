@@ -1708,3 +1708,9 @@ Windows已正式接收整个E-R1完整2ae7981c097b6f8d34f9ea0022d49ca7640734e9�
 ## 13F2失败Mac侧分析（2026-12-01）
 已读Windows Issue116完整证据：固定进程仍存活，UI两失败文件profiles.json/settings.json，正文0字节，非已确认gui-900；真实源路径/精确size/hash/请求mode编码/实际保存路径未知。未读源JSON/用户目录、不重发。源码核Windows错误是RecvFileThread通用兜底，不是JSON解析错误。Mac卡片消失可由presence/能力revision→stopFilesOnQueue→Prepare新source→kind13→files.removeAll路径解释，优先定位context撤销，未确认具体现场触发。现有build/ipmsg-core/presence-test退出0（/tmp/f2-presence-audit.log），证明45秒expiry及旧context失效机制，并非现场根因复现。
 新增reviews/task-013f2-json-failure-analysis.md，列事实/缺证/链路及下一Mac13F3-D1：有界分类原因计数、请求认证/正文阶段分类、确定性变化矩阵、失效卡保留必须绑定完整context并禁用旧操作。保持checked保护，未改产品/现场程序/用户三项fixture，无CI重复运行。分析资料单独提交，下一owner Mac隔离诊断开发，不要求用户原文件/重发。F2仍FAIL，矩阵NOT_RUN，不合并发行。
+
+## 13F3-D1普通附件共用失败：分类诊断首增量（2026-12-01）
+用户补充DMG同样在对方接收时中断，ZIP无法在Mac选择，图片未测。Issue116范围扩大为普通附件共用传输失败；ZIP选择单列UI问题，不假定同因，未知文件内容/来源不采集、不重发。Windows无新增动作，现场固定包保持。
+Mac新分支codex/task-013f3-file-diagnostics从分析6f33c5da534b73a17185eb26aea83c1daf8030e3开始，首增量在PeerDirectory既有revision撤销位置报告固定原因枚举（crypto拒绝/变化、endpoint、EXIT、expiry、restore/options/profile）。只在已有checked文件context被撤销时记录，不改变revision/stopFiles/身份或协议；Swift沿既有事件读取、白名单八类UInt32饱和计数，诊断窗口显示分类，替换已过期“文件接线仍待完成”说明。不存路径/IP/显示名/正文/密钥或原帧，计数窗口生命周期保留，有界。不是现场根因已确认，也不是修复。
+PresenceTests原确定性45秒边界同时核原因恰一次、随后tick不重复；新编译原核/完整core检查与Swift独立peer回归正在运行，最终结果后附。当前仍缺请求认证/正文阶段分类、非expiry原因矩阵、失效卡保留方案及ZIP选择审计；首增量上传备份不要求Windows逐步审阅/双端CI，不替换现场包。
+首增量本地结果：bash tools/check-ipmsg-core.sh退出0（/tmp/f3-diagnostics-core.log），含新原因一次/不重复及完整core/实际树流；按原集成脚本swiftc命令编译ui-integration并运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/f3-diagnostics-live.log），既有真实四格式/文件目录/checked撤销/聊天保持；native metadata沿用已有记录未本轮重导。git diff --check通过，无本地失败。此为诊断部分备份，不是D1收口/生产包或现场通过。

@@ -16,13 +16,13 @@ static uint64_t ms(){return uint64_t(std::chrono::duration_cast<std::chrono::mil
 static NSData *packet(uint32_t command,const char *name="peer",uint32_t sequence=700){std::string s="1:"+std::to_string(sequence)+":LT3-"+std::string(64,'b')+":PEER:"+std::to_string(command)+":"+name;s.push_back(0);return [NSData dataWithBytes:s.data() length:s.size()];}
 static LT_WirePacket frame(NSData *data){LT_WirePacket f{};assert(!LT_WireParseV1((const uint8_t*)data.bytes,uint32_t(data.length),&f));return f;}
 @interface PresenceHost : NSObject <LTIPCoreHost>
-@property(assign) uint32_t diagnostics,changes;
+@property(assign) uint32_t diagnostics,changes,expiredReasons;
 @end
 @implementation PresenceHost
 - (BOOL)coreNetworkReady{return NO;}
 - (NSString *)coreHostName{return @"TEST";}
 - (uint32_t)coreIPv4Address{return 0;}
-- (void)coreReport:(NSString *)code text:(NSString *)text{(void)text;if([code isEqual:@"presence_changed"])self.changes++;else self.diagnostics++;}
+- (void)coreReport:(NSString *)code text:(NSString *)text{(void)text;if([code isEqual:@"file_context_presence_expired"])self.expiredReasons++;if([code isEqual:@"presence_changed"])self.changes++;else self.diagnostics++;}
 - (void)coreReceivedMessage:(RecvMessage *)message{(void)message;abort();}
 @end
 @interface TimedDirectory : LTIPPeerDirectory
@@ -68,12 +68,13 @@ int main(){@autoreleasepool {
  capDirectory.time=45000;assert(![capDirectory tick]);NSDictionary *beforeTimeout=[capDirectory fileCapabilities:capPeer];
  assert([beforeTimeout[@"flags"]unsignedIntValue]==31&&[beforeTimeout[@"revision"]unsignedLongLongValue]==onlineRevision);
  capDirectory.time=45001;assert(![capDirectory tick]);NSDictionary *offlineCaps=[capDirectory fileCapabilities:capPeer];
+ assert(capHost.expiredReasons==1);
  __block BOOL oldWireSent=NO;assert(![capDirectory sendOutbound:fileLease perform:^{oldWireSent=YES;}]);assert(!oldWireSent);
  assert(![capDirectory fileContext:capPeer]);assert([capDirectory fileCommandChecked:3 transfer:1 path:[NSData data] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]==LT_IC_NOT_READY);close(capTCP);
  uint64_t offlineRevision=[offlineCaps[@"revision"]unsignedLongLongValue];
  assert(!([offlineCaps[@"flags"]unsignedIntValue]&2)&&offlineRevision>onlineRevision&&[offlineCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[offlineCaps[@"crypto"]unsignedIntValue]==0x41d00004);
  assert([offlineCaps[@"options"]isEqual:onlineCaps[@"options"]]);
- capDirectory.time=45002;assert(![capDirectory tick]);assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]==offlineRevision);
+ capDirectory.time=45002;assert(![capDirectory tick]);assert(capHost.expiredReasons==1);assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]==offlineRevision);
  assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]==offlineRevision); // Reads never manufacture a revision.
  capDirectory.time=45003;assert([capDirectory routePacket:packet(0x03e40001) address:capIP port:43999]);
  NSDictionary *restoredCaps=[capDirectory fileCapabilities:capPeer];

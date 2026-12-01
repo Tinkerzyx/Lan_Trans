@@ -64,6 +64,9 @@ final class SessionTransport: SessionClient {
     private var previousContacts: [PresenceContact] = []
     private var incoming: UInt32 = 0
     private var lastDiagnostic = ""
+    // Fixed local categories only; no endpoints, paths, file bodies or key data.
+    private var fileContextReasons: [String: UInt32] = [:]
+    private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed"]
     private func emit(_ event: SessionEvent) {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }
@@ -208,7 +211,10 @@ final class SessionTransport: SessionClient {
                 emit(SessionEvent(generation: generation, kind: 6, packet: incoming, text: text, peerID: peer))
             } else if ready, sourcePeer == peer, let packet = UInt32(text), code == "chat_delivered" || code == "chat_timeout" {
                 emit(SessionEvent(generation: generation, kind: code == "chat_delivered" ? 7 : 8, packet: packet, peerID: peer))
-            } else { lastDiagnostic = code }
+            } else {
+                lastDiagnostic = code
+                if contextReasonNames.contains(code) { let previous = fileContextReasons[code, default: 0]; fileContextReasons[code] = previous == UInt32.max ? previous : previous + 1 }
+            }
         }
         var state = LT_ICState()
         if LT_ICGetState(h, &state) != 0 || state.state != 3 { finish(reason: "core_stopped", failed: true) }
@@ -404,7 +410,8 @@ final class SessionTransport: SessionClient {
             var state = LT_ICState(), stats = LT_ICReceiveStats()
             let code = LT_ICGetState(handle, &state)
             _ = LT_ICGetReceiveStats(handle, &stats)
-            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件接线仍待完成。"
+            let reasons = fileContextReasons.keys.sorted().map { "\($0)=\(fileContextReasons[$0]!)" }.joined(separator: "\n")
+            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件上下文撤销分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
             DispatchQueue.main.async { completion(text) }
         }
     }
