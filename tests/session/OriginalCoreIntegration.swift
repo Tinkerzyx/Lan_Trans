@@ -194,7 +194,20 @@ final class BoundFileClient: SessionClient {
     var rejected=false
     client.offerFile(source.path,binding:invalid){id,code in precondition(id == 0 && code != 0);rejected=true}
     spin { rejected }
+    rejected=false
+    client.offerImage(source.path,binding:invalid){id,code in precondition(id == 0 && code != 0);rejected=true}
+    spin { rejected }
   }
+  // Native metadata routing only: this is not an image decode/byte-transfer
+  // acceptance. Real image formats and peer receive/send are E follow-up.
+  let imageRoute=source.deletingLastPathComponent().appendingPathComponent("image-route.png")
+  try! Data("image route fixture".utf8).write(to:imageRoute)
+  var imageID:UInt64=0
+  client.offerImage(imageRoute.path,binding:selectedSource){id,code in precondition(code == 0 && id != 0);imageID=id}
+  spin { imageID != 0 && model.files.contains { $0.id == imageID && $0.state == 1 } }
+  let imageCard=model.files.first { $0.id == imageID }!;precondition(imageCard.image && !imageCard.directory)
+  model.fileAction(3,card:imageCard);spin { model.files.first { $0.id == imageID }?.state == 6 }
+  print("PASS native image source operation5 attribute routing/Cancel and stale source rejection; metadata-only fixture")
   // Synthetic local readiness notification; remote capability negotiation remains off.
   model.apply(SessionEvent(fileSourceBinding:selectedSource,generation:model.generation,kind:13))
   let captured=model.captureFileSource()!

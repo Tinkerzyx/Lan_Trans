@@ -125,6 +125,7 @@ int32_t LT_ICDirectoryHeaderRead(const uint8_t *,uint32_t length,LT_ICDirectoryH
    generation), peer exact68-byte currently configured identity. One file peer
    per running handle. Enable prepares TCP only; does NOT advertise/establish
    remote file capability. Caller must negotiate before user-facing activation.
+   operation5=offer selected image (regular file, same transfer/path rules as1);
    operation1=offer selected regular file/directory (original-core target; transfer must0; allocates nonreused low63 ID),
    2=save incoming,3=cancel,4=reject. Save/reject bind the published pending offer.
    Path explicit UTF8 <=4096, no NUL; only1/2 use path. Never overwrites targets.

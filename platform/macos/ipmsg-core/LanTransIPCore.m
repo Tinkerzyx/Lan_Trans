@@ -453,15 +453,15 @@ int32_t LT_ICFilesPrepare(LT_IPCore *core,uint64_t generation,const uint8_t *pee
 }
 int32_t LT_ICFileCommandInContext(LT_IPCore *core,const LT_ICFileContext *expected,const uint8_t *peer,uint32_t pn,uint32_t operation,uint64_t transfer,const uint8_t *path,uint32_t length,uint64_t *out){
  if(out)*out=0;
- if(!core||!expected||!out||!peer||pn!=68||operation<1||operation>4||(!path&&length)||length>4096||(length&&memchr(path,0,length)))return LT_IC_ARGUMENT;
- if((operation<=2&&!length)||(operation>2&&length)||(operation==1&&transfer)||(operation>1&&!transfer))return LT_IC_ARGUMENT;
+ if(!core||!expected||!out||!peer||pn!=68||operation<1||operation>5||(!path&&length)||length>4096||(length&&memchr(path,0,length)))return LT_IC_ARGUMENT;
+ if(((operation<=2||operation==5)&&!length)||((operation==3||operation==4)&&length)||((operation==1||operation==5)&&transfer)||((operation>=2&&operation<=4)&&!transfer))return LT_IC_ARGUMENT;
  LT_ICFileContext snapshot=*expected;
  if(snapshot.struct_size!=sizeof(snapshot)||snapshot.reserved)return LT_IC_ARGUMENT;
  if(snapshot.state!=1||snapshot.error||!snapshot.context||!snapshot.ticket||!snapshot.revision)return LT_IC_NOT_READY;
  return run(^int32_t{LTIPFacade *h=owner(core);NSData *identity=[NSData dataWithBytes:peer length:pn];
   if(h.closed||snapshot.generation!=h.generation||h.state!=LT_IC_STATE_RUNNING||!h.filesChecked||![h.filePeer isEqual:identity])return LT_IC_NOT_READY;
   NSData *value=[NSData dataWithBytes:path length:length];if(length&&![[NSString alloc]initWithData:value encoding:NSUTF8StringEncoding])return LT_IC_ARGUMENT;
-  uint64_t id=transfer;if(operation==1){if(h.nextFileTransfer>=(UINT64_C(1)<<63))return LT_IC_LIMIT;id=h.nextFileTransfer++;}
+  uint64_t id=transfer;if(operation==1||operation==5){if(h.nextFileTransfer>=(UINT64_C(1)<<63))return LT_IC_LIMIT;id=h.nextFileTransfer++;}
   int32_t result=[h.chatLane fileCommandChecked:operation transfer:id path:value peer:identity ticket:snapshot.ticket revision:snapshot.revision context:snapshot.context];if(!result)*out=id;return result;
  });
 }
@@ -471,12 +471,12 @@ int32_t LT_ICFilesEnable(LT_IPCore *core,uint64_t generation,const uint8_t *peer
 }
 int32_t LT_ICFileCommand(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t pn,uint32_t operation,uint64_t transfer,const uint8_t *path,uint32_t length,uint64_t *out){
  if(out)*out=0;
- if(!core||!out||!peer||pn!=68||operation<1||operation>4||(!path&&length)||length>4096||(length&&memchr(path,0,length)))return LT_IC_ARGUMENT;
- if((operation<=2&&!length)||(operation>2&&length)||(operation==1&&transfer)||(operation>1&&!transfer))return LT_IC_ARGUMENT;
+ if(!core||!out||!peer||pn!=68||operation<1||operation>5||(!path&&length)||length>4096||(length&&memchr(path,0,length)))return LT_IC_ARGUMENT;
+ if(((operation<=2||operation==5)&&!length)||((operation==3||operation==4)&&length)||((operation==1||operation==5)&&transfer)||((operation>=2&&operation<=4)&&!transfer))return LT_IC_ARGUMENT;
  return run(^int32_t{LTIPFacade *h=owner(core);NSData *identity=[NSData dataWithBytes:peer length:pn];
   if(h.closed||generation!=h.generation||h.state!=LT_IC_STATE_RUNNING||![h.filePeer isEqual:identity])return LT_IC_NOT_READY;
   NSData *value=[NSData dataWithBytes:path length:length];if(length&&![[NSString alloc]initWithData:value encoding:NSUTF8StringEncoding])return LT_IC_ARGUMENT;
-  uint64_t id=transfer;if(operation==1){if(h.nextFileTransfer>=(UINT64_C(1)<<63))return LT_IC_LIMIT;id=h.nextFileTransfer++;}
+  uint64_t id=transfer;if(operation==1||operation==5){if(h.nextFileTransfer>=(UINT64_C(1)<<63))return LT_IC_LIMIT;id=h.nextFileTransfer++;}
   int32_t result=[h.chatLane fileCommand:operation transfer:id path:value];if(!result)*out=id;return result;
  });
 }

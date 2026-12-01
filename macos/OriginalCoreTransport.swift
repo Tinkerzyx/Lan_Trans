@@ -330,6 +330,12 @@ final class SessionTransport: SessionClient {
 #endif
     }
     func offerFile(_ path: String, binding source: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) {
+        offerSource(path, binding: source, operation: 1, completion: completion)
+    }
+    func offerImage(_ path: String, binding source: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) {
+        offerSource(path, binding: source, operation: 5, completion: completion)
+    }
+    private func offerSource(_ path: String, binding source: FileSourceBinding, operation: UInt32, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
             refreshFiles()
             var state = LT_ICState(), transfer: UInt64 = 0
@@ -341,10 +347,10 @@ final class SessionTransport: SessionClient {
                 if bytes.count <= 4096 {
                     result = identity.withUnsafeBufferPointer { p in bytes.withUnsafeBufferPointer { b in
                         if var context = fileContext, source.context == context.context {
-                            return LT_ICFileCommandInContext(h, &context, p.baseAddress, UInt32(p.count), 1, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                            return LT_ICFileCommandInContext(h, &context, p.baseAddress, UInt32(p.count), operation, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
                         }
 #if LANTRANS_ORIGINAL_CORE_TEST
-                        if source.context == 0 { return LT_ICFileCommand(h, source.nativeGeneration, p.baseAddress, UInt32(p.count), 1, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer) }
+                        if source.context == 0 { return LT_ICFileCommand(h, source.nativeGeneration, p.baseAddress, UInt32(p.count), operation, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer) }
 #endif
                         return 5
                     } }

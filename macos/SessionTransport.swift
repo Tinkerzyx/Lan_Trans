@@ -63,6 +63,7 @@ protocol SessionClient: AnyObject {
     var supportsImageSend: Bool { get }
     var supportsDirectorySend: Bool { get }
     var requiresBoundFileSource: Bool { get }
+    func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
     func disconnect(_ generation: UInt64)
@@ -76,6 +77,7 @@ protocol SessionClient: AnyObject {
 }
 extension SessionClient {
     var requiresBoundFileSource: Bool { false }
+    func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     // Bound original-core actions must be explicitly implemented, never downgraded.
     func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }

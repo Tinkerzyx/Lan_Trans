@@ -257,19 +257,24 @@ struct ImagePreviewItem: Identifiable {
     }
     func sendImage(_ url: URL) {
         guard canOfferImage, !closed else { return }
-        let gen = generation, ticket = UUID()
+        let gen = generation, ticket = UUID(), source = captureFileSource()
+        guard !client.requiresBoundFileSource || source != nil else { return }
         selectionTicket = ticket; fileSubmitting = true; error = nil
         imageClient.request(url, expectedName: url.lastPathComponent) { [weak self] result in
             guard let self, !self.closed, self.ready, !self.disconnecting, self.generation == gen, self.selectionTicket == ticket else { return }
             self.selectionTicket = nil
+            if self.client.requiresBoundFileSource, source != self.fileSourceBinding { self.fileSubmitting = false; return }
             switch result {
             case .failure(let failure): self.fileSubmitting = false; self.error = failure.message
             case .success(let thumbnail):
-                self.client.file(5, transfer: 0, path: url.path, generation: gen) { [weak self] id, code in
+                let completion: (UInt64, Int32) -> Void = { [weak self] id, code in
                     guard let self, !self.closed, self.generation == gen, self.ready, !self.disconnecting else { return }
+                    if self.client.requiresBoundFileSource, source != self.fileSourceBinding { return }
                     if code == 0 { self.storePreview(thumbnail, key: "\(gen)-\(id)") }
                     else { self.fileSubmitting = false; self.error = "图片未发送，请检查连接后重试。" }
                 }
+                if self.client.requiresBoundFileSource, let source { self.client.offerImage(url.path, binding: source, completion: completion) }
+                else { self.client.file(5, transfer: 0, path: url.path, generation: gen, completion: completion) }
             }
         }
     }

@@ -30,12 +30,12 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
 - (BOOL)receive:(NSData *)packet {return _engine&&!_bridge->stopping()&&_engine->receive((const uint8_t*)packet.bytes,(uint32_t)packet.length,fileNow());}
 - (int32_t)command:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {
  if(!_engine||_bridge->stopping())return LT_IC_NOT_READY;
- if(operation<1||operation>4||!transfer||(operation==1&&transfer>=(uint64_t(1)<<63))||path.length>4096)return LT_IC_ARGUMENT;
- if(operation>1&&(_currentTransfer!=transfer||_state>=4||(operation==2&&(_direction!=0||_state!=2))||(operation==4&&(_direction!=0||_state!=2))))return LT_IC_NOT_READY;
- if((operation<=2&&(!path.length||memchr(path.bytes,0,path.length)))||(operation>2&&path.length))return LT_IC_ARGUMENT;
+ if(operation<1||operation>5||!transfer||((operation==1||operation==5)&&transfer>=(uint64_t(1)<<63))||path.length>4096)return LT_IC_ARGUMENT;
+ if(operation>=2&&operation<=4&&(_currentTransfer!=transfer||_state>=4||(operation==2&&(_direction!=0||_state!=2))||(operation==4&&(_direction!=0||_state!=2))))return LT_IC_NOT_READY;
+ if(((operation<=2||operation==5)&&(!path.length||memchr(path.bytes,0,path.length)))||((operation==3||operation==4)&&path.length))return LT_IC_ARGUMENT;
  try {
  using C=lt_session::Command;
- C command(operation==1?C::FileOffer:operation==2?C::FileSave:operation==3?C::FileCancel:C::FileReject);command.request=transfer;
+ C command(operation==5?C::ImageOffer:operation==1?C::FileOffer:operation==2?C::FileSave:operation==3?C::FileCancel:C::FileReject);command.request=transfer;
  if(path.length)command.bytes.assign((const uint8_t*)path.bytes,(const uint8_t*)path.bytes+path.length);
  _engine->command(command,fileNow());return _bridge->stopping()?LT_IC_LIMIT:LT_IC_OK;
  }catch(...){_bridge->cancel();return LT_IC_ERROR;}
