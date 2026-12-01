@@ -1548,3 +1548,16 @@ OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事
 交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B3::WINDOWS-REVIEW，完整SHA/Issue/PR与新CI在GitHub双处回执。Windows审live证据范围/独立oracle/原核不pop排队事件/真实ID复用/晚到失败/TEST生产隔离及精确head双端全steps，无用户操作，不合并关闭发行。接收后Mac继续B5D1目录迁移：先核既有可复用接口及Windows on-wire用例，落实最小目录接入；之后目录图片/实机文件/12E2/13F，B4F补证和历史准备态/last-card偶发保持，不冒称根因解决。
 
 最终命令：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b3-final.log，全核心与扩展live checked测试、四保存八stage、冲突文字回执/H1矩阵/聊天）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b3-window.log）；`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b3-default.log、package.log，新增四TEST helper符号缺席检查）。diff --check通过，新head云端结果另核。
+
+
+## B5D1 原目录模块复用核验（2026-12-01）
+
+已拉PR103正式接收：完整cf347f15d81adbb4bcb67b64d4ec834f998dcd1e，精确CI46684546454双端全steps成功。进入codex/task-013e2b5d1-directory-reuse。
+
+核原Mac MessageCenter.sendDirectory/sendFileHeader/sendFileData与parseAttachmentBuffer、download:dir及RecvFile.openHandle，Windows MakeDirHeader/SendDirFile/DecodeDirEntry/RecvDirFile，现MacFiles仅regular1、FileWire strict单文件及现offer参考边界。原目录sender/formatter/parser可复用；旧明文download/openHandle删除同名目标不接现生产入口。D1审阅文档给出D1W真实Windows header导出、D2接收、D3发送、D4互测的具体owner/范围；不另造ZIP/私有协议，不把0x62普通文件矩阵当目录完成。
+
+新增DirectoryReuseTests.mm实际调用原sendDirectory向AF_UNIX socketpair输出临时中文树，使用原parser解析实际记录，核目录/返回/空目录/空文件/17字节内容与UTF8，另核原parser4GiB+1与冒号映射。Windows字段形状仅明确构造source-shape示例，不冒称Windows实际运行导出。未调用原RecvFile.openHandle或生产网络/Store/GUI，原92源未改。
+
+实际`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d1-core.log，含新测试/完整core）；`git diff --check`通过。无生产实现/UI改动，未为此重复生产app或Swift集成检查；新head CI须另核。用户三项tests/files保持不stage，Windows产品/版本0.3.4不变。
+
+交接Tinkerzyx/Lan_Trans::13E2B5D1::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows先审D1及精确CI，在Issue/PR双处回执；接收后owner=Windows执行D1W（Tinkerzyx/Lan_Trans::13E2B5D1W::WINDOWS-EXPORT），独立分支PR关联本Issue，导出实际原目录formatter+原decoder合成header向量及生成命令、完整SHA/范围。无需生产客户端/用户目录/用户操作，不重复W1。Mac接收字段后D2接目录接收，后续D3/D4、图片/实体/12E2/13F；B4F与历史准备态/last-card保留，不合并关闭发行。

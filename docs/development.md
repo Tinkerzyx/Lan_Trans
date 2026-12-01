@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线（2026-12-01）：PR101完整22dd254375114bc62a0e0b42ff08277d701f8ed3已获Windows正式接收，CI46678768090双端成功。当前[B3B2B3 checked入向及竞争窗口](reviews/task-013e2b5c2b2b3b2b3-checked-receive.md)补真实checked Save/Reject、同generation入向ID复用、原核排队旧事件/晚到失败回调及TCP冲突期间文字回执，待本head审阅。接收后B5D1目录迁移，优先复用已有模块。图片迁移、实机文件/B4F补证、12E2/13F待完成；不以loopback冒称实体互通。
+最新任务13路线（2026-12-01）：PR103完整cf347f15d81adbb4bcb67b64d4ec834f998dcd1e已由Windows正式接收，CI46684546454双端全steps成功。单文件checked入向/上下文竞争回归完成。当前[B5D1目录复用核验](reviews/task-013e2b5d1-directory-reuse.md)新增原sendDirectory/parser实际IPC回归和D1W/D2–D4实施安排，未启用目录。Windows需D1W实际目录流header导出，Mac接收后D2复用接收，D3发送，D4互测。图片迁移/实体文件/B4F补证/12E2/13F仍待完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 
