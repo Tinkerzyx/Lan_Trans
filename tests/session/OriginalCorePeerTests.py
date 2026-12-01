@@ -6,23 +6,24 @@ from ChatPeerTests import Harness,LOCAL,REMOTE,CAPS,open_envelope,parse
 from OriginalCoreFileOracle import FileOracle
 from OriginalCoreLegacyFileOracle import LegacyFileOracle
 from OriginalCoreDirectoryOracle import DirectoryOracle
+from OriginalCoreImageOracle import ImageOracle
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives import serialization
 
 def main(binary):
  with tempfile.TemporaryDirectory(prefix='lantrans-swift-session-') as tmp:
-  root=Path(tmp).resolve();peer=Harness.__new__(Harness)
+  root=Path(tmp).resolve();subprocess.run(['build/ipmsg-core/make-images',str(root/'images')],check=True);peer=Harness.__new__(Harness)
   peer.key=rsa.generate_private_key(public_exponent=65537,key_size=2048);peer.public=None
   peer.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);peer.sock.setsockopt(socket.SOL_SOCKET,socket.SO_SNDBUF,131072);peer.sock.bind(('127.0.0.1',0));peer.sock.settimeout(.1)
   with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as port:port.bind(('127.0.0.1',0));bind=port.getsockname()[1]
   peer.target=('127.0.0.1',bind)
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
-  files=FileOracle(peer,root);legacy=LegacyFileOracle(peer);directories=DirectoryOracle(peer,root,files.server)
+  files=FileOracle(peer,root);legacy=LegacyFileOracle(peer);directories=DirectoryOracle(peer,root,files.server);images=ImageOracle(peer,root,files.server)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
   seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;end=time.monotonic()+180
   try:
    while p.poll() is None and time.monotonic()<end:
-    files.pump();directories.pump()
+    files.pump();directories.pump();images.pump()
     if checked_stage==0 and (root/'checked-start').exists():
      contender=socket.socket(socket.AF_INET,socket.SOCK_STREAM);contender.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);contender.bind(('127.0.0.1',bind));contender.listen(1)
      peer.v1(3|0x03e40000,b'File capable peer')
@@ -55,7 +56,7 @@ def main(binary):
     assert public is not None
     signed,_=open_envelope(frame,peer.key,public);d=dict(parse(signed));packet=int(d[b'PKT'],16)
     if b'FILE' in d:
-     directories.download(d);legacy.download(d);continue # only named matrix fixtures authorize an outgoing read
+     directories.download(d);images.download(d);legacy.download(d);continue # only named matrix fixtures authorize an outgoing read
     if packet not in seen:
      expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','conflict text receipt','timeout draft'][len(seen)].encode()
      assert d[b'BODY']==expected,'complete UTF8/LF body mismatch'
@@ -75,6 +76,7 @@ def main(binary):
    assert code==0,output
    assert len(seen)==4 and 'PASS actual Swift original-core' in output
    assert files.saved==4 and files.stage==7, 'raw plus checked and reused-ID saves required'
+   assert images.saved==4 and len(images.downloaded)==8, 'four real formats both directions and sender encodings required'
    assert directories.stage==4 and directories.requests==4, 'checked directory receive scenarios required'
    assert directories.downloaded=={'outgoing-base64-folder','outgoing-hex-folder','outgoing-cancel-folder'}, 'both original directory sender encodings and active cancel required'
    assert legacy.completed=={f'request-{encoding}-{mode}-{size}.json' for encoding in ('base64','hex') for mode in ('60','62') for size in (0,900)}, 'complete authenticated encoding/mode/size matrix required'

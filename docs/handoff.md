@@ -1666,3 +1666,9 @@ Windows已正式接收整个D最终b76149b6e7c593fc86bd0f21850af1421b695ddc，CI
 E复用现MacFiles ImageOffer/LT_FImageValid、LT_F_IMAGE元数据、现ImagePreviewService内容/尺寸/内存预算和现LanTrans图片界面。新增原核公开operation5，路径/transfer规则同offer1，低63ID仍统一分配；checked与测试raw上下文同样路由CoreFileLane到既有ImageOffer，认证/grant/CTR不改。Swift新增显式offerImage来源绑定，异步预览前捕获source，预览后及命令完成时核同一source；旧legacy operation5保留。原核supportsImageSend仍false，整个E真实图片回归完成前不开放按钮。
 本地build-ipmsg-core.sh退出0（/tmp/e-native-build.log）；现Swift/Python文件/目录/聊天回归第一次退出0，后追加operation5元数据标记/Cancel及无效source拒绝正复验（/tmp/e-routing-live.log）。新增ImageModelTests同generation换context期间延迟预览不发送、当前source走显式API通过。新测试首次fixture用了非68字节peer导致未进入preview回调队列，修正为真实形状LT3身份与contact事件后退出0；是测试准备错误，无生产故障。图片路由fixture是文字内容的.png，仅测试元数据，不声称图片解码/内容传输通过。
 下一继续E：真实PNG/JPEG/GIF/BMP的checked加密双向、属性与拒绝矩阵、保存后预览/context撤销及取消清理；通过后再开放supportsImageSend并核生产包。整个E收口才加ci:full集中双端验收，不对本中间步要求Windows审阅/CI。保留用户三项tests/files既有改动，版本0.3.4不变，无生产Store/LAN/用户文件操作。
+
+
+## E真实图片双向隔离回归（2026-12-01）
+PR112继续同一E草稿，不加ci:full。新增OriginalCoreImageOracle，复用独立签名/信封及已审0x60认证请求构造；ImageIO MakeImageFixtures生成真实PNG/JPEG/GIF/BMP，接收offer FA1000001，每段7字节实际连续CTR正文；Swift显式Save前无预览，保存后核全部字节相等并等受限预览生成。发送四格式各base64/hex认证请求，独立解密逐字节相等且用完grant重放无正文。目录/FileOracle共享listener按image-start分阶段交接，不开产品客户端或用户LAN。已有FileOracle仅增加可选测试attribute默认不变。
+重新编译Swift ui-integration并运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/e-real-images.log），新4格式接收与8发送、原文件/目录/聊天全部通过；native metadata使用已有隔离记录。首次定向fixture生成器使用已有make-images，正式check-original-core-integration.sh已加入编译到build/ipmsg-core/make-images并从Python使用该确定路径，干净执行不依赖legacy产物。
+原核supportsImageSend仍false：下一步继续图片失败/空/超限/伪装格式、接收取消/撤销及已保存不覆盖/异步预览竞争矩阵，完成后开放按钮并验证真实UI发送路径和production/包。当前只通过独立peer回环，不称Windows实体图片互通或整个E完成；不要求Windows中间审阅或双端CI，不合并发行。用户三项既有tests/files不stage，版本不变。

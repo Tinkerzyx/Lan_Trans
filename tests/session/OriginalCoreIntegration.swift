@@ -413,6 +413,28 @@ final class BoundFileClient: SessionClient {
   let cancelling=model.files.last!;signal("directory-send-cancel");model.fileAction(3,card:cancelling)
   spin { model.files.last?.state==6 }
   print("PASS checked original directory sender: source-bound folder selection, real traversal/formatter, base64/hex continuous encrypted multichunk trees, active cancellation/join")
+  // Real ImageIO-generated formats: explicit Save, exact plaintext, then bounded preview.
+  signal("image-start")
+  for (index,ext) in ["png","jpg","gif","bmp"].enumerated() {
+    let card=waitFileOffer("incoming.\(ext)");precondition(card.image && !card.directory)
+    precondition(model.previews[card.previewKey]==nil)
+    let target=fileRoot.appendingPathComponent("saved-image.\(ext)")
+    signal("image-authorized-\(index)");model.fileAction(2,card:card,path:target.path)
+    spin { model.files.first {$0.id==card.id}?.state==5 && model.previews[card.previewKey] != nil }
+    precondition(try! Data(contentsOf:target)==Data(contentsOf:fileRoot.appendingPathComponent("images/source.\(ext)")))
+    signal("image-saved-\(index)")
+  }
+  for encoding in ["base64","hex"] {
+    for ext in ["png","jpg","gif","bmp"] {
+      let name="image-out-\(encoding).\(ext)", target=fileRoot.appendingPathComponent("image-out-\(encoding).\(ext)")
+      try! FileManager.default.copyItem(at:fileRoot.appendingPathComponent("images/source.\(ext)"),to:target)
+      var admitted=false
+      client.offerImage(target.path,binding:model.captureFileSource()!){id,code in precondition(id != 0 && code==0);admitted=true}
+      spin { admitted && model.files.contains {$0.name==name && $0.state==4} }
+      precondition(model.files.first {$0.name==name}!.image)
+    }
+  }
+  print("PASS checked real PNG/JPEG/GIF/BMP encrypted receive exact bytes/explicit Save/bounded preview and base64+hex sender bytes/replay refusal")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

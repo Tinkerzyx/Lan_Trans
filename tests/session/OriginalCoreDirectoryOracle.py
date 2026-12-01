@@ -40,7 +40,7 @@ class DirectoryOracle(FileOracle):
    except BlockingIOError:closed=False
    if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
    return
-  if self.stage<0:return
+  if self.stage<0 or (self.root/"image-start").exists():return
   try:connection,source=self.server.accept()
   except BlockingIOError:return
   assert source[0]=='127.0.0.1' and self.stage in (0,1,2,3)
