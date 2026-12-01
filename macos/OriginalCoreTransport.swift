@@ -43,6 +43,8 @@ final class SessionTransport: SessionClient {
     private var target: [UInt8] = []
     private var proposal: LT_ICPeerOffer?
     private var peer = ""
+    private var fileEvents: [UInt64: SessionEvent] = [:]
+    private var fileOrder: [UInt64] = []
     private var ready = false
     private var previousContacts: [PresenceContact] = []
     private var incoming: UInt32 = 0
@@ -141,6 +143,9 @@ final class SessionTransport: SessionClient {
                       let event = OriginalFileMetadata.event(text, generation: generation, nativeGeneration: state.generation, peer: sourcePeer) else {
                     finish(reason: "core_file_metadata_failed", failed: true); return
                 }
+                if fileEvents[event.transfer] == nil { fileOrder.append(event.transfer) }
+                fileEvents[event.transfer] = event
+                if fileOrder.count > 100 { fileEvents.removeValue(forKey: fileOrder.removeFirst()) }
                 emit(event)
             } else if code == "chat_authenticated", ready, sourcePeer == peer {
                 incoming &+= 1
@@ -169,6 +174,20 @@ final class SessionTransport: SessionClient {
         }
     }
 #if LANTRANS_ORIGINAL_CORE_TEST
+    // Test archive/loopback only: produce a real offer to exercise bound Cancel.
+    func testOfferFile(_ path: String) -> UInt64 {
+        io.sync {
+            guard ready, let h = handle else { return 0 }
+            var state = LT_ICState(), transfer: UInt64 = 0
+            guard LT_ICGetState(h, &state) == 0 else { return 0 }
+            let identity = Array(peer.utf8), bytes = Array(path.utf8)
+            return identity.withUnsafeBufferPointer { p in
+                guard LT_ICFilesEnable(h, state.generation, p.baseAddress, UInt32(p.count)) == 0 else { return 0 }
+                let result = bytes.withUnsafeBufferPointer { b in LT_ICFileCommand(h, state.generation, p.baseAddress, UInt32(p.count), 1, 0, b.baseAddress, UInt32(b.count), &transfer) }
+                return result == 0 ? transfer : 0
+            }
+        }
+    }
     // Deterministic cross-queue replacement: caller holds main delivery while io
     // installs a real native same-peer/new-endpoint proposal and queues its UI event.
     func testReplaceEndpoint(_ der: Data, otherPeer: Bool = false) -> UInt64 {
@@ -205,10 +224,32 @@ final class SessionTransport: SessionClient {
             if result == 0 { emit(SessionEvent(generation: gen, kind: 5, packet: packet, request: request, text: text, peerID: peer)) }
         }
     }
+    func file(_ operation: UInt32, binding shown: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) {
+        io.async { [self] in
+            var result: Int32 = 5, transfer: UInt64 = 0
+            var state = LT_ICState()
+            if ready, shown.generation == generation, shown.peer == peer, let h = handle,
+               LT_ICGetState(h, &state) == 0, state.state == 3, state.generation == shown.nativeGeneration,
+               let current = fileEvents[shown.transfer], current.fileBinding == shown,
+               (1...3).contains(current.fileState),
+               operation == 3 || ((operation == 2 || operation == 4) && current.fileState == 2 && current.direction == 0) {
+                let identity = Array(shown.peer.utf8), bytes = Array((path ?? "").utf8)
+                if bytes.count <= 4096 {
+                    result = identity.withUnsafeBufferPointer { p in bytes.withUnsafeBufferPointer { b in
+                        LT_ICFileCommand(h, shown.nativeGeneration, p.baseAddress, UInt32(p.count), operation, shown.transfer,
+                                         bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                    } }
+                } else { result = 1 }
+            }
+            let code = result, id = transfer
+            DispatchQueue.main.async { completion(id, code) }
+        }
+    }
     func disconnect(_ gen: UInt64) { io.async { [self] in if gen == generation { finish(reason: "disconnected") } } }
     private func finish(reason: String, failed: Bool = false) {
         timer?.cancel(); timer = nil
         if let h = handle { LT_ICFree(h); handle = nil }
+        fileEvents.removeAll(); fileOrder.removeAll()
         ready = false; proposal = nil
         emit(SessionEvent(generation: generation, kind: 10, exitCode: failed ? 1 : 0, text: reason))
     }

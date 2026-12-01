@@ -175,18 +175,30 @@ struct ImagePreviewItem: Identifiable {
     }
     var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
-    func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil) {
+    func fileAction(_ operation: UInt32, card: FileCard, path: String? = nil) {
+        guard card.generation == generation,
+              let current = files.first(where: { $0.id == card.id && $0.generation == card.generation }),
+              current.binding == card.binding else { return }
+        fileAction(operation, id: card.id, path: path, binding: card.binding)
+    }
+    func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil, binding: FileBinding? = nil) {
         guard ready, !disconnecting, !closed else { return }
         if operation == 1 { guard canOfferFile else { return }; fileSubmitting = true }
-        else { guard files.contains(where: { $0.id == id && $0.generation == generation && $0.active }) else { return } }
+        else {
+            guard let card = files.first(where: { $0.id == id && $0.generation == generation && $0.active }), card.binding == binding else { return }
+            if operation == 2 || operation == 4 { guard card.state == 2, !card.outgoing else { return } }
+            else { guard operation == 3 else { return } }
+        }
         let key = "\(generation)-\(id)"
         if operation == 2, let path, files.contains(where: { $0.previewKey == key && $0.image }) { savePaths[key] = URL(fileURLWithPath: path) }
         if operation == 3 || operation == 4 { discardPreview(key) }
         let gen = generation
-        client.file(operation, transfer: id, path: path, generation: gen) { [weak self] _, code in
+        let completion: (UInt64, Int32) -> Void = { [weak self] _, code in
             guard let self, !self.closed, self.generation == gen else { return }
             if code != 0 { self.savePaths[key] = nil; self.fileSubmitting = false; self.error = "文件操作未开始，请检查连接后重试。" }
         }
+        if let binding { client.file(operation, binding: binding, path: path, completion: completion) }
+        else { client.file(operation, transfer: id, path: path, generation: gen, completion: completion) }
     }
     func sendImage(_ url: URL) {
         guard canOfferFile, !closed else { return }

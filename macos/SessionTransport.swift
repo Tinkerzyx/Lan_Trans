@@ -58,10 +58,13 @@ protocol SessionClient: AnyObject {
     func trust(_ generation: UInt64, accept: Bool)
     func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
+    func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void)
     func report(_ completion: @escaping (String) -> Void)
     func close()
 }
 extension SessionClient {
+    // Bound original-core actions must be explicitly implemented, never downgraded.
+    func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     func trust(_ offer: TrustOffer, accept: Bool) { trust(offer.generation, accept: accept) }
     var supportsTextSend: Bool { true }
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }

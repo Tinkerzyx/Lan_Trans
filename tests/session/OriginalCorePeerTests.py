@@ -33,6 +33,7 @@ def main(binary):
      continue
     assert public is not None
     signed,_=open_envelope(frame,peer.key,public);d=dict(parse(signed));packet=int(d[b'PKT'],16)
+    if b'FILE' in d:continue # test-only offer is cancelled before any TCP authorization
     if packet not in seen:
      expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','timeout draft'][len(seen)].encode()
      assert d[b'BODY']==expected,'complete UTF8/LF body mismatch'

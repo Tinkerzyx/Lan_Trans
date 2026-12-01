@@ -1,4 +1,16 @@
 import Foundation
+final class BoundFileClient: SessionClient {
+ var onEvent: ((SessionEvent) -> Void)?
+ let reportURL=URL(fileURLWithPath:"/synthetic-bound-report")
+ var calls:[(UInt32,FileBinding,String?)]=[]
+ func connect(_ ip:String,completion:@escaping(UInt64,Int32)->Void){completion(1,0)}
+ func disconnect(_ generation:UInt64){}
+ func trust(_ generation:UInt64,accept:Bool){}
+ func send(_ text:String,generation:UInt64,completion:@escaping(UInt64,Int32)->Void){completion(0,5)}
+ func file(_ op:UInt32,binding:FileBinding,path:String?,completion:@escaping(UInt64,Int32)->Void){calls.append((op,binding,path));completion(binding.transfer,0)}
+ func report(_ completion:@escaping(String)->Void){completion("")}
+ func close(){}
+}
 @main struct OriginalCoreIntegration {
  @MainActor static func spin(_ condition: () -> Bool, seconds: TimeInterval = 15) {
   let end = Date().addingTimeInterval(seconds)
@@ -6,6 +18,34 @@ import Foundation
   precondition(condition(), "original-core model integration timeout")
  }
  @MainActor static func main() {
+  let fixtureClient=BoundFileClient(), fixtureModel=ChatModel(client:BoundFileClient())
+  _=fixtureModel
+  let boundModel=ChatModel(client:fixtureClient);boundModel.connect()
+  let boundPeer="LT3-"+String(repeating:"b",count:64)
+  boundModel.apply(SessionEvent(generation:1,kind:2,peerID:boundPeer))
+  boundModel.apply(SessionEvent(generation:1,kind:4))
+  let bound=FileBinding(generation:1,nativeGeneration:17,peer:boundPeer,transfer:UInt64.max)
+  boundModel.apply(SessionEvent(fileBinding:bound,generation:1,kind:11,peerID:boundPeer,transfer:UInt64.max,total:17,fileState:2,direction:0))
+  let displayedCard=boundModel.files.last!
+  // No callback on save-panel dismissal; selection must keep the displayed card.
+  precondition(fixtureClient.calls.isEmpty)
+  boundModel.fileAction(2,id:displayedCard.id,path:"/synthetic/no-binding")
+  precondition(fixtureClient.calls.isEmpty,"ID-only action cannot downgrade a bound card")
+  boundModel.files[0].binding=FileBinding(generation:1,nativeGeneration:18,peer:boundPeer,transfer:UInt64.max)
+  boundModel.fileAction(2,card:displayedCard,path:"/synthetic/stale-panel")
+  precondition(fixtureClient.calls.isEmpty)
+  boundModel.files[0]=displayedCard
+  boundModel.fileAction(2,card:displayedCard,path:"/synthetic/chosen")
+  precondition(fixtureClient.calls.count == 1 && fixtureClient.calls[0].0 == 2 && fixtureClient.calls[0].1 == bound && fixtureClient.calls[0].2 == "/synthetic/chosen")
+  boundModel.files[0].state=3
+  boundModel.fileAction(2,card:displayedCard,path:"/synthetic/already-started")
+  boundModel.fileAction(4,card:displayedCard)
+  precondition(fixtureClient.calls.count == 1)
+  boundModel.fileAction(3,card:displayedCard);precondition(fixtureClient.calls.count == 2 && fixtureClient.calls[1].0 == 3)
+  boundModel.files[0].state=5;boundModel.fileAction(3,card:displayedCard)
+  boundModel.disconnect();boundModel.fileAction(2,card:displayedCard,path:"/synthetic/disconnected")
+  precondition(fixtureClient.calls.count == 2)
+  print("PASS displayed-card save authorization, no ID-only downgrade, stale panel/binding/state/disconnect rejection and cancel dispatch; synthetic client")
   let client = SessionTransport()
   let model = ChatModel(client: client); model.ip = "127.0.0.1"
   let args=CommandLine.arguments;let keyPath=args[args.firstIndex(of:"--test-peer-key")!+1]
@@ -82,6 +122,28 @@ import Foundation
   print("PASS real CoreFileLane/Facade JSON -> Swift decoder/model incoming0 pending/progress/saved and outgoing1")
   print("PASS original metadata exact64/UTF8/bounds/native generation and card peer/binding isolation; synthetic only")
 
+  // Test-only enable/Offer; actual production bound Cancel goes through public C API.
+  model.files.removeAll()
+  let source=URL(fileURLWithPath:keyPath).deletingLastPathComponent().appendingPathComponent("bound-source.bin")
+  try! Data("bound-cancel-test".utf8).write(to:source)
+  let fileID=client.testOfferFile(source.path);precondition(fileID != 0)
+  spin { model.files.contains { $0.id == fileID && $0.state == 1 } }
+  let actualCard=model.files.first { $0.id == fileID }!, actualBinding=actualCard.binding!
+  let invalidBindings=[FileBinding(generation:actualBinding.generation+1,nativeGeneration:actualBinding.nativeGeneration,peer:actualBinding.peer,transfer:fileID),
+                       FileBinding(generation:actualBinding.generation,nativeGeneration:actualBinding.nativeGeneration+1,peer:actualBinding.peer,transfer:fileID),
+                       FileBinding(generation:actualBinding.generation,nativeGeneration:actualBinding.nativeGeneration,peer:String(repeating:"c",count:68),transfer:fileID),
+                       FileBinding(generation:actualBinding.generation,nativeGeneration:actualBinding.nativeGeneration,peer:actualBinding.peer,transfer:fileID+1)]
+  for wrong in invalidBindings {
+    var completed=false
+    client.file(3,binding:wrong,path:nil){id,code in precondition(id == 0 && code != 0);completed=true}
+    spin { completed };precondition(model.files.first { $0.id == fileID }?.state == 1)
+  }
+  model.fileAction(3,card:actualCard)
+  spin { model.files.first { $0.id == fileID }?.state == 6 }
+  var rejectedTerminal=false
+  client.file(3,binding:actualBinding,path:nil){id,code in precondition(id == 0 && code != 0);rejectedTerminal=true}
+  spin { rejectedTerminal }
+  print("PASS actual native offer event -> adapter cache -> bound public Cancel -> state6; stale UI/native/peer/ID and terminal rejection")
   let old = model.generation; model.disconnect(); spin { !model.active }
   model.connect(); spin { model.trustOffer != nil }
   precondition(model.generation != old && !model.ready)
