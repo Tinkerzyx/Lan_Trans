@@ -56,23 +56,24 @@ def main(binary):
     if b'FILE' in d:
      legacy.download(d);continue # only named matrix fixtures authorize an outgoing read
     if packet not in seen:
-     expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','timeout draft'][len(seen)].encode()
+     expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','conflict text receipt','timeout draft'][len(seen)].encode()
      assert d[b'BODY']==expected,'complete UTF8/LF body mismatch'
      seen[packet]=frame
      continue # withhold initial receipt, require identical cached retry
     assert seen[packet]==frame
-    if len(seen)>=3:continue # timeout case: never acknowledge
+    if len(seen)>=4:continue # timeout case: never acknowledge
     peer.v1(0x21,str(packet).encode())
     if packet in replied:continue
     replied.add(packet)
+    if len(seen)==3:continue # conflict test needs only a real outgoing receipt
     incoming_round+=1
     text='独立对端 👋\n'+('第一轮' if incoming_round==1 else '第二轮')
     incoming=peer.seal(100+incoming_round,text.encode());peer.sock.sendto(incoming,peer.target);peer.sock.sendto(incoming,peer.target)
     seen[packet]=frame
    code=p.wait(timeout=5);output=p.stdout.read().decode()
    assert code==0,output
-   assert len(seen)==3 and 'PASS actual Swift original-core' in output
-   assert files.saved==2 and files.stage==3, 'both independent incoming saves required'
+   assert len(seen)==4 and 'PASS actual Swift original-core' in output
+   assert files.saved==4 and files.stage==7, 'raw plus checked and reused-ID saves required'
    assert legacy.completed=={f'request-{encoding}-{mode}-{size}.json' for encoding in ('base64','hex') for mode in ('60','62') for size in (0,900)}, 'complete authenticated encoding/mode/size matrix required'
    print(output.strip())
   finally:

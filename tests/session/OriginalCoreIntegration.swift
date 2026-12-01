@@ -280,11 +280,33 @@ final class BoundFileClient: SessionClient {
   signal("checked-start");spin { FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("checked-conflict").path) }
   spin { client.testFilePrepareError()==7 }
   precondition(client.testCheckedContext()==0 && model.ready && !model.fileSupported)
+  model.draft="conflict text receipt";model.send()
+  spin { model.messages.contains { $0.outgoing && $0.text=="conflict text receipt" && $0.delivery=="送达" } }
+  precondition(client.testFilePrepareError()==7 && !model.fileSupported)
   signal("checked-release");spin { model.canOfferFile }
   let strictSource=model.captureFileSource()!;precondition(strictSource.context != 0 && !model.canOfferImage)
   model.offerSelectedFile(source.path,source:strictSource)
   spin { model.files.contains { $0.binding?.context == strictSource.context && $0.state == 1 } }
   let strictCard=model.files.last!
+  model.fileAction(3,card:strictCard);spin { model.files.last?.state==6 }
+  signal("checked-incoming");let checkedReject=waitFileOffer("checked-reject.bin")
+  precondition(checkedReject.binding?.context==strictSource.context)
+  model.fileAction(4,card:checkedReject);spin { model.files.last?.state==8 }
+  signal("checked-rejected");let checkedSave=waitFileOffer("checked-save.bin")
+  precondition(checkedSave.binding?.context==strictSource.context)
+  client.testPauseCompletions(true)
+  model.fileAction(2,card:checkedSave,path:String(repeating:"x",count:4097))
+  spin { client.testPendingCompletions()==1 }
+  let checkedDestination=fileRoot.appendingPathComponent("checked-saved.bin")
+  signal("checked-save-authorized");model.fileAction(2,card:checkedSave,path:checkedDestination.path)
+  spin { model.files.last?.state==5 }
+  precondition(try! Data(contentsOf:checkedDestination)==Data("online-save-data!".utf8))
+  // Stop only adapter draining. Native directory/pump continue receiving and
+  // queue a real old-context event; inspect its head without consuming it.
+  client.testPauseDrain(true);signal("checked-saved")
+  var queuedDeadline=Date().addingTimeInterval(5)
+  while client.testQueuedFileContext("checked-queued.bin") != strictSource.context && Date()<queuedDeadline { usleep(1000) }
+  precondition(client.testQueuedFileContext("checked-queued.bin")==strictSource.context)
   signal("checked-revoke")
   // Hold main queue delivery while io observes native revocation.
   let deadline=Date().addingTimeInterval(5)
@@ -292,19 +314,43 @@ final class BoundFileClient: SessionClient {
   precondition(client.testCheckedContext()==0)
   var staleAction=false
   client.file(3,binding:strictCard.binding!,path:nil){id,code in precondition(id==0 && code != 0);staleAction=true}
-  spin { staleAction && !model.fileSupported }
+  spin { !model.fileSupported }
   precondition(model.files.isEmpty && model.ready)
-  signal("checked-restore");spin { model.canOfferFile }
+  signal("checked-restore")
+  queuedDeadline=Date().addingTimeInterval(5)
+  while client.testCheckedContext()==0 && Date()<queuedDeadline { usleep(1000) }
+  precondition(client.testCheckedContext() != 0)
+  client.testPauseDrain(false);spin { model.canOfferFile }
+  precondition(model.files.isEmpty,"Old Facade file_event must be dropped after new context")
   let restored=model.captureFileSource()!;precondition(restored.context != strictSource.context && restored.nativeGeneration==strictSource.nativeGeneration)
   model.offerSelectedFile(source.path,source:strictSource);precondition(!model.fileSubmitting)
   var staleOffer=false
-  client.offerFile(source.path,binding:strictSource){id,code in precondition(id==0 && code != 0);staleOffer=true};spin { staleOffer }
+  client.offerFile(source.path,binding:strictSource){id,code in precondition(id==0 && code != 0);staleOffer=true}
   model.fileAction(2,card:strictCard,path:fileRoot.appendingPathComponent("stale-panel.bin").path)
+  client.testPauseDrain(true)
   model.offerSelectedFile(source.path,source:restored)
+  spin { client.testPendingCompletions()==5 }
+  precondition(model.fileSubmitting)
+  client.testPauseCompletions(false)
+  var deliveredOldCompletions=false;DispatchQueue.main.async { deliveredOldCompletions=true }
+  spin { deliveredOldCompletions && staleOffer && staleAction }
+  precondition(model.fileSubmitting && model.error==nil,"Late failed old-context callback cannot reset new submission")
+  client.testPauseDrain(false)
   spin { model.files.contains { $0.binding?.context == restored.context && $0.state == 1 } }
   let fresh=model.files.last!;model.fileAction(3,card:fresh)
   spin { model.files.last?.state == 6 }
   precondition(!FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("stale-panel.bin").path))
+  signal("checked-reused");let reused=waitFileOffer("checked-reuse.bin")
+  precondition(reused.id==checkedReject.id && reused.binding?.context==restored.context && reused.binding != checkedReject.binding)
+  let reuseDestination=fileRoot.appendingPathComponent("checked-reuse-saved.bin")
+  model.fileAction(2,card:checkedReject,path:reuseDestination.path)
+  var oldReuseRejected=false
+  client.file(2,binding:checkedReject.binding!,path:reuseDestination.path){id,code in precondition(id==0 && code != 0);oldReuseRejected=true};spin { oldReuseRejected }
+  precondition(!FileManager.default.fileExists(atPath:reuseDestination.path))
+  signal("checked-reuse-authorized");model.fileAction(2,card:reused,path:reuseDestination.path)
+  spin { model.files.last?.state==5 }
+  precondition(try! Data(contentsOf:reuseDestination)==Data("online-save-data!".utf8))
+  print("PASS live checked Reject/Save exact bytes, original queued event dropped after context replacement, reused incoming ID with old panel/direct Save rejected, late failed completion isolated, conflict text delivered")
   print("PASS production automatic checked Ready: real TCP conflict/recovery, EC65920006, native revocation while main held, stale direct command/source/panel refusal, new context Offer/Cancel")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }

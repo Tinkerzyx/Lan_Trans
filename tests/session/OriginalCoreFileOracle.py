@@ -11,8 +11,8 @@ from ChatPeerTests import LOCAL, REMOTE, pack, parse, open_envelope, Cipher, alg
 
 class FileOracle:
     payload = b'online-save-data!'
-    names = ['core-reject.bin', 'core-save.bin', 'core-existing.bin', 'core-reconnect.bin']
-    triggers = ['ready-incoming', 'rejected-incoming', 'saved-incoming', 'ready-reconnected']
+    names = ['core-reject.bin', 'core-save.bin', 'core-existing.bin', 'core-reconnect.bin', 'checked-reject.bin', 'checked-save.bin', 'checked-queued.bin', 'checked-reuse.bin']
+    triggers = ['ready-incoming', 'rejected-incoming', 'saved-incoming', 'ready-reconnected', 'checked-incoming', 'checked-rejected', 'checked-saved', 'checked-reused']
 
     def __init__(self, peer, root):
         self.peer, self.root = peer, root
@@ -47,17 +47,19 @@ class FileOracle:
             self.wire, self.last_send = self.offer(), 0
         if self.stage == 2 and (self.root / 'existing-finished').exists():
             self.wire = None
+        if self.stage == 6 and (self.root / 'checked-revoke').exists():self.wire = None
         now = time.monotonic()
         if self.wire is not None and now - self.last_send >= .3:
             self.peer.sock.sendto(self.wire, self.peer.target)
             self.last_send = now
+            if self.stage == 6:(self.root / "checked-queued-sent").touch()
         try:
             connection, source = self.server.accept()
         except BlockingIOError:
             return
         with connection:
-            assert source[0] == '127.0.0.1' and self.stage in (1, 3), 'unauthorized TCP request'
-            marker = 'save-authorized' if self.stage == 1 else 'reconnect-authorized'
+            assert source[0] == '127.0.0.1' and self.stage in (1, 3, 5, 7), 'unauthorized TCP request'
+            marker = {1:'save-authorized',3:'reconnect-authorized',5:'checked-save-authorized',7:'checked-reuse-authorized'}[self.stage]
             assert (self.root / marker).exists(), 'TCP opened before explicit Save'
             connection.settimeout(3)
             frame = bytearray()

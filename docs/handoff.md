@@ -1533,3 +1533,18 @@ OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事
 交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B2::WINDOWS-REVIEW，完整SHA/Issue/PR/新精确CI见双处发布。Windows审生产/TEST隔离、事件与Ready FIFO、context过滤和checked命令，完整head双端CI；无需用户操作。接收后Mac B3B2B3 checked入向Save/Reject、真实同generation入向ID复用、旧排队事件与completion竞争扩大回归、冲突期间文字完整回执，再目录图片/实机文件/12E2/13F。历史准备态/last-card与B4F现场补证保持。不合并关闭发行。
 
 最终验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b2-final.log，完整核心+Swift/Python，包括BUSY=7与上述checked恢复）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b2-window.log）；`bash tools/build-macos-app.sh production`退出0（/tmp/b3b2b2-default.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b3b2b2-package.log，新增testCheckedContext/testFilePrepareError生产符号缺席检查）；diff --check通过。新head云端CI待另核，不借PR99替代。
+
+
+## B5C2B2B3B2B3 checked入向及竞争窗口（2026-12-01）
+
+已拉PR101最终接收，完整22dd254375114bc62a0e0b42ff08277d701f8ed3；精确CI46678768090双端全steps成功。按交接继续B3B2B3。
+
+本轮补真实checked Reject/Save、同native generation换context入向ID复用、原核旧已排队file_event及晚到失败completion，另在真实TCP BUSY7期间发完整文字并等实际回执。独立FileOracle扩四stage，两个checked保存仍核真实signed请求/UID/packet/offset并连续CTR逐字节返回，Swift核17字节；要求总四保存/八stage。旧raw与新checked计数范围明确。详见reviews/task-013e2b5c2b2b3b2b3-checked-receive.md。
+
+仅TEST可暂停adapter drain（native继续）及延迟已产生的真实completion。helper读Facade head确认真实旧context但不pop file_event，失效再恢复新context后由实际drain过滤；新context首incoming与旧context首incoming ID相等，context不同，旧panel及直接Save拒绝，新卡Save成功。旧context超长path Save实际返回ARGUMENT，其失败completion与其它回调暂存，新context新Offer submitting时释放，不能清提交或写旧错误，再drain完成Offer/Cancel。生产completion只提取等价main.async调度方法，TEST控制/存储均条件编译且包符号验证缺席。
+
+开发首轮用例在暂存所有回调后又等待其中旧direct action完成导致超时，修正测试顺序为先确认回调暂存、跨context切换后统一释放验证；未修改产品授权/网络逻辑规避失败。实际最终命令结果下文追加/发布回执。用户三项tests/files保留不stage，原92源/Windows产品/版本0.3.4保持，无生产Store/用户客户端/当前LAN/用户文件操作。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B3::WINDOWS-REVIEW，完整SHA/Issue/PR与新CI在GitHub双处回执。Windows审live证据范围/独立oracle/原核不pop排队事件/真实ID复用/晚到失败/TEST生产隔离及精确head双端全steps，无用户操作，不合并关闭发行。接收后Mac继续B5D1目录迁移：先核既有可复用接口及Windows on-wire用例，落实最小目录接入；之后目录图片/实机文件/12E2/13F，B4F补证和历史准备态/last-card偶发保持，不冒称根因解决。
+
+最终命令：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b3-final.log，全核心与扩展live checked测试、四保存八stage、冲突文字回执/H1矩阵/聊天）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b3-window.log）；`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b3-default.log、package.log，新增四TEST helper符号缺席检查）。diff --check通过，新head云端结果另核。

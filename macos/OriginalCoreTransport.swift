@@ -49,6 +49,8 @@ final class SessionTransport: SessionClient {
 #if LANTRANS_ORIGINAL_CORE_TEST
     private var testHoldDrain = false
     private var testPrepareError: Int32 = 0
+    private var testHoldCompletions = false
+    private var testCompletions: [() -> Void] = []
 #endif
     private var timer: DispatchSourceTimer?
     private var generation: UInt64 = 0
@@ -227,6 +229,27 @@ final class SessionTransport: SessionClient {
         }
     }
 #if LANTRANS_ORIGINAL_CORE_TEST
+    func testPauseDrain(_ pause: Bool) { io.sync { testHoldDrain = pause } }
+    func testPauseCompletions(_ pause: Bool) { io.sync {
+        testHoldCompletions = pause
+        if !pause { let pending = testCompletions; testCompletions.removeAll(); for callback in pending { DispatchQueue.main.async(execute: callback) } }
+    } }
+    func testPendingCompletions() -> Int { io.sync { testCompletions.count } }
+    // Inspect real Facade head without popping, while adapter drain is paused.
+    func testQueuedFileContext(_ name: String) -> UInt64 { io.sync {
+        guard let h = handle else { return 0 }
+        for _ in 0..<128 {
+            var meta = LT_ICEvent2(), n: UInt32 = 0; var bytes = [UInt8](repeating:0,count:65536)
+            let status = bytes.withUnsafeMutableBufferPointer { LT_ICRead2(h,&meta,$0.baseAddress,UInt32($0.count),&n) }
+            guard status == 0 else { return 0 }
+            let code = String(decoding:bytes.prefix(Int(meta.code_length)),as:UTF8.self)
+            if code == "file_event" {
+                let text = Data(bytes[Int(meta.code_length)..<Int(meta.code_length+meta.text_length)])
+                return (try? JSONDecoder().decode(OriginalFileMetadata.self,from:text)).flatMap { $0.name == name ? UInt64($0.context ?? "") : nil } ?? 0
+            }
+            guard LT_ICPop2(h,meta.generation,meta.sequence)==0 else { return 0 }
+        }; return 0
+    } }
     func testFilePrepareError() -> Int32 { io.sync { refreshFiles(); return testPrepareError } }
     func testCheckedContext() -> UInt64 { io.sync { refreshFiles(); return fileContext?.context ?? 0 } }
     func testEnableFiles() -> Bool {
@@ -291,6 +314,12 @@ final class SessionTransport: SessionClient {
             if result == 0 { emit(SessionEvent(generation: gen, kind: 5, packet: packet, request: request, text: text, peerID: peer)) }
         }
     }
+    private func deliverFileCompletion(_ callback: @escaping () -> Void) {
+#if LANTRANS_ORIGINAL_CORE_TEST
+        if testHoldCompletions { testCompletions.append(callback); return }
+#endif
+        DispatchQueue.main.async(execute: callback)
+    }
     private func currentSource(_ source: FileSourceBinding) -> Bool {
         if source.context != 0 { return source == publishedSource }
 #if LANTRANS_ORIGINAL_CORE_TEST
@@ -321,7 +350,7 @@ final class SessionTransport: SessionClient {
                 } else { result = 1 }
             }
             let id = transfer, code = result
-            DispatchQueue.main.async { completion(id, code) }
+            deliverFileCompletion { completion(id, code) }
         }
     }
     func file(_ operation: UInt32, binding shown: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) {
@@ -348,7 +377,7 @@ final class SessionTransport: SessionClient {
                 } else { result = 1 }
             }
             let code = result, id = transfer
-            DispatchQueue.main.async { completion(id, code) }
+            deliverFileCompletion { completion(id, code) }
         }
     }
     func disconnect(_ gen: UInt64) { io.async { [self] in if gen == generation { finish(reason: "disconnected") } } }

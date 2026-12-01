@@ -22,6 +22,7 @@ assert '_LT_ICFilesPrepare' in symbols and '_LT_ICFileCommandInContext' in symbo
 assert '_LT_ICFilesEnable' in symbols and '_LT_ICFileCommand' in symbols
 assert '_LT_MS' not in symbols and 'LT_ICTest' not in symbols and 'testReplaceEndpoint' not in symbols
 assert 'testCheckedContext' not in symbols and 'testFilePrepareError' not in symbols
+assert all(helper not in symbols for helper in ('testPauseDrain','testPauseCompletions','testPendingCompletions','testQueuedFileContext'))
 assert info['CFBundleIdentifier']=='com.tinkerzyx.lantrans.dev'
 assert (app/'Contents/Resources/IPMessenger-macOS-Source').is_dir()
 assert 'LT_MSTestCreate' not in symbols
