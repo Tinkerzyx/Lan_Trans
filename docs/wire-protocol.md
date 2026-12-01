@@ -123,3 +123,7 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 ### 13E2B3B2C3 发现生命周期复用
 
 原内核适配复用已有共享Discovery的10秒ENTRY刷新/45秒离线及来源匹配EXIT，wire仍v1 mode1/2/3/4，发现能力0x03c00000、离开选项0x100，GETPUBKEY/明确指纹门槛不变；运行时profile/away用mode4，不追加新字段。发现presence不是认证或Chat configured。正式Stop同原fd最多48个去重目的地MSG_DONTWAIT尽力EXIT，无送达保证。接收200包/秒全局、160包/秒每IPv4及64来源表是本地资源策略，不是网络协议字段；C快照616/24字节同样只属于本地ABI。真实测试只loopback，不宣告当前Windows GUI/LAN互通。
+
+### B5B2本地附件事件
+
+附件offer/ACK仍走既有FileWire/IPDict和MacFiles密码学。新Facade V2 kind7/file_event的JSON仅为本地元数据（64位整数用十进制字符串），不是网络协议或UI XML；无新增wire字段。本轮附件激活仅测试入口，正式仍chat-only，不把本地路由测试当新产品文件互通验收。

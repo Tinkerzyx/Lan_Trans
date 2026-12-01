@@ -23,6 +23,8 @@ int main(){
   host.cancel();
  } // join precedes host destruction; no callbacks after this barrier.
  assert(!host.fileEvent(78,1,1,0,0,nullptr,0,0,0));
+ CoreFileHost wires(44);uint8_t wire[]={1,2,3};assert(wires.sendDatagram(-1,wire,3,0x0100007f,2425));wire[0]=9;CoreFileDatagram copied{};assert(wires.takeDatagram(copied)&&copied.bytes[0]==1&&copied.port==2425);
+ for(unsigned i=0;i<64;i++)assert(wires.sendDatagram(-1,wire,3,0x0100007f,2425));assert(!wires.sendDatagram(-1,wire,3,0x0100007f,2425)&&wires.stopping()&&!wires.takeDatagram(copied));
  CoreFileHost capacity(43);
  {Engine engine(capacity,"unused","unused",nullptr,nullptr,0,0,0,-1,false);
   for(unsigned i=0;i<65;i++){lt_session::Command c(lt_session::Command::FileCancel);c.request=i+1;engine.command(c,0);}

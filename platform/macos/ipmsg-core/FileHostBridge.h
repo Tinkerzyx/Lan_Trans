@@ -4,7 +4,11 @@
 #include <deque>
 #include <mutex>
 #include <stdexcept>
+#include <time.h>
 namespace lt_files {
+inline uint64_t fileClockMilliseconds(){timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);return uint64_t(t.tv_sec)*1000+uint64_t(t.tv_nsec)/1000000;}
+
+struct CoreFileDatagram {std::vector<uint8_t> bytes;uint32_t address;uint16_t port;uint64_t expires;};
 struct CoreFileEvent {
  uint64_t generation,id,total,done;
  uint32_t state,direction,attribute;
@@ -19,7 +23,8 @@ class CoreFileHost final:public Host {
  std::atomic<uint64_t> next{1};
  std::mutex mutex;
  std::deque<CoreFileEvent> events;
- size_t bytes=0;
+ size_t bytes=0,wireBytes=0;
+ std::deque<CoreFileDatagram> wires;
 public:
  explicit CoreFileHost(uint64_t generation):generation_(generation){if(!generation)throw std::invalid_argument("file generation");}
  bool stopping()const override{return closed.load();}
@@ -32,6 +37,13 @@ public:
   fail();throw std::overflow_error("file transfer");
  }
  bool loopbackOnly()const override{return false;}
+ bool sendDatagram(int,const uint8_t *p,uint32_t n,uint32_t address,uint16_t port)override{
+  std::lock_guard<std::mutex> lock(mutex);if(closed)return false;
+  if(!p||!n||n>60000||!port||wires.size()>=64||wireBytes+n>1024*1024){closed=true;return false;}
+  uint64_t now=fileClockMilliseconds();
+  CoreFileDatagram wire{{p,p+n},address,port,now+10000};wireBytes+=n;wires.push_back(std::move(wire));return true;
+ }
+ bool takeDatagram(CoreFileDatagram &out){std::lock_guard<std::mutex> lock(mutex);if(closed||wires.empty())return false;out=std::move(wires.front());wires.pop_front();wireBytes-=out.bytes.size();return true;}
  bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t n,int32_t code,uint32_t attr)override{
   std::lock_guard<std::mutex> lock(mutex);
   if(closed)return false;

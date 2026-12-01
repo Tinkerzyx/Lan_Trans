@@ -117,7 +117,7 @@ struct Engine::State {
  void reset(){LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
  void terminal(uint32_t status,int code=0){event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
- bool sendtoUDP(const Bytes &b){auto n=sendto(udp,b.data(),b.size(),0,reinterpret_cast<sockaddr *>(&remote),sizeof(remote));return n==static_cast<ssize_t>(b.size());}
+ bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
  void cipher(const uint8_t key[32],uint32_t packet){uint8_t iv[16]={};auto text=std::to_string(packet);std::memcpy(iv,text.data(),text.size());ok(LT_MacFileCtrCreate(key,iv,&ctr));}
  Bytes crypt(const uint8_t *p,uint32_t n){Bytes b(n);uint32_t used=0;ok(LT_MacCtrUpdate(ctr,p,n,b.data(),n,&used));need(used==n);return b;}
  void offerSource(const lt_session::Command &command, uint64_t now) {

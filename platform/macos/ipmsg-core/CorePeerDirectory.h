@@ -17,5 +17,8 @@
 - (NSArray<NSDictionary *> *)presenceSnapshots;
 - (void)receiveAdmitted:(uint64_t *)admitted dropped:(uint64_t *)dropped;
 - (uint64_t)clock; // Monotonic production clock; deterministic subclasses only in tests.
+- (int32_t)enableFiles:(NSData *)peer udp:(int)udp listener:(int)listener generation:(uint64_t)generation;
+- (int32_t)fileCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path;
+- (void)stopFiles;
 - (void)stop;
 @end

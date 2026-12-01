@@ -7,7 +7,11 @@ extern "C" {
 typedef struct LT_IPCore LT_IPCore;
 enum { LT_IC_OK=0, LT_IC_ARGUMENT=1, LT_IC_LIMIT=2, LT_IC_BUFFER=3,
        LT_IC_EMPTY=4, LT_IC_NOT_READY=5, LT_IC_ERROR=6, LT_IC_BUSY=7 };
-enum { LT_IC_BLOCKED=1, LT_IC_OFFER=2, LT_IC_MESSAGE=3, LT_IC_DIAGNOSTIC=4, LT_IC_STOPPED=5, LT_IC_PREPARED=6 };
+/* FILE_EVENT V2 code=file_event, text=local JSON metadata; peer exact68 bytes.
+   generation/transfer/total/completed are decimal STRINGS to preserve uint64;
+   state/direction/attribute/error are integers, name is UTF8. No paths or body.
+   Experimental: production activation/commands/UI not exposed yet. */
+enum { LT_IC_BLOCKED=1, LT_IC_OFFER=2, LT_IC_MESSAGE=3, LT_IC_DIAGNOSTIC=4, LT_IC_STOPPED=5, LT_IC_PREPARED=6, LT_IC_FILE_EVENT=7 };
 typedef struct LT_ICEvent {
     uint64_t size, generation;
     uint32_t kind, file_id, file_type, text_length;

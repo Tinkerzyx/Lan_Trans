@@ -1,0 +1,59 @@
+#import "CoreFileLane.h"
+#import "CoreFileContext.h"
+#include "FileHostBridge.h"
+#include <chrono>
+#include <cstring>
+#include <memory>
+static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
+@interface LTIPFileLane(){
+ LT_ICFileKeys *_keys;
+ std::unique_ptr<lt_files::CoreFileHost> _bridge;
+ std::unique_ptr<lt_files::Engine> _engine;
+ id<LTIPCoreHost> _host;
+ NSString *_peer;
+}
+@end
+@implementation LTIPFileLane
+- (instancetype)initWithProviders:(LT_ICProviders *)providers peer:(NSData *)peer key:(NSData *)der address:(uint32_t)address port:(uint16_t)port udp:(int)udp listener:(int)listener generation:(uint64_t)generation host:(id<LTIPCoreHost>)host {
+ self=[super init];if(!self)return nil;
+ if(LT_ICProvidersFileKeys(providers,(const uint8_t*)peer.bytes,(uint32_t)peer.length,(const uint8_t*)der.bytes,(uint32_t)der.length,&_keys)!=LT_IC_OK)return nil;
+ try{
+  _host=host;_peer=[[NSString alloc]initWithData:peer encoding:NSASCIIStringEncoding];
+  _bridge=std::make_unique<lt_files::CoreFileHost>(generation);
+  std::string own((const char*)LT_ICProvidersIdentity(providers),68),remote((const char*)peer.bytes,peer.length);
+  _engine=std::make_unique<lt_files::Engine>(*_bridge,own,remote,LT_ICFileOwnKey(_keys),LT_ICFilePeerKey(_keys),address,port,0,udp,true,listener);
+  _engine->tick(fileNow());return self;
+ }catch(...){[self stop];return nil;}
+}
+- (void)dealloc {[self stop];}
+- (BOOL)receive:(NSData *)packet {return _engine&&!_bridge->stopping()&&_engine->receive((const uint8_t*)packet.bytes,(uint32_t)packet.length,fileNow());}
+- (int32_t)command:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {
+ if(!_engine||_bridge->stopping())return LT_IC_NOT_READY;
+ if(operation<1||operation>4||!transfer||(operation==1&&transfer>=(uint64_t(1)<<63))||path.length>4096)return LT_IC_ARGUMENT;
+ if((operation<=2&&(!path.length||memchr(path.bytes,0,path.length)))||(operation>2&&path.length))return LT_IC_ARGUMENT;
+ try {
+ using C=lt_session::Command;
+ C command(operation==1?C::FileOffer:operation==2?C::FileSave:operation==3?C::FileCancel:C::FileReject);command.request=transfer;
+ if(path.length)command.bytes.assign((const uint8_t*)path.bytes,(const uint8_t*)path.bytes+path.length);
+ _engine->command(command,fileNow());return _bridge->stopping()?LT_IC_LIMIT:LT_IC_OK;
+ }catch(...){_bridge->cancel();return LT_IC_ERROR;}
+}
+- (int32_t)tick {
+ if(!_engine)return LT_IC_NOT_READY;
+ lt_files::CoreFileEvent event{};unsigned count=0;
+ while(count++<128&&_bridge->take(event)){
+  NSString *name=event.name.empty()?@"":[[NSString alloc]initWithBytes:event.name.data() length:event.name.size() encoding:NSUTF8StringEncoding];
+  if(!name){_bridge->cancel();return LT_IC_ERROR;}
+  NSDictionary *info=@{@"generation":[NSString stringWithFormat:@"%llu",(unsigned long long)event.generation],@"transfer":[NSString stringWithFormat:@"%llu",(unsigned long long)event.id],@"total":[NSString stringWithFormat:@"%llu",(unsigned long long)event.total],@"completed":[NSString stringWithFormat:@"%llu",(unsigned long long)event.done],@"state":@(event.state),@"direction":@(event.direction),@"attribute":@(event.attribute),@"error":@(event.error),@"name":name};
+  if([_host respondsToSelector:@selector(coreFileEvent:peer:)])[_host coreFileEvent:info peer:_peer];
+ }
+ return _bridge->stopping()?LT_IC_LIMIT:LT_IC_OK;
+}
+- (NSDictionary *)takeOutbound {
+ if(!_engine||_bridge->stopping())return nil;lt_files::CoreFileDatagram wire{};
+ while(_bridge->takeDatagram(wire)){if(wire.expires<=fileNow())continue;
+  return @{@"packet":[NSData dataWithBytes:wire.bytes.data() length:wire.bytes.size()],@"address":[NSData dataWithBytes:&wire.address length:4],@"port":@(wire.port),@"expires":@(wire.expires)};
+ }return nil;
+}
+- (void)stop {if(_bridge)_bridge->cancel();_engine.reset();_bridge.reset();LT_ICFileKeysFree(_keys);_keys=nullptr;_host=nil;}
+@end

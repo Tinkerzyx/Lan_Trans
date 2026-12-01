@@ -19,6 +19,8 @@ int32_t LT_ICTestAddUser(LT_IPCore *);
 /* Fixed 60000-byte output capacity required; consumes at most one test packet. */
 int32_t LT_ICTestOutput(LT_IPCore *,LT_ICPeerOffer *,uint8_t *,uint32_t,uint32_t *);
 /* Loopback-only configuration; exhaust=1 timer slots, 2 worker slots. */
+int32_t LT_ICTestEnableFiles(LT_IPCore *,const uint8_t *,uint32_t);
+int32_t LT_ICTestFileCommand(LT_IPCore *,uint32_t,uint64_t,const uint8_t *,uint32_t);
 int32_t LT_ICTestAnnouncementTarget(LT_IPCore *,uint16_t remote_port);
 int32_t LT_ICTestEnableStart(LT_IPCore *,uint16_t requested,uint32_t exhaust);
 int32_t LT_ICTestBindLoopback(LT_IPCore *,uint16_t requested,uint16_t *port);

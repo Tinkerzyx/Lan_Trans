@@ -1,6 +1,7 @@
 #import "CorePeerDirectory.h"
 #import "LanTransIPCore.h"
 #import "CoreListener.h"
+#import "CoreFileLane.h"
 #include <unistd.h>
 #include "../../../shared/engine/WirePacket.h"
 #include "../../../shared/engine/DiscoveryWire.h"
@@ -17,6 +18,9 @@ static uint64_t newOfferTicket(){
 static uint64_t peerNow(){struct timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);return uint64_t(t.tv_sec)*1000+uint64_t(t.tv_nsec)/1000000;}
 static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:endpoint.address length:4];}
 @interface LTIPPeerDirectory () {
+    BOOL _preferFiles;
+    LTIPFileLane *_files;
+    NSData *_filePeer;
     dispatch_queue_t _queue;
     LT_ICProviders *_providers;
     id<LTIPCoreHost> _host;
@@ -56,6 +60,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (void)dealloc { LT_DFree(_presence); }
 - (uint64_t)clock {return peerNow();}
 - (void)closeOnQueue {
+    [self->_files stop];self->_files=nil;self->_filePeer=nil;
     _closed=YES;for(NSDictionary *record in _records.allValues)[record[@"lane"] stop];
     [_records removeAllObjects];[_order removeAllObjects];[_discovered removeAllObjects];[_control removeAllObjects];_leased=nil;_providers=nullptr;_announcing=NO;LT_DFree(_presence);_presence=nullptr;
 }
@@ -134,6 +139,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     NSUInteger total=_control.count+(_leased?1:0),bytes=[_leased[@"packet"]length];
     for(NSDictionary *packet in _control)bytes+=[packet[@"packet"]length];
     for(NSDictionary *r in _records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];total+=n;bytes+=b;}}
+    if(_files){total+=64;bytes+=1024*1024;} // Reserve fixed bounded file queue; worker never waits on this actor.
     return total+slots<=128 && bytes+slots*60000<=4*1024*1024;
 }
 - (int32_t)offerPeer:(NSData *)peer key:(NSData *)key endpoint:(LT_DEndpoint)endpoint snapshot:(NSDictionary **)snapshot {
@@ -275,7 +281,8 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         if(self->_closed)return LT_IC_NOT_READY;
         if(ack && [self active])handled=YES;
         for(NSDictionary *r in self->_records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane && [r[@"address"] isEqual:address] && [r[@"port"] unsignedIntValue]==hostPort){
-            handled=YES;if(![self room:ip2?2:0]){[self report:@"peer_output_backpressure" text:@""];return LT_IC_LIMIT;}
+            handled=YES;if(ip2&&self->_files&&[r[@"peer"]isEqual:self->_filePeer]&&[self->_files receive:data])return LT_IC_OK;
+            if(![self room:ip2?2:0]){[self report:@"peer_output_backpressure" text:@""];return LT_IC_LIMIT;}
             [lane routePacket:data address:networkAddress port:hostPort];return LT_IC_OK;
         }}
         if(handled)[self report:@"peer_source_unknown" text:@""];return LT_IC_NOT_READY;
@@ -283,6 +290,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (int32_t)tick {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;[self expire];
+        if(self->_files&&[self->_files tick]!=LT_IC_OK){[self->_files stop];self->_files=nil;self->_filePeer=nil;[self report:@"file_lane_stopped" text:@""];}
         LT_DStats stats{};LT_DStatus(self->_presence,&stats);uint32_t before[LT_D_CONTACTS]={};
         for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);before[i]=c.online;}
         if(LT_DTick(self->_presence,[self clock])!=LT_D_OK)return LT_IC_ERROR;
@@ -293,14 +301,21 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (BOOL)validWire:(NSDictionary *)record {
     if(_closed||[self clock]>=[record[@"expires"]unsignedLongLongValue])return NO;
+    if([record[@"file"]boolValue])return _files!=nil;
     LTIPChatLane *lane=record[@"owner"][@"lane"];return lane?[lane outboundCurrent:record]:YES;
+}
+- (NSDictionary *)takeFileWire {
+ NSDictionary *wire=[_files takeOutbound];if(!wire)return nil;
+ return @{@"packet":wire[@"packet"],@"owner":_records[_filePeer],@"expires":wire[@"expires"],@"file":@YES};
 }
 - (NSDictionary *)takeAvailable {
     if(_closed)return nil;
+    BOOL fileTurn=_preferFiles;_preferFiles=!_preferFiles;
+    if(fileTurn){NSDictionary *wire=[self takeFileWire];if(wire)return wire;}
     while(_control.count&&![self validWire:_control.firstObject])[_control removeObjectAtIndex:0];
     if(_control.count&&(_preferControl||!_order.count)){NSDictionary *packet=_control.firstObject;[_control removeObjectAtIndex:0];_preferControl=NO;return packet;}
     for(NSUInteger i=0;i<_order.count;i++){NSUInteger at=(_cursor+i)%_order.count;NSDictionary *r=_records[_order[at]];NSDictionary *wire=[r[@"lane"]takeOutboundRecord];if(wire){_cursor=(at+1)%_order.count;_preferControl=YES;NSMutableDictionary *packet=[wire mutableCopy];packet[@"owner"]=r;return [packet copy];}}
-    if(_control.count){NSDictionary *packet=_control.firstObject;[_control removeObjectAtIndex:0];_preferControl=NO;return packet;}return nil;
+    if(_control.count){NSDictionary *packet=_control.firstObject;[_control removeObjectAtIndex:0];_preferControl=NO;return packet;}return [self takeFileWire];
 }
 - (NSDictionary *)takeOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{packet=[self takeAvailable];return LT_IC_OK;}];return packet;}
 - (NSDictionary *)peekOutbound {__block NSDictionary *packet=nil;(void)[self run:^int32_t{if(self->_leased && ![self validWire:self->_leased])self->_leased=nil;if(!self->_leased)self->_leased=[self takeAvailable];packet=self->_leased;return LT_IC_OK;}];return packet;}
@@ -313,6 +328,18 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (int32_t)copyPublicKey:(uint8_t *)output capacity:(uint32_t)capacity length:(uint32_t *)length {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;return LT_ICProvidersPublicKey(self->_providers,output,capacity,length);}];
 }
+- (int32_t)enableFiles:(NSData *)peer udp:(int)udp listener:(int)listener generation:(uint64_t)generation {
+ NSData *copy=[peer copy];return [self run:^int32_t{
+  if(self->_closed)return LT_IC_NOT_READY;if(self->_files)return LT_IC_BUSY;if(![self room:64])return LT_IC_LIMIT;NSDictionary *r=self->_records[copy];if(!r[@"lane"])return LT_IC_NOT_READY;
+  uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);
+  self->_files=[[LTIPFileLane alloc]initWithProviders:self->_providers peer:copy key:r[@"key"] address:address port:[r[@"port"]unsignedShortValue] udp:udp listener:listener generation:generation host:self->_host];
+  if(!self->_files)return LT_IC_ERROR;self->_filePeer=copy;return LT_IC_OK;
+ }];
+}
+- (int32_t)fileCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {
+ NSData *copy=[path copy];return [self run:^int32_t{if(self->_closed||!self->_files)return LT_IC_NOT_READY;return [self->_files command:operation transfer:transfer path:copy];}];
+}
+- (void)stopFiles {(void)[self run:^int32_t{[self->_files stop];self->_files=nil;self->_filePeer=nil;return LT_IC_OK;}];}
 - (void)stop {
     if(dispatch_get_specific((__bridge void *)self))[NSException raise:@"LTIPDirectoryStopFromControl" format:@"Stop outside control callbacks"];
     (void)[self run:^int32_t{[self closeOnQueue];return LT_IC_OK;}];

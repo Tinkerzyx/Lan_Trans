@@ -22,6 +22,7 @@ static _Atomic(uint64_t) completedTestCallbacks;
 #endif
 @interface MessageCenter (CoreParser)
 @property(assign) int udpSocket;
+@property(assign) int tcpSocket;
 - (void)parseReceivedAttachments:(NSString *)text to:(RecvMessage *)message;
 - (void)processReceiveMessageBuffer:(char *)buffer length:(ssize_t)length from:(struct sockaddr_in)address;
 @end
@@ -82,6 +83,7 @@ static __weak LTIPFacade *preparedOwner;
     if(!self.closed) ++self.generation;
     self.closed=YES;self.state=LT_IC_STATE_FAILED;self.boundPort=0;
     [self.runtime stopAndWait]; // No pump/receive work may race best-effort EXIT.
+    [self.chatLane stopFiles]; // Join file runner before original sockets/Store release.
     @try {[self.engine lt_sendGoodbyePackets:[self.chatLane goodbyePackets]];}
     @finally {[self.engine shutdownServer];} // fd closes only after EXIT attempt.
     [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
@@ -157,6 +159,11 @@ static __weak LTIPFacade *preparedOwner;
 - (uint32_t)coreIPv4Address { return 0; }
 - (void)coreReport:(NSString *)code text:(NSString *)text {
     [self.owner receiveCode:code text:text peer:@"" kind:[code isEqualToString:@"network_not_ready"]?LT_IC_BLOCKED:LT_IC_DIAGNOSTIC status:LT_IC_NOT_READY generation:self.generation];
+}
+- (void)coreFileEvent:(NSDictionary *)event peer:(NSString *)peer {
+ NSData *json=[NSJSONSerialization dataWithJSONObject:event options:0 error:NULL];
+ if(!json)return;
+ [self.owner receiveCode:@"file_event" text:[[NSString alloc]initWithData:json encoding:NSUTF8StringEncoding] peer:peer kind:LT_IC_FILE_EVENT status:LT_IC_OK generation:self.generation];
 }
 - (void)coreChatStatus:(NSString *)code peer:(NSString *)peer packet:(uint32_t)packet {
     [self.owner receiveCode:code text:[NSString stringWithFormat:@"%u",packet] peer:peer kind:LT_IC_DIAGNOSTIC status:LT_IC_OK generation:self.generation];
@@ -507,6 +514,18 @@ int32_t LT_ICTestBindLoopback(LT_IPCore *core,uint16_t requested,uint16_t *port)
         int32_t status=startTransport(host,htonl(INADDR_LOOPBACK),requested);
         if(status==LT_IC_OK)*port=host.boundPort;return status;
     });
+}
+int32_t LT_ICTestEnableFiles(LT_IPCore *core,const uint8_t *peer,uint32_t length){
+ if(!core||!peer||length!=68)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||h.state!=LT_IC_STATE_RUNNING)return LT_IC_NOT_READY;
+  if(h.engine.tcpSocket!=-1)return LT_IC_BUSY;uint16_t port=0;int32_t result=[h.engine lt_bindTCPAddress:htonl(INADDR_LOOPBACK) port:h.boundPort boundPort:&port];if(result)return result;
+  result=[h.chatLane enableFiles:[NSData dataWithBytes:peer length:length] udp:h.engine.udpSocket listener:h.engine.tcpSocket generation:h.generation];
+  if(result){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}return result;
+ });
+}
+int32_t LT_ICTestFileCommand(LT_IPCore *core,uint32_t operation,uint64_t transfer,const uint8_t *path,uint32_t length){
+ if(!core||(!path&&length)||length>4096)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed)return LT_IC_NOT_READY;return [h.chatLane fileCommand:operation transfer:transfer path:[NSData dataWithBytes:path length:length]];});
 }
 int32_t LT_ICTestAnnouncementTarget(LT_IPCore *core,uint16_t port){
     if(!core||!port)return LT_IC_ARGUMENT;return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;if(host.state==LT_IC_STATE_RUNNING)return LT_IC_BUSY;

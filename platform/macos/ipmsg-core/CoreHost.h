@@ -9,6 +9,7 @@
 - (void)coreReport:(NSString *)code text:(NSString *)text;
 - (void)coreReceivedMessage:(RecvMessage *)message;
 @optional
+- (void)coreFileEvent:(NSDictionary *)event peer:(NSString *)peer;
 - (void)coreChatStatus:(NSString *)code peer:(NSString *)peer packet:(uint32_t)packet;
 - (void)coreAuthenticatedText:(NSString *)text peer:(NSString *)peer;
 @end
