@@ -11,10 +11,17 @@ final class WindowFixture: SessionClient {
  func close() {}
 }
 @main struct WindowRender {
+ static func stage(_ name: String) {
+  FileHandle.standardError.write(Data("WINDOW stage=\(name)\n".utf8))
+ }
  @MainActor static func main() throws {
-  let app = NSApplication.shared;
+  stage("app-init")
+  let app = NSApplication.shared;stage("app-ready")
+  stage("icon-load")
   if let icon=NSImage(contentsOfFile:"build/macos-original-core-app/LanTrans.app/Contents/Resources/LanTrans.icns") { app.applicationIconImage=icon }
- app.setActivationPolicy(.prohibited)
+  stage("activation-policy")
+  app.setActivationPolicy(.prohibited)
+  stage("fixture-model")
   let m = ChatModel(client: WindowFixture());m.ip="192.0.2.10";m.connect()
   m.apply(SessionEvent(generation:1,kind:2,peerID:"fixture-device",name:"Windows 资料电脑"))
   let rows = [PresenceContact(id:"fixture-device",name:"Windows 资料电脑",online:true,away:false,address:"192.0.2.10"), PresenceContact(id:"away",name:"设计工作站",online:true,away:true,address:"192.0.2.11"), PresenceContact(id:"offline",name:"会议室",online:false,away:false,address:"192.0.2.12")]
@@ -26,13 +33,23 @@ final class WindowFixture: SessionClient {
   m.draft="中文 👋\n界面验证";m.send();m.apply(SessionEvent(generation:1,kind:5,packet:9,request:1,text:m.draft));m.apply(SessionEvent(generation:1,kind:7,packet:9))
   m.apply(SessionEvent(generation:1,kind:6,packet:8,text:"收到，资料稍后发。"))
   precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
+  stage("hosting-view")
   let view = NSHostingView(rootView: ChatWindow(model:m));view.frame=NSRect(x:0,y:0,width:1040,height:720)
-  let window=NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false);window.contentView=view
+  stage("window-create")
+  let window=NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false);window.isReleasedWhenClosed=false;window.contentView=view
+  stage("layout")
   view.layoutSubtreeIfNeeded()
+  stage("bitmap-allocation")
   guard let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) else { fatalError("No bitmap") }
+  stage("cache-display")
   view.cacheDisplay(in:view.bounds,to:bitmap)
+  stage("png-encode")
   guard let png=bitmap.representation(using:.png,properties:[:]) else {fatalError("No PNG")}
+  stage("png-write")
   try png.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+  stage("cleanup")
+  window.contentView=nil;window.close();m.shutdown()
+  stage("complete")
   print("PASS offline window render: presence states/address, explicit trust model, receipt cards, file disabled; no transport")
  }
 }

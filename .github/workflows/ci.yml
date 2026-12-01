@@ -93,6 +93,7 @@ jobs:
       - name: Build original-core UI candidate and offline adapter smoke
         run: bash tools/check-original-core-ui.sh
       - name: Render original-core window with offline fixture
+        timeout-minutes: 6
         run: bash tools/check-original-core-window.sh
       - name: Verify original-core Swift model loopback integration
         run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-original-core-integration.sh
