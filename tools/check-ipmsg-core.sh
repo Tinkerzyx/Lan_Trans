@@ -92,3 +92,9 @@ xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall 
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/presence-test
 build/ipmsg-core/presence-test
+
+xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -I . \
+    tests/ipmsg-core/FileHostTests.cpp build/ipmsg-core/libLanTransIPCore.a \
+    -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit \
+    -o build/ipmsg-core/file-host-test
+build/ipmsg-core/file-host-test

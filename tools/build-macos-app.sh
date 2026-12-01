@@ -11,7 +11,7 @@ esac
 if [[ -n "${LANTRANS_SANITIZER_FLAGS:-}" ]]; then output="$root/build/macos-app-sanitizers"; fi
 app="$output/$bundle"
 mkdir -p "$output/objects" "$app/Contents/MacOS" "$app/Contents/Resources"
-sources=(shared/engine/FileWire.cpp shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp platform/macos/MacFiles.cpp)
+sources=(shared/engine/FileWire.cpp shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp platform/macos/MacFiles.cpp platform/macos/MacFilesSession.cpp)
 objects=()
 for source in "${sources[@]}"; do
  object="$output/objects/$(basename "$source" .cpp).o"

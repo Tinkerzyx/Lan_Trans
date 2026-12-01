@@ -16,6 +16,10 @@
 #include <stdexcept>
 #include <thread>
 #include <chrono>
+#include <mutex>
+#include <condition_variable>
+#include <deque>
+#include <atomic>
 namespace lt_files {
 namespace {
 using Bytes=std::vector<uint8_t>;
@@ -101,15 +105,13 @@ LT_FRequest request(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
 }
 }
 struct Engine::State {
- lt_session::Worker &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
- State(lt_session::Worker &h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool caps):host(h),local(l),peer(p),own(o),trusted(t),supported(caps){udp=udpSocket;remote.sin_family=AF_INET;remote.sin_addr.s_addr=address;remote.sin_port=htons(port);if(!supported)return;listener=socket(AF_INET,SOCK_STREAM,0);if(listener<0){supported=false;return;}int reuse=1;setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse));sockaddr_in localAddress={};localAddress.sin_family=AF_INET;localAddress.sin_port=htons(bindPort);
-#ifdef LANTRANS_CHAT_TEST
- if(host.options.testing)localAddress.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-#endif
+ Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
+ State(Host &h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool caps):host(h),local(l),peer(p),own(o),trusted(t),supported(caps){udp=udpSocket;remote.sin_family=AF_INET;remote.sin_addr.s_addr=address;remote.sin_port=htons(port);if(!supported)return;listener=socket(AF_INET,SOCK_STREAM,0);if(listener<0){supported=false;return;}int reuse=1;setsockopt(listener,SOL_SOCKET,SO_REUSEADDR,&reuse,sizeof(reuse));sockaddr_in localAddress={};localAddress.sin_family=AF_INET;localAddress.sin_port=htons(bindPort);
+ if(host.loopbackOnly())localAddress.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
  if(bind(listener,reinterpret_cast<sockaddr *>(&localAddress),sizeof(localAddress))||listen(listener,4)){closeFD(listener);supported=false;return;}nonblock(listener);
  }
- ~State(){try{if(id)event(6,0);}catch(...){host.stop=2;}reset();closeFD(listener);}
- void event(uint32_t status,int code){if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.stop=2;}
+ ~State(){try{if(id)event(6,0);}catch(...){host.fail();}reset();closeFD(listener);}
+ void event(uint32_t status,int code){if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.fail();}
  void cleanupPart(){if(dir>=0&&!tempName.empty()){struct stat a={},b={};if(file>=0&&!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino)unlinkat(dir,tempName.c_str(),0);}tempName.clear();}
  void closeConnection(){closeFD(tcp);connecting=streaming=false;input.clear();output.clear();outputAt=0;outputPayload=0;header.clear();headerLength=0;if(ctr){LT_MacCtrFree(ctr);ctr=nullptr;}}
  void reset(){LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
@@ -145,7 +147,7 @@ struct Engine::State {
         if(meta.attribute&LT_F_IMAGE)need(!LT_FImageValid(&meta),10);
         need(grant.used_count<LT_F_OFFERS&&nextOffer&&nextOffer<=INT32_MAX,12);
         offer=nextOffer++;
-        ok(LT_FGrantBegin(&grant,host.generation,id,offer,meta.file_id,now));
+        ok(LT_FGrantBegin(&grant,host.generation(),id,offer,meta.file_id,now));
         auto message=inner(local,offer,0x20,0xe00100,"");
         auto fileInfo=make();
         num(fileInfo.get(),"FI",meta.file_id);
@@ -232,7 +234,7 @@ struct Engine::State {
         std::memcpy(incoming.name,name.data,name.length);
         meta=incoming;
         receiving=true;
-        id=(uint64_t(1)<<63)|host.nextTransfer++;
+        id=(uint64_t(1)<<63)|host.nextTransfer();
         offer=packet;
         created=lastIO=now;
         if(recent.size()>=LT_F_OFFERS){terminal(7,12);return true;}
@@ -249,7 +251,7 @@ struct Engine::State {
  void authorize(uint64_t now) {
     auto authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer);
     need(id&&!receiving&&file>=0&&!streaming);
-    ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation,id,now));
+    ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation(),id,now));
     cipher(authenticated.key,authenticated.packet);
     lt_crypto::wipe(authenticated.key,32);
     input.clear();
@@ -300,7 +302,7 @@ struct Engine::Runner {
  ~Runner(){{std::lock_guard<std::mutex> lock(mutex);stop=true;wake.notify_one();}if(thread.joinable())thread.join();}
  void loop()noexcept{
   for(;;){
-   if(s.host.stop.load())break;
+   if(s.host.stopping())break;
    std::deque<Item> work;
    {std::unique_lock<std::mutex> lock(mutex);wake.wait_for(lock,std::chrono::milliseconds(active?1:25),[&]{return stop||!queue.empty();});if(stop)break;work.swap(queue);queued=0;}
    const auto time=now+static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-epoch).count());
@@ -309,12 +311,13 @@ struct Engine::Runner {
      else if(c.kind==C::FileOffer||c.kind==C::ImageOffer)s.offerSource(c,time);
      else if(c.request==s.id){if(c.kind==C::FileSave)s.save(c,time);else if(c.kind==C::FileCancel)s.terminal(6);else if(c.kind==C::FileReject)s.terminal(8);}}
     s.tick(time);active=s.id!=0;
-   }catch(...){if(s.id){try{s.terminal(7,2);}catch(...){s.host.stop=2;}}}
+   }catch(...){if(s.id){try{s.terminal(7,2);}catch(...){s.host.fail();}}}
   }
  }
- bool enqueue(Item &&item){std::lock_guard<std::mutex> lock(mutex);const auto n=item.command.bytes.size()+item.packet.size();if(stop||queue.size()>=64||queued+n>1024*1024){s.host.stop=2;return false;}queued+=n;queue.push_back(std::move(item));wake.notify_one();return true;}
+ bool enqueue(Item &&item){std::lock_guard<std::mutex> lock(mutex);const auto n=item.command.bytes.size()+item.packet.size();if(stop||queue.size()>=64||queued+n>1024*1024){s.host.fail();return false;}queued+=n;queue.push_back(std::move(item));wake.notify_one();return true;}
 };
-Engine::Engine(lt_session::Worker &h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool supported):state(std::make_unique<State>(h,l,p,o,t,address,port,bindPort,udpSocket,supported)),runner(std::make_unique<Runner>(*state)){}
+Engine::Engine(Host &h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool supported):state(std::make_unique<State>(h,l,p,o,t,address,port,bindPort,udpSocket,supported)),runner(std::make_unique<Runner>(*state)){}
+Engine::Engine(std::unique_ptr<Host> h,const std::string &l,const std::string &p,const LT_CKey *o,const LT_CKey *t,uint32_t address,uint16_t port,uint16_t bindPort,int udpSocket,bool supported):ownedHost(std::move(h)),state(std::make_unique<State>(*ownedHost,l,p,o,t,address,port,bindPort,udpSocket,supported)),runner(std::make_unique<Runner>(*state)){}
 Engine::~Engine()=default;
 bool Engine::busy()const{return runner->active.load();}
 bool Engine::supported()const{return state->supported;}

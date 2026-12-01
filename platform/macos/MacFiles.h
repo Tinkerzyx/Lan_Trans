@@ -1,11 +1,28 @@
 #ifndef LANTRANS_MAC_FILES_H
 #define LANTRANS_MAC_FILES_H
-#include "MacSessionRuntime.h"
+#include "MacFileCommands.h"
+#include <string>
+namespace lt_session {struct Worker;}
 #include "../../shared/engine/FileWire.h"
 #include <memory>
 namespace lt_files {
+// Internal C++ host seam, never a public C ABI. Host and keys outlive Engine.
+struct Host {
+ virtual ~Host()=default;
+ virtual bool stopping() const=0;
+ virtual void fail()=0;
+ virtual uint64_t generation() const=0;
+ virtual uint64_t nextTransfer()=0;
+ virtual bool loopbackOnly() const=0;
+ virtual bool fileEvent(uint64_t,uint32_t,uint32_t,uint64_t,uint64_t,const uint8_t *,uint32_t,int32_t,uint32_t=0)=0;
+};
 struct Engine {
+ std::unique_ptr<Host> ownedHost;
  struct State;struct Runner;std::unique_ptr<State> state;std::unique_ptr<Runner> runner;
+ Engine(Host &,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool);
+private:
+ Engine(std::unique_ptr<Host>,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool);
+public:
  Engine(lt_session::Worker &,const std::string &local,const std::string &peer,const LT_CKey *own,const LT_CKey *trusted,uint32_t address,uint16_t port,uint16_t localPort,int udp,bool supported);
  ~Engine();
  bool receive(const uint8_t *,uint32_t,uint64_t);
