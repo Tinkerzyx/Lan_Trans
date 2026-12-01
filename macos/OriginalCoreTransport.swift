@@ -37,13 +37,18 @@ final class SessionTransport: SessionClient {
     var supportsTextSend: Bool { true }
     var supportsImageSend: Bool { false }
     var requiresBoundFileSource: Bool { true }
+#if LANTRANS_ORIGINAL_CORE_TEST
     private var filesGeneration: UInt64 = 0
+#endif
+    private var fileContext: LT_ICFileContext?
+    private var publishedSource: FileSourceBinding?
     var onEvent: ((SessionEvent) -> Void)?
     let reportURL = FileManager.default.temporaryDirectory.appendingPathComponent("LanTrans-core-report.txt")
     private let io = DispatchQueue(label: "LanTrans.original-core.ui")
     private var handle: OpaquePointer?
 #if LANTRANS_ORIGINAL_CORE_TEST
     private var testHoldDrain = false
+    private var testPrepareError: Int32 = 0
 #endif
     private var timer: DispatchSourceTimer?
     private var generation: UInt64 = 0
@@ -104,11 +109,37 @@ final class SessionTransport: SessionClient {
                      fingerprint: withUnsafeBytes(of:row.fingerprint) { String(decoding:$0,as:UTF8.self) },
                      address: withUnsafeBytes(of:row.ipv4) { Array($0) }, port: row.port)
     }
+    // io owns snapshots; native commands revalidate atomically in the directory.
+    private func refreshFiles() {
+        guard ready, let h = handle else { return }
+        var state = LT_ICState(), snapshot = LT_ICFileContext()
+        let identity = Array(peer.utf8)
+        guard LT_ICGetState(h, &state) == 0 else { return }
+        let result = identity.withUnsafeBufferPointer {
+            LT_ICFilesPrepare(h, state.generation, $0.baseAddress, UInt32($0.count), &snapshot)
+        }
+#if LANTRANS_ORIGINAL_CORE_TEST
+        testPrepareError = result == 0 ? snapshot.error : result
+#endif
+        let source: FileSourceBinding?
+        if result == 0, snapshot.state == 1, snapshot.context != 0 {
+            fileContext = snapshot
+#if LANTRANS_ORIGINAL_CORE_TEST
+            filesGeneration = 0
+#endif
+            source = FileSourceBinding(generation: generation, nativeGeneration: snapshot.generation, peer: peer, context: snapshot.context)
+        } else { fileContext = nil; source = nil }
+        if source != publishedSource {
+            publishedSource = source; fileEvents.removeAll(); fileOrder.removeAll()
+            emit(SessionEvent(fileSourceBinding: source, generation: generation, kind: 13))
+        }
+    }
     private func drain() {
 #if LANTRANS_ORIGINAL_CORE_TEST
         if testHoldDrain { return }
 #endif
         guard let h = handle else { return }
+        refreshFiles()
         var contacts: [PresenceContact] = []
         for index in 0..<512 {
             var row = LT_ICPresence()
@@ -145,9 +176,24 @@ final class SessionTransport: SessionClient {
             let sourcePeer = String(decoding: bytes[end..<Int(n)], as: UTF8.self)
             guard LT_ICPop2(h, meta.generation, meta.sequence) == 0 else { finish(reason: "core_event_failed", failed: true); return }
             if code == "file_event", ready, sourcePeer == peer {
+                // Refresh before decoding: a revoked old event must never revive
+                // a card after new Ready, even if already queued in the Facade.
+                refreshFiles()
+
+                if let context = fileContext {
+                    guard let data = text.data(using: .utf8),
+                          let metadata = try? JSONDecoder().decode(OriginalFileMetadata.self, from: data),
+                          metadata.context == String(context.context) else { continue }
+                } else {
+#if LANTRANS_ORIGINAL_CORE_TEST
+                    if filesGeneration == 0 { continue }
+#else
+                    continue
+#endif
+                }
                 var state = LT_ICState()
                 guard LT_ICGetState(h, &state) == 0, state.state == 3,
-                      let event = OriginalFileMetadata.event(text, generation: generation, nativeGeneration: state.generation, peer: sourcePeer) else {
+                      let event = OriginalFileMetadata.event(text, generation: generation, nativeGeneration: state.generation, peer: sourcePeer, expectedContext: fileContext?.context) else {
                     finish(reason: "core_file_metadata_failed", failed: true); return
                 }
                 if fileEvents[event.transfer] == nil { fileOrder.append(event.transfer) }
@@ -181,6 +227,8 @@ final class SessionTransport: SessionClient {
         }
     }
 #if LANTRANS_ORIGINAL_CORE_TEST
+    func testFilePrepareError() -> Int32 { io.sync { refreshFiles(); return testPrepareError } }
+    func testCheckedContext() -> UInt64 { io.sync { refreshFiles(); return fileContext?.context ?? 0 } }
     func testEnableFiles() -> Bool {
         io.sync {
             guard ready, let h = handle else { return false }
@@ -243,18 +291,32 @@ final class SessionTransport: SessionClient {
             if result == 0 { emit(SessionEvent(generation: gen, kind: 5, packet: packet, request: request, text: text, peerID: peer)) }
         }
     }
+    private func currentSource(_ source: FileSourceBinding) -> Bool {
+        if source.context != 0 { return source == publishedSource }
+#if LANTRANS_ORIGINAL_CORE_TEST
+        return filesGeneration != 0 && source.nativeGeneration == filesGeneration
+#else
+        return false
+#endif
+    }
     func offerFile(_ path: String, binding source: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
+            refreshFiles()
             var state = LT_ICState(), transfer: UInt64 = 0
             var result: Int32 = 5
             if ready, source.generation == generation, source.peer == peer,
-               source.nativeGeneration == filesGeneration, filesGeneration != 0, let h = handle,
+               currentSource(source), let h = handle,
                LT_ICGetState(h, &state) == 0, state.state == 3, state.generation == source.nativeGeneration {
                 let identity = Array(source.peer.utf8), bytes = Array(path.utf8)
                 if bytes.count <= 4096 {
                     result = identity.withUnsafeBufferPointer { p in bytes.withUnsafeBufferPointer { b in
-                        LT_ICFileCommand(h, source.nativeGeneration, p.baseAddress, UInt32(p.count), 1, 0,
-                                         bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                        if var context = fileContext, source.context == context.context {
+                            return LT_ICFileCommandInContext(h, &context, p.baseAddress, UInt32(p.count), 1, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                        }
+#if LANTRANS_ORIGINAL_CORE_TEST
+                        if source.context == 0 { return LT_ICFileCommand(h, source.nativeGeneration, p.baseAddress, UInt32(p.count), 1, 0, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer) }
+#endif
+                        return 5
                     } }
                 } else { result = 1 }
             }
@@ -264,6 +326,7 @@ final class SessionTransport: SessionClient {
     }
     func file(_ operation: UInt32, binding shown: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
+            refreshFiles()
             var result: Int32 = 5, transfer: UInt64 = 0
             var state = LT_ICState()
             if ready, shown.generation == generation, shown.peer == peer, let h = handle,
@@ -274,8 +337,13 @@ final class SessionTransport: SessionClient {
                 let identity = Array(shown.peer.utf8), bytes = Array((path ?? "").utf8)
                 if bytes.count <= 4096 {
                     result = identity.withUnsafeBufferPointer { p in bytes.withUnsafeBufferPointer { b in
-                        LT_ICFileCommand(h, shown.nativeGeneration, p.baseAddress, UInt32(p.count), operation, shown.transfer,
-                                         bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                        if var context = fileContext, shown.context == context.context {
+                            return LT_ICFileCommandInContext(h, &context, p.baseAddress, UInt32(p.count), operation, shown.transfer, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer)
+                        }
+#if LANTRANS_ORIGINAL_CORE_TEST
+                        if shown.context == 0 { return LT_ICFileCommand(h, shown.nativeGeneration, p.baseAddress, UInt32(p.count), operation, shown.transfer, bytes.isEmpty ? nil : b.baseAddress, UInt32(b.count), &transfer) }
+#endif
+                        return 5
                     } }
                 } else { result = 1 }
             }
@@ -287,7 +355,11 @@ final class SessionTransport: SessionClient {
     private func finish(reason: String, failed: Bool = false) {
         timer?.cancel(); timer = nil
         if let h = handle { LT_ICFree(h); handle = nil }
-        filesGeneration = 0; fileEvents.removeAll(); fileOrder.removeAll()
+        fileContext = nil; publishedSource = nil
+#if LANTRANS_ORIGINAL_CORE_TEST
+        filesGeneration = 0
+#endif
+        fileEvents.removeAll(); fileOrder.removeAll()
         ready = false; proposal = nil
         emit(SessionEvent(generation: generation, kind: 10, exitCode: failed ? 1 : 0, text: reason))
     }

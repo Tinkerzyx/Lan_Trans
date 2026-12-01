@@ -15,10 +15,10 @@ final class BoundFileClient: SessionClient {
  func close(){}
 }
 @main struct OriginalCoreIntegration {
- @MainActor static func spin(_ condition: () -> Bool, seconds: TimeInterval = 15) {
+ @MainActor static func spin(_ condition: () -> Bool, seconds: TimeInterval = 15, line: UInt = #line) {
   let end = Date().addingTimeInterval(seconds)
   while !condition() && Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
-  precondition(condition(), "original-core model integration timeout")
+  precondition(condition(), "original-core model integration timeout at caller \(line)")
  }
  @MainActor static func main() {
   let fixtureClient=BoundFileClient(), fixtureModel=ChatModel(client:BoundFileClient())
@@ -274,6 +274,38 @@ final class BoundFileClient: SessionClient {
   precondition(try! Data(contentsOf:reconnectedDestination) == Data("online-save-data!".utf8))
   precondition(!model.fileSupported)
   print("PASS Stop/reconnect/reconfirm/new file context and independent TCP Save; old displayed card/native action rejected")
+  // Fresh handle has no experimental raw lane; drive production automatic Prepare.
+  model.disconnect();spin { !model.active };model.connect();spin { model.trustOffer != nil }
+  model.confirm(model.trustOffer!,accept:true);spin { model.ready }
+  signal("checked-start");spin { FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("checked-conflict").path) }
+  spin { client.testFilePrepareError()==7 }
+  precondition(client.testCheckedContext()==0 && model.ready && !model.fileSupported)
+  signal("checked-release");spin { model.canOfferFile }
+  let strictSource=model.captureFileSource()!;precondition(strictSource.context != 0 && !model.canOfferImage)
+  model.offerSelectedFile(source.path,source:strictSource)
+  spin { model.files.contains { $0.binding?.context == strictSource.context && $0.state == 1 } }
+  let strictCard=model.files.last!
+  signal("checked-revoke")
+  // Hold main queue delivery while io observes native revocation.
+  let deadline=Date().addingTimeInterval(5)
+  while client.testCheckedContext() != 0 && Date()<deadline { usleep(1000) }
+  precondition(client.testCheckedContext()==0)
+  var staleAction=false
+  client.file(3,binding:strictCard.binding!,path:nil){id,code in precondition(id==0 && code != 0);staleAction=true}
+  spin { staleAction && !model.fileSupported }
+  precondition(model.files.isEmpty && model.ready)
+  signal("checked-restore");spin { model.canOfferFile }
+  let restored=model.captureFileSource()!;precondition(restored.context != strictSource.context && restored.nativeGeneration==strictSource.nativeGeneration)
+  model.offerSelectedFile(source.path,source:strictSource);precondition(!model.fileSubmitting)
+  var staleOffer=false
+  client.offerFile(source.path,binding:strictSource){id,code in precondition(id==0 && code != 0);staleOffer=true};spin { staleOffer }
+  model.fileAction(2,card:strictCard,path:fileRoot.appendingPathComponent("stale-panel.bin").path)
+  model.offerSelectedFile(source.path,source:restored)
+  spin { model.files.contains { $0.binding?.context == restored.context && $0.state == 1 } }
+  let fresh=model.files.last!;model.fileAction(3,card:fresh)
+  spin { model.files.last?.state == 6 }
+  precondition(!FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("stale-panel.bin").path))
+  print("PASS production automatic checked Ready: real TCP conflict/recovery, EC65920006, native revocation while main held, stale direct command/source/panel refusal, new context Offer/Cancel")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

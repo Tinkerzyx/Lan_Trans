@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线（2026-12-01）：PR97完整baf3dcfdd3aa2fe676f8f1cd3ace435feed2bb92已获Windows正式接收，CI46668939380双端成功。原核文件就绪context基础已完成。当前[B3B2B1 Swift context身份](reviews/task-013e2b5c2b2b3b2b1-ui-context.md)落实模型/decoder旧事件、旧卡和panel隔离，待本head审阅。下一B3B2B2才接实际自动Prepare/真实kind13/checked命令与跨io-main回归；正式附件仍关闭。目录/图片迁移、实机文件/B4F补证、12E2/13F未完成。
+最新任务13路线（2026-12-01）：PR99完整04de68a9941a7fe30b89b9c98d2868f670f30004已获Windows正式接收，CI46673928031双端成功。当前[B3B2B2 自动文件就绪与checked命令](reviews/task-013e2b5c2b2b3b2b2-auto-ready.md)接入实际Prepare/真实kind13/context事件及原子命令，真实回环端口冲突、撤销恢复和旧动作隔离待本head审阅。普通文件仅在原核能力和监听检查成功后启用，图片仍独立关闭；checked入向Save/Reject、实际入向编号复用等扩大回归留B3B2B3。目录/图片迁移、实机文件/B4F补证、12E2/13F未完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

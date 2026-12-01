@@ -18,18 +18,34 @@ def main(binary):
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
   files=FileOracle(peer,root);legacy=LegacyFileOracle(peer)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-  seen={};replied=set();incoming_round=0;public=None;end=time.monotonic()+90
+  seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;end=time.monotonic()+120
   try:
    while p.poll() is None and time.monotonic()<end:
     files.pump()
+    if checked_stage==0 and (root/'checked-start').exists():
+     contender=socket.socket(socket.AF_INET,socket.SOCK_STREAM);contender.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);contender.bind(('127.0.0.1',bind));contender.listen(1)
+     peer.v1(3|0x03e40000,b'File capable peer')
+     n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());checked_stage=1
+     (root/'checked-conflict').touch()
+    if checked_stage==1 and (root/'checked-release').exists():
+     contender.close();contender=None;checked_stage=2
+    if checked_stage==2 and (root/'checked-revoke').exists():
+     peer.v1(3|0x03c00000,b'No file capability');checked_stage=3
+    if checked_stage==3 and (root/'checked-restore').exists():
+     peer.v1(3|0x03e40000,b'File capable peer')
+     n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());checked_stage=4
+
     try:frame,source=peer.sock.recvfrom(65535)
     except socket.timeout:continue
     assert source==peer.target
     if not frame.startswith(b'IP2:'):
      f=frame.split(b':',5);mode=int(f[4])&255
-     if mode in (1,3):peer.v1(3|0x03c00000,b'Independent Windows-like peer')
+     if mode in (1,3):peer.v1(3|(0x03e40000 if checked_stage in (1,2,4) else 0x03c00000),b'Independent Windows-like peer')
      elif mode==0x72:
-      peer.answer();peer.v1(0x72,b'40500004')
+      if checked_stage:
+       n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode())
+      else:peer.answer()
+      peer.v1(0x72,b'40500004')
      elif mode==0x73:
       caps,k=f[5].split(b'\0')[0].split(b':');e,n=k.split(b'-');value=rsa.RSAPublicNumbers(int(e,16),int(n,16)).public_key()
       if public is not None:assert public.public_numbers()==value.public_numbers()
@@ -61,5 +77,6 @@ def main(binary):
    print(output.strip())
   finally:
    if p.poll() is None:p.terminate();p.wait(timeout=5)
+   if contender is not None:contender.close()
    files.close();peer.sock.close()
 if __name__=='__main__':main(sys.argv[1])

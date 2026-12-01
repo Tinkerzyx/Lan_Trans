@@ -1518,3 +1518,18 @@ FileBinding/FileSourceBinding增加默认0的UInt64 context；decoder显式expec
 实际命令`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b1-integration.log），包括全核心、新模型同generation同transfer换context/旧排队事件/旧panel与source拒绝/新Reject/撤销、精确UInt64解码及既有live文件/聊天/H1矩阵；新上下文测试是确定性模型主队列序列，非live跨io/main的自动撤销验收。`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b1-window.log），`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b1-default.log、package.log），diff --check通过。用户三项tests/files不动不stage，版本0.3.4/原92源/Windows保持。无生产客户端/Store/LAN/用户文件操作。
 
 交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B1::WINDOWS-REVIEW，新完整SHA与Issue/PR见双处发布回执。Windows审模型/decoder身份与兼容边界及新head双端CI，无用户操作。接收后Mac做B3B2B2实际自动Prepare、真实kind13、io持有snapshot且动作走FileCommandInContext、旧原核事件过滤和真实跨io/main撤销回归，再目录图片/实机文件/12E2/13F。不以B1冒称完整B3B2B，历史准备态/last-card及B4F现场补证保持，不合并关闭发行。
+
+
+## B5C2B2B3B2B2 自动就绪与checked命令（2026-12-01）
+
+已拉PR99 Windows正式接收（完整04de68a9941a7fe30b89b9c98d2868f670f30004），精确CI46673928031双端success。新分支codex/task-013e2b5c2b2b3b2b2-auto-ready在该base继续。
+
+OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事件/动作前调用FilesPrepare，非零Ready才发布真实kind13；失效nil撤销并清cache。事件context与当前snapshot不符直接丢弃；生产显式expectedContext解码，四动作统一FileCommandInContext。native再核ticket/revision避免刷新后竞争。context0旧decoder/raw命令/filesGeneration兼容仅测试编译路径，production无降级入口。图片supportsImageSend保持false，未做能力广告/目录图片迁移。
+
+新增独立Python真实TCP同端口占用，测试检查Prepare BUSY=7而非仅未就绪，释放后自动Ready，EC65920006无CTR声明正确；实际checked Offer后撤销host位，主队列不交付通知时io同步观察native context清零，旧直接Cancel拒绝；主队列撤销清卡，恢复同native generation新context，旧source/panel/直接Offer拒绝、新Offer/Cancel成功。之前确定性同transfer复用模型用例仍在；旧在线Save/Reject/重连/H1矩阵仍走TEST raw上下文，不能冒称checked入向新覆盖。
+
+开发测试曾因旧连接TIME_WAIT导致争用fixture自身bind失败，为contender设置SO_REUSEADDR（仍实际独占listen）；恢复期间oracle旧回答覆盖新声明导致Ready超时，修正checked阶段回答保持65920006。没有改变产品能力门控去绕过测试。最终实际命令/结果见发布回执及下文追加。无生产Store/客户端/LAN/用户文件操作，用户三项tests/files保持不stage，原92源/Windows/版本0.3.4不动。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B2::WINDOWS-REVIEW，完整SHA/Issue/PR/新精确CI见双处发布。Windows审生产/TEST隔离、事件与Ready FIFO、context过滤和checked命令，完整head双端CI；无需用户操作。接收后Mac B3B2B3 checked入向Save/Reject、真实同generation入向ID复用、旧排队事件与completion竞争扩大回归、冲突期间文字完整回执，再目录图片/实机文件/12E2/13F。历史准备态/last-card与B4F现场补证保持。不合并关闭发行。
+
+最终验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b2-final.log，完整核心+Swift/Python，包括BUSY=7与上述checked恢复）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b2-window.log）；`bash tools/build-macos-app.sh production`退出0（/tmp/b3b2b2-default.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b3b2b2-package.log，新增testCheckedContext/testFilePrepareError生产符号缺席检查）；diff --check通过。新head云端CI待另核，不借PR99替代。
