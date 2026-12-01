@@ -1672,3 +1672,19 @@ E复用现MacFiles ImageOffer/LT_FImageValid、LT_F_IMAGE元数据、现ImagePre
 PR112继续同一E草稿，不加ci:full。新增OriginalCoreImageOracle，复用独立签名/信封及已审0x60认证请求构造；ImageIO MakeImageFixtures生成真实PNG/JPEG/GIF/BMP，接收offer FA1000001，每段7字节实际连续CTR正文；Swift显式Save前无预览，保存后核全部字节相等并等受限预览生成。发送四格式各base64/hex认证请求，独立解密逐字节相等且用完grant重放无正文。目录/FileOracle共享listener按image-start分阶段交接，不开产品客户端或用户LAN。已有FileOracle仅增加可选测试attribute默认不变。
 重新编译Swift ui-integration并运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/e-real-images.log），新4格式接收与8发送、原文件/目录/聊天全部通过；native metadata使用已有隔离记录。首次定向fixture生成器使用已有make-images，正式check-original-core-integration.sh已加入编译到build/ipmsg-core/make-images并从Python使用该确定路径，干净执行不依赖legacy产物。
 原核supportsImageSend仍false：下一步继续图片失败/空/超限/伪装格式、接收取消/撤销及已保存不覆盖/异步预览竞争矩阵，完成后开放按钮并验证真实UI发送路径和production/包。当前只通过独立peer回环，不称Windows实体图片互通或整个E完成；不要求Windows中间审阅或双端CI，不合并发行。用户三项既有tests/files不stage，版本不变。
+
+## E图片迁移收口：真实UI路径与失败矩阵（2026-12-01）
+
+同PR112/Issue113整个E收口，不新建子步骤验收。原核supportsImageSend现true，真实ChatModel.sendImage→ImagePreviewService→显式绑定offerImage→native operation5。新增四格式各base64/hex完整UI发送、独立peer逐字节解密和grant replay拒绝；入向四格式显式Save后完整文件与预览，假.png保存成功但无预览；截断/活动取消/context撤销均无最终目标或.LanTrans临时文件，恢复可继续使用。真实UI空/50MiB+1稀疏/伪装格式在offer前拒绝。原文件/目录/checked/H1/聊天回归保留。
+
+定向重新编译ui-integration并运行OriginalCorePeerTests.py最终退出0（/tmp/e-ordered.log）。初次把图片撤销/恢复排在发送之前时，先前目录Oracle未消费完的重发邀请在新上下文重新成为有效待收，导致UI正确占用单文件槽、后续选图等待超时；诊断见/tmp/e-debug.log，不宣称产品错误已修。Oracle增加image-phase阶段停止目录重发，将图片UI发送放在图片接收/撤销阶段之前；所有阶段仍逐项验证，无放宽产品slot/context检查。最终定向全部通过。完整check-original-core-integration.sh复跑正在运行，结果后附，之前完整core各检查成功但Swift因上述fixture时序失败的run不当通过。
+
+生产`bash tools/build-macos-original-core-app.sh default`退出0（/tmp/e-production.log），`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/e-package.log），`bash tools/check-original-core-window.sh`退出0（/tmp/e-window.log）；生产构建包含当前能力启用，后续仅测试时序/文档改动。此前ImageModelTests绑定替换/缓存/旧回调退出0，UI绑定实现本轮未再改。原92源/Windows产品/版本0.3.4不变，用户三项tests/files原改动保持不stage。无生产客户端/Store/当前LAN/用户文件操作。
+
+集中范围见reviews/task-013e2b5e-images.md。标识Tinkerzyx/Lan_Trans::13E2B5E::WINDOWS-FINAL-REVIEW，对象Windows审阅端，Issue113/PR112双处反馈完整最终SHA/结论/范围/精确ci:full结果。下一owner Windows审整个E；接收后Mac安排B4F/实体文件目录图片/12E2收口及13F分发准备，不自动合并关闭发行。独立peer回环不称实际Windows客户端或物理双机验收。
+
+完整本地复跑/tmp/e-final-full.log的core部分通过，但新Swift截断场景等待失败，不能记整条命令通过。追加按具体card ID诊断显示cards=[]/supported=true，证明等待中context被撤销重建，而非截断仍持有目标；长套件独立peer此前只被动回应发现，没有周期在线通知。已在测试peer checked阶段每5秒发送正常在线通知（有意目录/图片撤销期间保持不支持file的flags），套件deadline增为240秒以容纳真实图片扩展；未修改产品45秒离线/任何context校验。新定向复验结果见后续追加。
+
+后续诊断发现测试对端阶段性修改显示名也触发原核capability revision/context撤销，这是产品既有行为；并非截断正文不报错。测试资料统一为Independent Windows-like peer，并在image-phase每5秒通告同一资料/能力保持在线，特意撤销时维持关闭能力，自动ENTRY回复亦不提前恢复。之前在checked暂停/旧回调阶段过早加在线通知的实验破坏该测试固定snapshot，已限制为图片阶段；对应失败日志保留，不归为产品修复或通过。稳定资料定向复验/tmp/e-stable-presence.log退出0，四格式UI发送、全部图片失败/取消/撤销/清理、旧文件目录聊天均通过。最新一致资料版本再次定向和完整本地检查结果后附。
+
+最终一致资料版本定向/tmp/e-consistent.log退出0；最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/e-accepted-local.log），含新鲜native metadata、完整core/parser/producer/sink/Win+Mac实际流核验及全部Swift/独立Python文件目录图片聊天。前述失败实验均不当通过，最终无本地失败残留。整个E实现/本地检查收口；接下来仅最终完整SHA集中双端CI及Windows审阅，最终SHA/精确CI由Issue113/PR112发布回执记录。

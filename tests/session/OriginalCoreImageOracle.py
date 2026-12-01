@@ -5,14 +5,25 @@ from OriginalCoreLegacyFileOracle import LegacyFileOracle
 from ChatPeerTests import LOCAL,parse,open_envelope,Cipher,algorithms,modes
 class ImageOracle(FileOracle):
  attribute=b'1000001'
- names=['incoming.'+ext for ext in ('png','jpg','gif','bmp')]
- triggers=['image-start','image-saved-0','image-saved-1','image-saved-2']
+ names=['incoming.'+ext for ext in ('png','jpg','gif','bmp')]+['corrupt.png','truncated.png','cancelled.png','revoked.png']
+ triggers=['image-start','image-saved-0','image-saved-1','image-saved-2','image-saved-3','image-corrupt-saved','image-truncated','image-cancelled']
  def __init__(self,peer,root,server):
   self.peer,self.root,self.server=peer,root,server
-  self.stage=-1;self.wire=None;self.last_send=0;self.saved=0;self.downloaded=set()
+  self.stage=-1;self.wire=None;self.last_send=0;self.saved=0;self.downloaded=set();self.connection=None;self.revoked=False;self.restored=False
  @property
- def payload(self):return (self.root/'images'/('source.'+self.names[self.stage].split('.')[-1])).read_bytes()
+ def payload(self):
+  if self.stage==4:return b'not a PNG image'
+  return (self.root/'images'/('source.'+self.names[self.stage].split('.')[-1])).read_bytes()
  def pump(self):
+  if (self.root/'image-revoke').exists() and not self.revoked:
+   self.peer.v1(3|0x03c00000,b'Independent Windows-like peer');self.revoked=True
+  if (self.root/'image-restore').exists() and not self.restored:
+   self.peer.v1(3|0x03e40000,b'Independent Windows-like peer');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.restored=True
+  if self.connection is not None:
+   try:closed=self.connection.recv(1,socket.MSG_PEEK)==b''
+   except BlockingIOError:closed=False
+   if closed:self.connection.close();self.connection=None;(self.root/f'image-closed-{self.stage}').touch()
+   return
   if self.stage+1<len(self.triggers) and (self.root/self.triggers[self.stage+1]).exists():
    self.stage+=1;self.wire=self.offer(0x995500+self.stage);self.last_send=0
   if self.stage<0:return
@@ -20,7 +31,7 @@ class ImageOracle(FileOracle):
    self.peer.sock.sendto(self.wire,self.peer.target);self.last_send=time.monotonic()
   try:c,source=self.server.accept()
   except BlockingIOError:return
-  with c:
+  try:
    assert source[0]=='127.0.0.1' and (self.root/f'image-authorized-{self.stage}').exists()
    c.settimeout(3);frame=bytearray()
    while True:
@@ -31,9 +42,13 @@ class ImageOracle(FileOracle):
    assert int(parts[0],16)==0x995500+self.stage and int(parts[1],16)==0x42 and int(parts[2],16)==0
    packet=int(d[b'PKT'],16);key=bytes.fromhex(parts[4].decode());assert len(key)==32
    enc=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).encryptor()
-   data=enc.update(self.payload)+enc.finalize()
+   payload=self.payload if self.stage<5 else self.payload[:3]
+   data=enc.update(payload)+enc.finalize()
    for at in range(0,len(data),7):c.sendall(data[at:at+7])
    self.saved+=1;self.wire=None
+   if self.stage>=6:c.setblocking(False);self.connection=c;c=None
+  finally:
+   if c is not None:c.close()
  def download(self,offer):
   raw=offer[b'FILE'];colon=raw.index(b':');item=dict(parse(b'IP2:'+raw[:colon]+b':'+raw[colon+1:]+b':Z'));name=item[b'FN'].decode()
   if not name.startswith('image-out-') or name in self.downloaded:return

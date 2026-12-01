@@ -25,10 +25,11 @@ class DirectoryOracle(FileOracle):
   assert self.partial
 
  def pump(self):
+  if (self.root/"image-phase").exists():self.wire=None;return
   if (self.root/'directory-revoke').exists() and not self.revoked:
-   self.peer.v1(3|0x03c00000,b'Withdraw directory context');self.offline=True;self.revoked=True
+   self.peer.v1(3|0x03c00000,b'Independent Windows-like peer');self.offline=True;self.revoked=True
   if (self.root/'directory-restore').exists() and not self.restored:
-   self.peer.v1(3|0x03e40000,b'Restored file context');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.offline=False;self.restored=True
+   self.peer.v1(3|0x03e40000,b'Independent Windows-like peer');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.offline=False;self.restored=True
   if self.stage+1<len(self.triggers) and (self.root/self.triggers[self.stage+1]).exists():
    assert self.connection is None
    self.stage+=1;self.wire=self.offer(0x884400+self.stage);self.last_send=0
@@ -40,7 +41,7 @@ class DirectoryOracle(FileOracle):
    except BlockingIOError:closed=False
    if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
    return
-  if self.stage<0 or (self.root/"image-start").exists():return
+  if self.stage<0 or (self.root/"image-phase").exists():return
   try:connection,source=self.server.accept()
   except BlockingIOError:return
   assert source[0]=='127.0.0.1' and self.stage in (0,1,2,3)

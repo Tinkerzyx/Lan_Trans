@@ -211,9 +211,10 @@ final class BoundFileClient: SessionClient {
   // Synthetic local readiness notification; remote capability negotiation remains off.
   model.apply(SessionEvent(fileSourceBinding:selectedSource,generation:model.generation,kind:13))
   let captured=model.captureFileSource()!
-  precondition(model.canOfferFile && !model.canOfferImage && !model.fileSubmitting)
+  precondition(model.canOfferFile && model.canOfferImage && !model.fileSubmitting)
   model.sendImage(source)
-  precondition(!model.fileSubmitting && model.previews.isEmpty,"File readiness must not admit an unported image operation")
+  spin { !model.fileSubmitting }
+  precondition(model.previews.isEmpty,"Non-image content must fail preview before offering")
 
   model.offerSelectedFile(source.path,source:captured)
   spin { model.files.contains { $0.generation == model.generation && $0.id != fileID && $0.state == 1 } }
@@ -297,7 +298,7 @@ final class BoundFileClient: SessionClient {
   spin { model.messages.contains { $0.outgoing && $0.text=="conflict text receipt" && $0.delivery=="送达" } }
   precondition(client.testFilePrepareError()==7 && !model.fileSupported)
   signal("checked-release");spin { model.canOfferFile }
-  let strictSource=model.captureFileSource()!;precondition(strictSource.context != 0 && !model.canOfferImage)
+  let strictSource=model.captureFileSource()!;precondition(strictSource.context != 0 && model.canOfferImage)
   model.offerSelectedFile(source.path,source:strictSource)
   spin { model.files.contains { $0.binding?.context == strictSource.context && $0.state == 1 } }
   let strictCard=model.files.last!
@@ -394,7 +395,7 @@ final class BoundFileClient: SessionClient {
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
   precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasPrefix(".LanTrans-dir-") })
   print("PASS live checked encrypted directory receive: actual Windows SendDirFile stream exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
-  precondition(model.canOfferDirectory && !model.canOfferImage)
+  precondition(model.canOfferDirectory && model.canOfferImage)
   for encoding in ["base64","hex"] {
     let name="outgoing-\(encoding)-folder", root=fileRoot.appendingPathComponent(name)
     try! FileManager.default.createDirectory(at:root.appendingPathComponent("嵌套/empty"),withIntermediateDirectories:true)
@@ -414,6 +415,22 @@ final class BoundFileClient: SessionClient {
   spin { model.files.last?.state==6 }
   print("PASS checked original directory sender: source-bound folder selection, real traversal/formatter, base64/hex continuous encrypted multichunk trees, active cancellation/join")
   // Real ImageIO-generated formats: explicit Save, exact plaintext, then bounded preview.
+  signal("image-phase")
+  for encoding in ["base64","hex"] {
+    for ext in ["png","jpg","gif","bmp"] {
+      let name="image-out-\(encoding).\(ext)", target=fileRoot.appendingPathComponent("image-out-\(encoding).\(ext)")
+      try! FileManager.default.copyItem(at:fileRoot.appendingPathComponent("images/source.\(ext)"),to:target)
+      precondition(model.canOfferImage,"image admission must be ready")
+      model.sendImage(target)
+      spin { model.error != nil || model.files.contains {$0.name==name && ($0.state==4 || $0.state==7)} }
+      precondition(model.error == nil,"image UI error: \(model.error ?? "none") submitting=\(model.fileSubmitting)")
+      let observed=model.files.first {$0.name==name}!
+      precondition(observed.state==4,"image send failed state=\(observed.state) error=\(observed.failure) name=\(name)")
+      let outgoing=model.files.first {$0.name==name}!
+      spin {model.previews[outgoing.previewKey] != nil}
+      precondition(model.files.first {$0.name==name}!.image)
+    }
+  }
   signal("image-start")
   for (index,ext) in ["png","jpg","gif","bmp"].enumerated() {
     let card=waitFileOffer("incoming.\(ext)");precondition(card.image && !card.directory)
@@ -424,15 +441,39 @@ final class BoundFileClient: SessionClient {
     precondition(try! Data(contentsOf:target)==Data(contentsOf:fileRoot.appendingPathComponent("images/source.\(ext)")))
     signal("image-saved-\(index)")
   }
-  for encoding in ["base64","hex"] {
-    for ext in ["png","jpg","gif","bmp"] {
-      let name="image-out-\(encoding).\(ext)", target=fileRoot.appendingPathComponent("image-out-\(encoding).\(ext)")
-      try! FileManager.default.copyItem(at:fileRoot.appendingPathComponent("images/source.\(ext)"),to:target)
-      var admitted=false
-      client.offerImage(target.path,binding:model.captureFileSource()!){id,code in precondition(id != 0 && code==0);admitted=true}
-      spin { admitted && model.files.contains {$0.name==name && $0.state==4} }
-      precondition(model.files.first {$0.name==name}!.image)
+  let corrupt=waitFileOffer("corrupt.png"), corruptTarget=fileRoot.appendingPathComponent("saved-corrupt.png")
+  signal("image-authorized-4");model.fileAction(2,card:corrupt,path:corruptTarget.path)
+  spin { model.files.first {$0.id==corrupt.id}?.state==5 && model.previewNotes[corrupt.previewKey] != nil }
+  precondition(model.previews[corrupt.previewKey]==nil && (try! Data(contentsOf:corruptTarget))==Data("not a PNG image".utf8))
+  signal("image-corrupt-saved")
+  for (index,name) in [(5,"truncated.png"),(6,"cancelled.png"),(7,"revoked.png")] {
+    let card=waitFileOffer(name), target=fileRoot.appendingPathComponent("saved-\(name)")
+    signal("image-authorized-\(index)");model.fileAction(2,card:card,path:target.path)
+    if index==5 {
+      let end=Date().addingTimeInterval(12)
+      while model.files.first(where:{$0.id==card.id})?.state != 7 && Date()<end {RunLoop.current.run(until:Date().addingTimeInterval(0.01))}
+      precondition(model.files.first(where:{$0.id==card.id})?.state==7,"truncated cards=\(model.files.map {"\($0.name):\($0.state):\($0.completed)/\($0.total)"}) supported=\(model.fileSupported)")
+      signal("image-truncated")
     }
+    else {
+      spin {model.files.last?.state==3 && model.files.last!.completed>0}
+      if index==6 {model.fileAction(3,card:card);spin {model.files.last?.state==6};signal("image-cancelled")}
+      else {signal("image-revoke");spin {!model.fileSupported}}
+      spin {FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("image-closed-\(index)").path)}
+    }
+    precondition(!FileManager.default.fileExists(atPath:target.path) && model.previews[card.previewKey]==nil)
+  }
+  precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy {!$0.hasPrefix(".LanTrans-")})
+  signal("image-restore");spin {model.canOfferImage}
+  // Real UI path must reject bad sources before posting any image offer.
+  let emptyImage=fileRoot.appendingPathComponent("empty-image.png")
+  try! Data().write(to:emptyImage)
+  let overImage=fileRoot.appendingPathComponent("over-image.png")
+  _ = FileManager.default.createFile(atPath:overImage.path,contents:nil)
+  let overHandle=try! FileHandle(forWritingTo:overImage);try! overHandle.truncate(atOffset:50*1024*1024+1);try! overHandle.close()
+  for bad in [emptyImage,overImage,corruptTarget] {
+    let count=model.files.count;model.sendImage(bad);spin {!model.fileSubmitting}
+    precondition(model.files.count==count && model.error != nil)
   }
   print("PASS checked real PNG/JPEG/GIF/BMP encrypted receive exact bytes/explicit Save/bounded preview and base64+hex sender bytes/replay refusal")
   model.draft = "timeout draft"; model.send()

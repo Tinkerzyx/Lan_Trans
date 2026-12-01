@@ -35,7 +35,7 @@ struct OriginalFileMetadata: Decodable {
 // Same UI protocol, one serial owner of the original core; no MacSession network loop.
 final class SessionTransport: SessionClient {
     var supportsTextSend: Bool { true }
-    var supportsImageSend: Bool { false }
+    var supportsImageSend: Bool { true }
     var supportsDirectorySend: Bool { true }
     var requiresBoundFileSource: Bool { true }
 #if LANTRANS_ORIGINAL_CORE_TEST

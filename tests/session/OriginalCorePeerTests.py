@@ -20,21 +20,27 @@ def main(binary):
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
   files=FileOracle(peer,root);legacy=LegacyFileOracle(peer);directories=DirectoryOracle(peer,root,files.server);images=ImageOracle(peer,root,files.server)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-  seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;end=time.monotonic()+180
+  seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;last_presence=0;end=time.monotonic()+240
   try:
    while p.poll() is None and time.monotonic()<end:
     files.pump();directories.pump();images.pump()
+    # This longer file/image suite must keep its independent peer present.
+    # Deliberate capability withdrawals remain withdrawn until explicit restore.
+    if checked_stage==4 and (root/'image-phase').exists() and time.monotonic()-last_presence>=5:
+     capable=not directories.offline and not (images.revoked and not images.restored)
+     name=b'Independent Windows-like peer'
+     peer.v1(3|(0x03e40000 if capable else 0x03c00000),name);last_presence=time.monotonic()
     if checked_stage==0 and (root/'checked-start').exists():
      contender=socket.socket(socket.AF_INET,socket.SOCK_STREAM);contender.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1);contender.bind(('127.0.0.1',bind));contender.listen(1)
-     peer.v1(3|0x03e40000,b'File capable peer')
+     peer.v1(3|0x03e40000,b'Independent Windows-like peer')
      n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());checked_stage=1
      (root/'checked-conflict').touch()
     if checked_stage==1 and (root/'checked-release').exists():
      contender.close();contender=None;checked_stage=2
     if checked_stage==2 and (root/'checked-revoke').exists():
-     peer.v1(3|0x03c00000,b'No file capability');checked_stage=3
+     peer.v1(3|0x03c00000,b'Independent Windows-like peer');checked_stage=3
     if checked_stage==3 and (root/'checked-restore').exists():
-     peer.v1(3|0x03e40000,b'File capable peer')
+     peer.v1(3|0x03e40000,b'Independent Windows-like peer')
      n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());checked_stage=4
 
     try:frame,source=peer.sock.recvfrom(65535)
@@ -42,7 +48,7 @@ def main(binary):
     assert source==peer.target
     if not frame.startswith(b'IP2:'):
      f=frame.split(b':',5);mode=int(f[4])&255
-     if mode in (1,3):peer.v1(3|(0x03e40000 if checked_stage in (1,2,4) and not directories.offline else 0x03c00000),b'Independent Windows-like peer')
+     if mode in (1,3):peer.v1(3|(0x03e40000 if checked_stage in (1,2,4) and not directories.offline and not (images.revoked and not images.restored) else 0x03c00000),b'Independent Windows-like peer')
      elif mode==0x72:
       if checked_stage:
        n=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode())
@@ -76,13 +82,14 @@ def main(binary):
    assert code==0,output
    assert len(seen)==4 and 'PASS actual Swift original-core' in output
    assert files.saved==4 and files.stage==7, 'raw plus checked and reused-ID saves required'
-   assert images.saved==4 and len(images.downloaded)==8, 'four real formats both directions and sender encodings required'
+   assert images.saved==8 and len(images.downloaded)==8, 'four real formats both directions and sender encodings required'
    assert directories.stage==4 and directories.requests==4, 'checked directory receive scenarios required'
    assert directories.downloaded=={'outgoing-base64-folder','outgoing-hex-folder','outgoing-cancel-folder'}, 'both original directory sender encodings and active cancel required'
    assert legacy.completed=={f'request-{encoding}-{mode}-{size}.json' for encoding in ('base64','hex') for mode in ('60','62') for size in (0,900)}, 'complete authenticated encoding/mode/size matrix required'
    print(output.strip())
   finally:
-   if p.poll() is None:p.terminate();p.wait(timeout=5)
+   if p.poll() is None:
+    p.terminate();p.wait(timeout=5);print(p.stdout.read().decode(),flush=True)
    if contender is not None:contender.close()
    directories.close();files.close();peer.sock.close()
 if __name__=='__main__':main(sys.argv[1])
