@@ -55,7 +55,7 @@ def main(binary):
     assert public is not None
     signed,_=open_envelope(frame,peer.key,public);d=dict(parse(signed));packet=int(d[b'PKT'],16)
     if b'FILE' in d:
-     legacy.download(d);continue # only named matrix fixtures authorize an outgoing read
+     directories.download(d);legacy.download(d);continue # only named matrix fixtures authorize an outgoing read
     if packet not in seen:
      expected=['Swift 界面模型 👋\n第二行','Swift 重连 👋\n第二轮','conflict text receipt','timeout draft'][len(seen)].encode()
      assert d[b'BODY']==expected,'complete UTF8/LF body mismatch'
@@ -76,6 +76,7 @@ def main(binary):
    assert len(seen)==4 and 'PASS actual Swift original-core' in output
    assert files.saved==4 and files.stage==7, 'raw plus checked and reused-ID saves required'
    assert directories.stage==4 and directories.requests==4, 'checked directory receive scenarios required'
+   assert directories.downloaded=={'outgoing-base64-folder','outgoing-hex-folder','outgoing-cancel-folder'}, 'both original directory sender encodings and active cancel required'
    assert legacy.completed=={f'request-{encoding}-{mode}-{size}.json' for encoding in ('base64','hex') for mode in ('60','62') for size in (0,900)}, 'complete authenticated encoding/mode/size matrix required'
    print(output.strip())
   finally:

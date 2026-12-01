@@ -10,7 +10,8 @@ enum { LT_IC_OK=0, LT_IC_ARGUMENT=1, LT_IC_LIMIT=2, LT_IC_BUFFER=3,
 /* FILE_EVENT V2 code=file_event, text=local JSON metadata; peer exact68 bytes.
    generation/transfer/total/completed are decimal STRINGS to preserve uint64;
    state/direction/attribute/error are integers, name is UTF8. No paths or body.
-   Experimental: production activation/commands/UI not exposed yet. */
+   Original-core UI uses checked context-bound commands; directories share
+   the same file_event contract and low-byte attribute2. */
 enum { LT_IC_BLOCKED=1, LT_IC_OFFER=2, LT_IC_MESSAGE=3, LT_IC_DIAGNOSTIC=4, LT_IC_STOPPED=5, LT_IC_PREPARED=6, LT_IC_FILE_EVENT=7 };
 typedef struct LT_ICEvent {
     uint64_t size, generation;
@@ -124,7 +125,7 @@ int32_t LT_ICDirectoryHeaderRead(const uint8_t *,uint32_t length,LT_ICDirectoryH
    generation), peer exact68-byte currently configured identity. One file peer
    per running handle. Enable prepares TCP only; does NOT advertise/establish
    remote file capability. Caller must negotiate before user-facing activation.
-   operation1=offer regular file (transfer must0; allocates nonreused low63 ID),
+   operation1=offer selected regular file/directory (original-core target; transfer must0; allocates nonreused low63 ID),
    2=save incoming,3=cancel,4=reject. Save/reject bind the published pending offer.
    Path explicit UTF8 <=4096, no NUL; only1/2 use path. Never overwrites targets.
    Completion is asynchronous FILE_EVENT, OK means queued, not transferred.

@@ -20,6 +20,8 @@ ditto upstream/ipmessenger-macos/src "$stage/src"
 relative="${stage#"$root/"}/src"
 git apply --unidiff-zero --check --directory="$relative" platform/macos/ipmsg-core/upstream-headless.patch
 git apply --unidiff-zero --directory="$relative" platform/macos/ipmsg-core/upstream-headless.patch
+git apply --check --directory="$relative" platform/macos/ipmsg-core/upstream-directory.patch
+git apply --directory="$relative" platform/macos/ipmsg-core/upstream-directory.patch
 sources=(MessageCenter Config UserManager UserInfo RecvMessage SendMessage RecvFile RecvAttachment RecvClipboard SendAttachment RetryInfo CryptoManager CryptoCapability RSAPublicKey RefuseInfo DebugLog NSData+IPMessenger NSString+IPMessenger)
 objects=()
 flags=(-arch arm64 -fobjc-arc -mmacosx-version-min=12.0 -I "$stage/src" -I "$root/platform/macos/ipmsg-core" -include "$root/platform/macos/ipmsg-core/CoreNames.h")
@@ -43,6 +45,8 @@ xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/i
 objects+=("$stage/peer-directory.o")
 xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreFileLane.mm -o "$stage/file-lane.o"
 objects+=("$stage/file-lane.o")
+xcrun clang++ "${flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreDirectoryProducer.mm -o "$stage/directory-producer.o"
+objects+=("$stage/directory-producer.o")
 for mode in production test; do
     mode_flags=("${flags[@]}")
     [[ "$mode" != test ]] || mode_flags+=(-DLANTRANS_IPCORE_TESTING)

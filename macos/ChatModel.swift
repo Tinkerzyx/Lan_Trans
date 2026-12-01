@@ -204,6 +204,7 @@ struct ImagePreviewItem: Identifiable {
     }
     var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
+    var canOfferDirectory: Bool { canOfferFile && client.supportsDirectorySend }
     var canOfferImage: Bool { canOfferFile && client.supportsImageSend }
     func captureFileSource() -> FileSourceBinding? {
         guard canOfferFile else { return nil }

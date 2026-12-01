@@ -22,6 +22,9 @@ iconutil -c icns "$output/LanTrans.iconset" -o "$app/Contents/Resources/LanTrans
 cp "$root/upstream/ipmsg-master/readme.txt" "$app/Contents/Resources/IPMessenger-Notice.txt"
 printf 'LanTrans local development build. Upstream BSD license and notices: IPMessenger-Notice.txt.\n' > "$app/Contents/Resources/Notices.txt"
 ditto "$root/upstream/ipmessenger-macos" "$app/Contents/Resources/IPMessenger-macOS-Source"
+mkdir -p "$app/Contents/Resources/IPMessenger-macOS-Source/LanTrans-patches"
+cp "$root/platform/macos/ipmsg-core/upstream-headless.patch" "$root/platform/macos/ipmsg-core/upstream-directory.patch" "$app/Contents/Resources/IPMessenger-macOS-Source/LanTrans-patches/"
+printf 'Build adapters and patch application: https://github.com/Tinkerzyx/Lan_Trans/tree/main/platform/macos/ipmsg-core (development source follows the corresponding Git commit).\n' > "$app/Contents/Resources/IPMessenger-macOS-Source/LanTrans-patches/README.txt"
 # Local ad-hoc signing only; no release, Developer ID or notarization.
 codesign --force --sign - "$app"
 if true; then ditto -c -k --sequesterRsrc --keepParent "$app" "$output/LanTrans-macOS.zip"; fi

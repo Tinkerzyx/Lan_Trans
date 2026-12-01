@@ -26,6 +26,7 @@ assert 'testCheckedContext' not in symbols and 'testFilePrepareError' not in sym
 assert all(helper not in symbols for helper in ('testPauseDrain','testPauseCompletions','testPendingCompletions','testQueuedFileContext'))
 assert info['CFBundleIdentifier']=='com.tinkerzyx.lantrans.dev'
 assert (app/'Contents/Resources/IPMessenger-macOS-Source').is_dir()
+assert (app/'Contents/Resources/IPMessenger-macOS-Source/LanTrans-patches/upstream-directory.patch').read_bytes()==(root/'platform/macos/ipmsg-core/upstream-directory.patch').read_bytes()
 assert 'LT_MSTestCreate' not in symbols
 assert b'--test-store' not in exe.read_bytes() and b'SessionTestConfig' not in exe.read_bytes()
 subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True)

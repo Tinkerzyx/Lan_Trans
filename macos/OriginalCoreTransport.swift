@@ -36,6 +36,7 @@ struct OriginalFileMetadata: Decodable {
 final class SessionTransport: SessionClient {
     var supportsTextSend: Bool { true }
     var supportsImageSend: Bool { false }
+    var supportsDirectorySend: Bool { true }
     var requiresBoundFileSource: Bool { true }
 #if LANTRANS_ORIGINAL_CORE_TEST
     private var filesGeneration: UInt64 = 0

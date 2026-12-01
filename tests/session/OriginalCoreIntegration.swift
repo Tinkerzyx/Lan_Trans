@@ -379,6 +379,25 @@ final class BoundFileClient: SessionClient {
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
   precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasPrefix(".LanTrans-dir-") })
   print("PASS live checked encrypted directory receive: independent fixture tree exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
+  precondition(model.canOfferDirectory && !model.canOfferImage)
+  for encoding in ["base64","hex"] {
+    let name="outgoing-\(encoding)-folder", root=fileRoot.appendingPathComponent(name)
+    try! FileManager.default.createDirectory(at:root.appendingPathComponent("嵌套/empty"),withIntermediateDirectories:true)
+    try! Data("directory fixture".utf8).write(to:root.appendingPathComponent("嵌套/中文17.bin"))
+    try! Data().write(to:root.appendingPathComponent("zero.bin"))
+    try! Data((0..<65537).map {UInt8($0%256)}).write(to:root.appendingPathComponent("multi.bin"))
+    model.offerSelectedFile(root.path,source:model.captureFileSource()!)
+    spin { model.files.contains {$0.name==name && $0.state==4} }
+    let sent=model.files.first {$0.name==name}!;precondition(sent.directory && sent.completed==65554 && sent.total==65554)
+  }
+  let cancelRoot=fileRoot.appendingPathComponent("outgoing-cancel-folder")
+  try! FileManager.default.createDirectory(at:cancelRoot,withIntermediateDirectories:true)
+  try! Data(repeating:0x61,count:32*1024*1024).write(to:cancelRoot.appendingPathComponent("large.bin"))
+  model.offerSelectedFile(cancelRoot.path,source:model.captureFileSource()!)
+  spin { FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("directory-send-started").path) && model.files.last?.state==3 }
+  let cancelling=model.files.last!;signal("directory-send-cancel");model.fileAction(3,card:cancelling)
+  spin { model.files.last?.state==6 }
+  print("PASS checked original directory sender: source-bound folder selection, real traversal/formatter, base64/hex continuous encrypted multichunk trees, active cancellation/join")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

@@ -1611,3 +1611,20 @@ D2D接MacFiles原核编译分支LANTRANS_ORIGINAL_DIRECTORY（仅原核构建定
 定向实际命令：build-ipmsg-core.sh重建退出0（/tmp/d-directory-build.log）；xcrun clang++按check-ipmsg-core.sh新增命令编译DirectorySinkTests并运行退出0；手动按check-original-core-integration.sh的swiftc命令编译ui-integration后，LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d-directory-live.log）。新增独立DirectoryOracle复用FileOracle实际signed/encrypted offer和Windows实际header组成的明确合成树，核0x62真实请求/CTR/17字节/动态进度、EOF截断/取消/context撤销清理/恢复及已有目录不覆盖；不是Windows SendDirFile实际树流。原单文件/checked/H1/聊天流程也通过。D3发送和D4实际双向仍待完成，不加ci:full、不要求Windows小步最终接收。
 
 构建初次遇系统bash空数组在set-u下展开失败，改原核provider统一编译定义LANTRANS_ORIGINAL_DIRECTORY（仅MacFiles消费）后构建通过，无身份runtime覆盖。原92源/Windows产品/版本0.3.4不变，用户三项tests/files既有修改保留不stage。下一直接D3复用原sendDirectory/formatter并接现grant/CTR/取消，D4需要Windows实际目录树流交叉验证；仍以整个D最终SHA集中CI。不合并发行。
+
+
+## D连续开发：D3原目录生产者与发送本地通过（2026-12-01）
+
+继续同一PR110/分支，不因小步CI/审阅停工。D2C/D2D备份完整8dcfe93240f869561c449e6bc48b4e1f8a883b05已上传；Windows必要代码协作D4W已交接Issue109/PR110（标识Tinkerzyx/Lan_Trans::13E2B5D4W::WINDOWS-TREE-INTEROP），实际SendDirFile树流而非重复D1W，Mac独立继续D3。
+
+新增CoreDirectoryProducer，复用原sendDirectory遍历及sendFileHeader编码，headless后的独立upstream-directory.patch只将这三个原方法中的send重定向为LTIPDirectoryWrite；无producer TLS时保留原IPC send行为。生产producer线程用有界1MiB队列，consumer不阻塞poll，停止唤醒/加入producer。子类仅适配源目录fd锚定、regular body读/完整入队、源inode/size/mtime/ctime验证及unsupported节点拒绝；原父目录返回前核目录快照，原冒号转义/UTF8/时间编码保留。源文件夹名与原formatter统一NFC，root名仍绑定已选source；深度32/条目4096、现Stream总64GiB预算保持。原92源未改，新增patch与旧patch随开发包附带。
+
+MacFiles在原核编译路径支持目录source offer FA2、授权请求必须0x62，原grant/双suite认证/连续CTR不另造协议。producer输出同时经过已审Stream验证和body字节统计，发出状态4不称远端落盘确认；cancel/reset同步加入producer。原LanTrans UI新增选择文件夹入口，source snapshot仍绑定context，legacy默认不支持目录发送，图片继续独立false。
+
+定向ProducerTests实际原producer→Sink临时树通过UTF8/嵌套/空/零/冒号/取消/源变化/链接拒绝。真实Swift/Python发送测试base64和hex认证0x62各一棵包含65537字节文件的目录、连续CTR/tree/body逐项核验与one-use replay拒绝；32MiB源活动发送取消/加入通过。之前D2D入向及旧文件/聊天回归也通过（/tmp/d-directory-send-live.log）。导出实际Mac树流tests/protocol/macos-directory-stream-reference.txt，说明/两个SHA256在同目录.md；不是手工拼头/Windows树流。给Windows原decoder消费，无需等用户。
+
+最终本地D检查：check-original-core-integration.sh已退出0（/tmp/d-local-full.log，完整core/新Sink/Producer/实际双向独立peer/旧checked/H1/聊天）；check-original-core-window.sh退出0（/tmp/d-window.log）。生产包/legacy基线正在检查，最终结果见追加。用户原三项tests/files未改写不stage，工作区legacy测试使用这些既有改动，不冒称新fixture云端覆盖；原Windows产品/版本0.3.4保持，无生产Store/客户端/当前LAN/用户文件操作。
+
+D2/D3已完成本机实现和定向回归，D4实际Windows树流交叉核验尚缺对端代码/fixture。PR110保持draft/无ci:full，只更新备份与必要D4W协作；收到对端实际树流后继续D4并在整个D收口时才集中双端CI/Windows审阅，不自动合并发行。B4F/图片/实体目录联测/12E2/13F与历史准备态/last-card保持，不因合成/loopback宣称实体验收。
+
+最终本地结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/d-local-full.log）；`bash tools/check-original-core-window.sh`退出0（/tmp/d-window.log）；`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/d-production.log、package.log，含新增原patch随包）；`bash tools/build-macos-app.sh test`、同Python前缀`bash tools/check-macos-files.sh`及`bash tools/check-macos-images.sh`均退出0（/tmp/d-legacy-build.log、legacy-files.log、legacy-images.log）。legacy测试基于用户三项既有未提交fixture，保持不stage，不把工作区测试结果等同干净CI覆盖。未复现旧准备态/last-card偶发，不宣称根因已修。diff --check通过。D4W尚待Windows实际树流/原decoder反馈，当前不加ci:full。

@@ -1,0 +1,37 @@
+--- a/MessageCenter.m
++++ b/MessageCenter.m
+@@ -10,6 +10,7 @@
+ #import <Cocoa/Cocoa.h>
+ 
+ #import "MessageCenter.h"
++#include "CoreDirectoryWriter.h"
+ #import "CoreHost.h"
+ #include <fcntl.h>
+ #import "Config.h"
+@@ -2653,7 +2654,7 @@
+ 
+ 	// 親ディレクトリ復帰ヘッダ送信
+ 	const char* dat = "000B:.:0:3:";	// IPMSG_FILE_RETPARENT = 0x3
+-	if (send(sock, dat, strlen(dat), 0) < 0) {
++	if (LTIPDirectoryWrite(sock, dat, strlen(dat), 0) < 0) {
+ 		ERR(@"to parent header send error(%s,%@)", dat, path);
+ 		return NO;
+ 	}
+@@ -2684,7 +2685,7 @@
+ 	NSData*		dat	= [dh2 dataUsingUTF8:utf8 nullTerminate:NO];
+ 
+ 	// ファイルヘッダ送信
+-	if (send(sock, dat.bytes, dat.length, 0) < 0) {
++	if (LTIPDirectoryWrite(sock, dat.bytes, dat.length, 0) < 0) {
+ 		ERR(@"header send error(%@)", dh2);
+ 		return NO;
+ 	}
+@@ -2720,7 +2721,7 @@
+ 			break;
+ 		}
+ 		// データ送信
+-		if (send(sock, data.bytes, data.length, 0) < 0) {
++		if (LTIPDirectoryWrite(sock, data.bytes, data.length, 0) < 0) {
+ 			ERR(@"sendFileData:Send Error(path=%@)", path);
+ 			[fileHandle closeFile];
+ 			return NO;

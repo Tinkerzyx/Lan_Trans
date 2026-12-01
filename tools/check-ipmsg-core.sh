@@ -125,3 +125,9 @@ xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -We
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/directory-sink-test
 build/ipmsg-core/directory-sink-test
+
+xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -I platform/macos/ipmsg-core tests/ipmsg-core/DirectoryProducerTests.cpp \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/directory-producer-test
+build/ipmsg-core/directory-producer-test

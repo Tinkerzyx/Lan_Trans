@@ -1,17 +1,18 @@
 """Independent directory receive peer: actual Windows header fixture composition.
 Not a claim that Windows SendDirFile ran this tree. Only isolated loopback data.
 """
-import socket,time
+import socket,time,os
 from pathlib import Path
 from OriginalCoreFileOracle import FileOracle
 from ChatPeerTests import LOCAL,open_envelope,parse,Cipher,algorithms,modes
+from OriginalCoreLegacyFileOracle import LegacyFileOracle
 class DirectoryOracle(FileOracle):
  directory=True
  names=['目录 资料 👋']*5
  triggers=['directory-start','directory-saved','directory-truncated','directory-cancelled','directory-recovered']
  def __init__(self,peer,root,server):
   self.peer,self.root,self.server=peer,root,server
-  self.stage=-1;self.wire=None;self.last_send=0;self.connection=None;self.requests=0;self.offline=False;self.revoked=False;self.restored=False
+  self.stage=-1;self.wire=None;self.last_send=0;self.connection=None;self.requests=0;self.offline=False;self.revoked=False;self.restored=False;self.downloaded=set()
   fields={}
   for line in (Path(__file__).parents[1]/'protocol/directory-header-reference.txt').read_text().splitlines():
    if line and not line.startswith('#'):
@@ -55,3 +56,41 @@ class DirectoryOracle(FileOracle):
   else:connection.setblocking(False);self.connection=connection
  def close(self):
   if self.connection is not None:self.connection.close()
+
+ def download(self,offer):
+  raw=offer[b'FILE'];colon=raw.index(b':');item=dict(parse(b'IP2:'+raw[:colon]+b':'+raw[colon+1:]+b':Z'))
+  name=item[b'FN'].decode()
+  if not name.startswith('outgoing-') or name in self.downloaded:return
+  assert int(item[b'FA'],16)==2 and int(item[b'FS'],16)==0
+  encoding='hex' if 'hex' in name else 'base64';packet=930000+len(self.downloaded);key=os.urandom(32)
+  body=f"{int(offer[b'PKT'],16):x}:{int(item[b'FI'],16):x}:900000:{key.hex()}:{packet:x}".encode()
+  legacy=LegacyFileOracle(self.peer);request=legacy.request(body,packet,0x62,encoding)
+  decoder=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).decryptor()
+  with socket.create_connection(self.peer.target,timeout=3) as connection:
+   connection.settimeout(5);connection.sendall(request)
+   def read(n):return decoder.update(legacy.read(connection,n))
+   if 'cancel' in name:
+    prefix=read(4);length=int(prefix,16);read(length-4)
+    (self.root/'directory-send-started').touch();end=time.monotonic()+5
+    while not (self.root/'directory-send-cancel').exists():
+     assert time.monotonic()<end;time.sleep(.01)
+    while connection.recv(32768):pass
+   else:
+    stack=[];files={};empty=False
+    while True:
+     prefix=read(4);length=int(prefix,16);assert 8<=length<=8192
+     header=(prefix+read(length-4)).decode('utf8').split(':');n,size,kind=header[1],int(header[2],16),int(header[3],16)&255
+     if kind==2:
+      if not stack:assert n==name
+      stack.append(n)
+      if n=='empty':empty=True
+     elif kind==3:
+      assert n=='.' and size==0 and stack;stack.pop()
+      if not stack:break
+     else:
+      assert kind==1 and stack;files[tuple(stack[1:]+[n])]=read(size)
+    assert connection.recv(1)==b''
+    assert files=={('嵌套','中文17.bin'):b'directory fixture',('zero.bin',):b'',('multi.bin',):bytes(i%256 for i in range(65537))} and empty
+  legacy.rejected(request)
+  self.downloaded.add(name)
+  print(f'PASS actual original directory producer -> authenticated {encoding} continuous CTR, tree/body parsing and replay refusal: {name}',flush=True)

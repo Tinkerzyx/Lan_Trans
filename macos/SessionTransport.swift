@@ -61,6 +61,7 @@ protocol SessionClient: AnyObject {
     var reportURL: URL { get }
     var supportsTextSend: Bool { get }
     var supportsImageSend: Bool { get }
+    var supportsDirectorySend: Bool { get }
     var requiresBoundFileSource: Bool { get }
     func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
@@ -81,6 +82,7 @@ extension SessionClient {
     func trust(_ offer: TrustOffer, accept: Bool) { trust(offer.generation, accept: accept) }
     var supportsTextSend: Bool { true }
     var supportsImageSend: Bool { true }
+    var supportsDirectorySend: Bool { false }
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }
 }
 #if !LANTRANS_ORIGINAL_CORE

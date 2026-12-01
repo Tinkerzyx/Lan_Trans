@@ -19,6 +19,10 @@ int main(){
   auto target=root/("saved-"+std::to_string(width));lt_directory::Sink sink(target.string(),"目录 资料 👋");assert(feed(sink,tree,width));assert(!fs::exists(target));assert(sink.finish()&&sink.committed()&&sink.finish());
   assert(read(target/"嵌套"/"中文 文件.bin")=="directory fixture");assert(fs::file_size(target/"嵌套"/"zero.bin")==0&&fs::is_empty(target/"空目录"));clean(root);
  }
+ // Fixed actual original Mac producer export, independently replayed to disk.
+ {std::ifstream capture("tests/protocol/macos-directory-stream-reference.txt");assert(capture);std::string row;Bytes actual;while(std::getline(capture,row)){if(row.empty()||row[0]=='#')continue;auto sep=row.find(' ');assert(row.substr(0,sep)=="tree.stream");for(size_t i=sep+1;i<row.size();i+=2)actual.push_back(uint8_t(std::stoul(row.substr(i,2),nullptr,16)));}assert(!actual.empty());
+  auto target=root/"mac-export";lt_directory::Sink sink(target.string(),"目录 资料 👋");assert(feed(sink,actual,3)&&sink.finish());assert(read(target/"嵌套"/"中文 文件.bin")=="directory fixture"&&read(target/"a_b.bin")=="colon"&&fs::is_empty(target/"嵌套"/"empty")&&fs::file_size(target/"zero.bin")==0);clean(root);
+ }
  // Existing directories, files and symlink targets are never replaced.
  auto existing=root/"existing";fs::create_directory(existing);std::ofstream(existing/"keep")<<"sentinel";
  for(auto target:{existing,existing/"keep"}){bool rejected=false;try{lt_directory::Sink sink(target.string(),"目录 资料 👋");}catch(...){rejected=true;}assert(rejected&&read(existing/"keep")=="sentinel");}clean(root);
