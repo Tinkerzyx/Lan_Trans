@@ -41,7 +41,7 @@ NSArray<NSDictionary *> *LTIPBroadcastEndpoints(void) {
     int fd=socket(AF_INET,SOCK_STREAM,0);if(fd<0)return LT_IC_ERROR;
     int result=LT_IC_ERROR,yes=1,flags=fcntl(fd,F_GETFL,0),df=fcntl(fd,F_GETFD,0);
     if(fd>=FD_SETSIZE){result=LT_IC_LIMIT;goto cleanup;}
-    if(flags<0||df<0||fcntl(fd,F_SETFL,flags|O_NONBLOCK)<0||fcntl(fd,F_SETFD,df|FD_CLOEXEC)<0||setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&yes,sizeof(yes))<0)goto cleanup;
+    if(flags<0||df<0||fcntl(fd,F_SETFL,flags|O_NONBLOCK)<0||fcntl(fd,F_SETFD,df|FD_CLOEXEC)<0||setsockopt(fd,SOL_SOCKET,SO_NOSIGPIPE,&yes,sizeof(yes))<0||setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof(yes))<0)goto cleanup;
     struct sockaddr_in local={0};local.sin_family=AF_INET;local.sin_addr.s_addr=address;local.sin_port=htons(port);
     if(bind(fd,(struct sockaddr *)&local,sizeof(local))<0){if(errno==EADDRINUSE)result=LT_IC_BUSY;goto cleanup;}
     if(listen(fd,4)<0)goto cleanup;

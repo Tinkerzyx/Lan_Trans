@@ -44,6 +44,11 @@ int main(){@autoreleasepool{
   fileHost.cancel();}
  assert(fcntl(engine.tcpSocket,F_GETFD,0)>=0); // File Engine borrowed, never closes original listener.
  LT_ICFileKeysFree(keys);assert(!LT_ICProvidersFileKeys(providers,bytes,68,der.data(),uint32_t(der.size()),&keys)&&LT_ICFileOwnKey(keys)==own);LT_ICFileKeysFree(keys);
- int oldFD=engine.tcpSocket;[engine shutdownServer];assert(engine.tcpSocket==-1&&fcntl(oldFD,F_GETFD,0)<0&&errno==EBADF);int proof=socket(AF_INET,SOCK_STREAM,0);assert(proof>=0&&connect(proof,(sockaddr*)&address,sizeof(address))<0&&errno==ECONNREFUSED);close(proof);LT_ICProvidersFree(providers);std::filesystem::remove_all(root);
+ int oldFD=engine.tcpSocket;[engine shutdownServer];assert(engine.tcpSocket==-1&&fcntl(oldFD,F_GETFD,0)<0&&errno==EBADF);int proof=socket(AF_INET,SOCK_STREAM,0);assert(proof>=0&&connect(proof,(sockaddr*)&address,sizeof(address))<0&&errno==ECONNREFUSED);close(proof);
+ MessageCenter *fresh=[MessageCenter new];fresh.lt_runtime=[[LTIPRuntime alloc]initWithHost:host generation:2];uint16_t rebound=0;
+ assert(![fresh lt_bindTCPAddress:htonl(INADDR_LOOPBACK) port:port boundPort:&rebound]&&rebound==port);
+ MessageCenter *contender=[MessageCenter new];contender.lt_runtime=[[LTIPRuntime alloc]initWithHost:host generation:3];uint16_t denied=999;
+ assert([contender lt_bindTCPAddress:htonl(INADDR_LOOPBACK) port:port boundPort:&denied]==LT_IC_BUSY&&!denied);
+ [contender shutdownServer];[fresh shutdownServer];LT_ICProvidersFree(providers);std::filesystem::remove_all(root);
  std::cout<<"PASS B5B1 original TCP bind/retry/exclusive ownership, pinned same-Store file key lease, single context, borrowed listener/no-offer rejection, cancel/join before listener/key release; loopback only\n";
 }return 0;}
