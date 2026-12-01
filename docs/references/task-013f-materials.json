@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "reviewedHead": "2ae7981c097b6f8d34f9ea0022d49ca7640734e9",
+  "ciCheckout": "e0607bf132aaca5bd3343311afed5f72a02de5b3",
+  "identicalTree": "b0690795586e8c626f1660c2b524d7c452a0a8aa",
+  "run": 46743417197,
+  "attempt": 2,
+  "version": "0.3.4",
+  "artifacts": {
+    "mac": 15540671180,
+    "windowsGui": 15540450707
+  },
+  "files": [
+    {
+      "path": "tests/fixtures/task13f/source.bmp",
+      "bytes": 24714,
+      "sha256": "ea71c9e916f1377cf2820ae027975503d5ebc705adba3abea09c6ee199685849"
+    },
+    {
+      "path": "tests/fixtures/task13f/source.gif",
+      "bytes": 250,
+      "sha256": "7cb1fb884953654c011a7c362000443471f75b8526002c3a2d0699e394cf11f8"
+    },
+    {
+      "path": "tests/fixtures/task13f/source.jpg",
+      "bytes": 1756,
+      "sha256": "399153c2f54721acf4e1d7edbb4732c99d9afd3f46a0a67740b64b130bfad736"
+    },
+    {
+      "path": "tests/fixtures/task13f/source.png",
+      "bytes": 478,
+      "sha256": "70784cec87a89e1977746ba3223ed52442446a717bbca1ceb6b0844bce8b8f96"
+    }
+  ],
+  "macZip": {
+    "bytes": 4268154,
+    "sha256": "96d78c28e1caa4c0c5772563300950b140ce57be26ef0f794b81bbe65528c438"
+  },
+  "macExecutable": {
+    "bytes": 2969280,
+    "sha256": "d1bb77c057c4b258acecfeefcb596375bdfd6b06c15b7a685cc817f7bcae599f"
+  },
+  "windowsExecutable": {
+    "bytes": 4249600,
+    "sha256": "63c185b88ec1dfe25e0f561c5954ffc78fff6fcc123fd0b3eab7f26bafa4baae"
+  }
+}
