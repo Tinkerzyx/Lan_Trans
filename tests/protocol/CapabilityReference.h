@@ -1,0 +1,50 @@
+// TEST ONLY: public fixture keys and production encoders; never sends packets.
+static void capabilityReference(const Fields &keys, const char *path) {
+    Context sender(keys.at("sender.private_blob")), recipient(keys.at("recipient.private_blob"));
+    for(auto *c:{&sender,&recipient}) {
+        c->cfg.pub[KEY_1024].SetCapa(IPMSG_RSA_1024|IPMSG_BLOWFISH_128|IPMSG_PACKETNO_IV|IPMSG_ENCODE_BASE64);
+        c->cfg.pub[KEY_2048].SetCapa(IPMSG_RSA_2048|IPMSG_AES_256|IPMSG_SIGN_SHA1|IPMSG_SIGN_SHA256|IPMSG_PACKETNO_IV|IPMSG_NOENC_FILEBODY|IPMSG_ENCODE_BASE64);
+    }
+    require(sender.cfg.GetCapa()==0x65920006,"SetupRSAKey capability model changed");
+    std::ofstream out(path,std::ios::binary);require(bool(out),"Open capability vectors");
+    out<<"# Public TEST keys; in-memory production encoders, NOT a capture.\n";
+    auto text=[&](const std::string &name,const std::string &value){emit(out,name,Bytes(value.begin(),value.end()));};
+    text("local.capa","65920006");
+    // Same body formatting as TMainWin::MsgGetPubKey; no Send()/window invocation.
+    char answer[1024];sprintf(answer,"%X:%X-",sender.cfg.GetCapa(),sender.cfg.pub[KEY_2048].Exponent());
+    bin2hexstr_revendian(sender.cfg.pub[KEY_2048].Key(),sender.cfg.pub[KEY_2048].KeyLen(),answer+strlen(answer));
+    text("v1.answer-body",answer);
+    struct Cleanup { ~Cleanup(){MsgMng::WSockCleanup();} } cleanup;
+    MsgMng a(Addr("127.0.0.1"),0,&sender.cfg),b(Addr("127.0.0.1"),0,&recipient.cfg);
+    require(a.GetStatus()&&b.GetStatus(),"Isolated loopback encoder contexts");
+    auto signedMessage=message(false);require(a.SignIPDict(&signedMessage),"Production signed EC");
+    emit(out,"modern.signed",pack(signedMessage));
+    IPDict envelope;require(a.EncIPDict(&signedMessage,&recipient.cfg.pub[KEY_2048],&envelope),"Production modern EF");
+    emit(out,"modern.envelope",pack(envelope));
+    sender.cfg.priorityHosts.Enable(THosts::NAME,true);recipient.cfg.priorityHosts.Enable(THosts::NAME,true);
+    auto local=MsgMng::GetLocalHost();
+    strncpyz(local->u.userName,("LT3-"+std::string(64,'a')).c_str(),sizeof(local->u.userName));
+    strncpyz(local->u.hostName,"CAPABILITY-TEST",sizeof(local->u.hostName));
+    auto peer=new Host;peer->hostSub=*local;
+    strncpyz(peer->hostSub.u.userName,("LT3-"+std::string(64,'b')).c_str(),sizeof(peer->hostSub.u.userName));
+    peer->pubKey=recipient.cfg.pub[KEY_2048];require(sender.cfg.priorityHosts.AddHost(peer),"Test recipient cache");
+    auto verifier=new Host;verifier->hostSub=*local;verifier->pubKey=sender.cfg.pub[KEY_2048];
+    require(recipient.cfg.priorityHosts.AddHost(verifier),"Test signing cache");
+    for(bool base64:{true,false}) for(ULONG mode:{ULONG(IPMSG_GETFILEDATA),ULONG(IPMSG_GETDIRFILES)}) {
+        peer->pubKey.SetCapa(recipient.cfg.pub[KEY_2048].Capa() & (base64?~0:~IPMSG_ENCODE_BASE64));
+        const ULONG packet=0x12345678;
+        const std::string body=std::string("34567890:123:")+(mode==IPMSG_GETFILEDATA?"0:":"")+"900000:"+std::string(64,'0')+":12345678";
+        std::vector<char> input(body.begin(),body.end());input.push_back(0);
+        Bytes storage(MsgMng::RECV_REQUEST_CAPACITY);int n=0;
+        require(a.MakeRecvPacket(peer,packet,mode|IPMSG_UTF8OPT|IPMSG_ENCRYPTOPT|IPMSG_ENCFILEOPT,input.data(),reinterpret_cast<char*>(storage.data()),storage.size(),&n),"Production file request");
+        storage.resize(n);
+        const std::string prefix=std::string(base64?"base64.":"hex.")+(mode==IPMSG_GETFILEDATA?"60.":"62.");
+        emit(out,prefix+"wire",storage);text(prefix+"body",body);
+        auto copy=storage;MsgBuf decoded;require(b.ResolveMsg(reinterpret_cast<char*>(copy.data()),n,&decoded),"Parse request");
+        decoded.hostSub.addr=verifier->hostSub.addr;decoded.hostSub.portNo=verifier->hostSub.portNo;
+        UINT capa=0,log=0;require(b.DecryptMsg(&decoded,&capa,&log)&&(log&LOG_SIGN2_OK),"Production request signature/decrypt");
+        require(capa==(base64?0x41900004u:0x40900004u)&&std::string(decoded.msgBuf.s())==body,"Request suite/body");
+    }
+    out.flush();require(bool(out),"Write vectors");
+    std::cout<<"PASS capability EC/EF and four production file request vectors; no packets sent\n";
+}
