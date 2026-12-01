@@ -72,6 +72,18 @@ int32_t LT_ICSendTextTo(LT_IPCore *,const uint8_t *peer,uint32_t peer_length,
    peer span is exact68-byte identity. Queueing is not delivery. */
 int32_t LT_ICSendTextTracked(LT_IPCore *,const uint8_t *,uint32_t,const uint8_t *,uint32_t,uint32_t *packet);
 int32_t LT_ICStart(LT_IPCore *core);
+/* Experimental local file control. generation is from LT_ICGetState (not a UI
+   generation), peer exact68-byte currently configured identity. One file peer
+   per running handle. Enable prepares TCP only; does NOT advertise/establish
+   remote file capability. Caller must negotiate before user-facing activation.
+   operation1=offer regular file (transfer must0; allocates nonreused low63 ID),
+   2=save incoming,3=cancel,4=reject. Save/reject bind the published pending offer.
+   Path explicit UTF8 <=4096, no NUL; only1/2 use path. Never overwrites targets.
+   Completion is asynchronous FILE_EVENT, OK means queued, not transferred.
+   Output transfer is cleared on failure; incoming high-bit IDs remain uint64. */
+int32_t LT_ICFilesEnable(LT_IPCore *,uint64_t,const uint8_t *,uint32_t);
+int32_t LT_ICFileCommand(LT_IPCore *,uint64_t,const uint8_t *,uint32_t,uint32_t,
+    uint64_t,const uint8_t *,uint32_t,uint64_t *result_transfer);
 /* Unauthenticated discovery presence, independent of explicit trust/Chat state.
    At most512 records. Arrays are length-delimited UTF8/ASCII without NUL.
    flags: online=1, away=2, configured=4 (not an authentication claim).

@@ -11,6 +11,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  std::unique_ptr<lt_files::Engine> _engine;
  id<LTIPCoreHost> _host;
  NSString *_peer;
+ uint64_t _currentTransfer;uint32_t _state,_direction;
 }
 @end
 @implementation LTIPFileLane
@@ -30,6 +31,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
 - (int32_t)command:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {
  if(!_engine||_bridge->stopping())return LT_IC_NOT_READY;
  if(operation<1||operation>4||!transfer||(operation==1&&transfer>=(uint64_t(1)<<63))||path.length>4096)return LT_IC_ARGUMENT;
+ if(operation>1&&(_currentTransfer!=transfer||_state>=4||(operation==2&&(_direction!=0||_state!=2))||(operation==4&&(_direction!=0||_state!=2))))return LT_IC_NOT_READY;
  if((operation<=2&&(!path.length||memchr(path.bytes,0,path.length)))||(operation>2&&path.length))return LT_IC_ARGUMENT;
  try {
  using C=lt_session::Command;
@@ -44,6 +46,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  while(count++<128&&_bridge->take(event)){
   NSString *name=event.name.empty()?@"":[[NSString alloc]initWithBytes:event.name.data() length:event.name.size() encoding:NSUTF8StringEncoding];
   if(!name){_bridge->cancel();return LT_IC_ERROR;}
+  if(event.state==1||event.state==2||event.id==_currentTransfer){_currentTransfer=event.id;_state=event.state;_direction=event.direction;}
   NSDictionary *info=@{@"generation":[NSString stringWithFormat:@"%llu",(unsigned long long)event.generation],@"transfer":[NSString stringWithFormat:@"%llu",(unsigned long long)event.id],@"total":[NSString stringWithFormat:@"%llu",(unsigned long long)event.total],@"completed":[NSString stringWithFormat:@"%llu",(unsigned long long)event.done],@"state":@(event.state),@"direction":@(event.direction),@"attribute":@(event.attribute),@"error":@(event.error),@"name":name};
   if([_host respondsToSelector:@selector(coreFileEvent:peer:)])[_host coreFileEvent:info peer:_peer];
  }
