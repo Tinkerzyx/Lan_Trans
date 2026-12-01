@@ -64,7 +64,7 @@ final class BoundFileClient: SessionClient {
   let oldPanel=boundModel.files.last!, oldCalls=fixtureClient.calls.count, oldSources=fixtureClient.sources.count
   let contextB=FileSourceBinding(generation:1,nativeGeneration:18,peer:boundPeer,context:42)
   boundModel.apply(SessionEvent(fileSourceBinding:contextB,generation:1,kind:13))
-  precondition(boundModel.files.isEmpty && !boundModel.fileSubmitting)
+  precondition(boundModel.files.isEmpty && !boundModel.fileSubmitting && boundModel.fileContextNotice != nil)
   // Already queued old event arrives after replacement Ready.
   boundModel.apply(SessionEvent(fileBinding:cardA,generation:1,kind:11,peerID:boundPeer,transfer:99,total:17,fileState:2))
   precondition(boundModel.files.isEmpty)
@@ -476,6 +476,9 @@ final class BoundFileClient: SessionClient {
     precondition(model.files.count==count && model.error != nil)
   }
   print("PASS checked real PNG/JPEG/GIF/BMP encrypted receive exact bytes/explicit Save/bounded preview and base64+hex sender bytes/replay refusal")
+  var diagnosticReport:String?=nil;client.report {diagnosticReport=$0};spin {diagnosticReport != nil}
+  precondition(diagnosticReport!.contains("file_request_authorized=") && diagnosticReport!.contains("file_request_rejected=") && diagnosticReport!.contains("file_body_started="))
+  precondition(!diagnosticReport!.contains("image-out-") && !diagnosticReport!.contains(fileRoot.path))
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

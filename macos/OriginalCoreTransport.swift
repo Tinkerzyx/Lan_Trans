@@ -66,7 +66,7 @@ final class SessionTransport: SessionClient {
     private var lastDiagnostic = ""
     // Fixed local categories only; no endpoints, paths, file bodies or key data.
     private var fileContextReasons: [String: UInt32] = [:]
-    private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed"]
+    private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed", "file_request_accepted", "file_request_complete", "file_request_authorized", "file_request_rejected", "file_body_started", "file_transfer_failed", "file_transfer_sent", "file_transfer_saved"]
     private func emit(_ event: SessionEvent) {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }
@@ -213,7 +213,7 @@ final class SessionTransport: SessionClient {
                 emit(SessionEvent(generation: generation, kind: code == "chat_delivered" ? 7 : 8, packet: packet, peerID: peer))
             } else {
                 lastDiagnostic = code
-                if contextReasonNames.contains(code) { let previous = fileContextReasons[code, default: 0]; fileContextReasons[code] = previous == UInt32.max ? previous : previous + 1 }
+                if contextReasonNames.contains(code) { let previous = fileContextReasons[code, default: 0]; fileContextReasons[code] = previous > UInt32.max - (UInt32(text) ?? 1) ? UInt32.max : previous + (UInt32(text) ?? 1) }
             }
         }
         var state = LT_ICState()
@@ -411,7 +411,7 @@ final class SessionTransport: SessionClient {
             let code = LT_ICGetState(handle, &state)
             _ = LT_ICGetReceiveStats(handle, &stats)
             let reasons = fileContextReasons.keys.sorted().map { "\($0)=\(fileContextReasons[$0]!)" }.joined(separator: "\n")
-            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件上下文撤销分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
+            let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件连接与请求分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
             DispatchQueue.main.async { completion(text) }
         }
     }

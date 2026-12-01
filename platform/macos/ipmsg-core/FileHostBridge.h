@@ -1,6 +1,7 @@
 #pragma once
 #include "../MacFiles.h"
 #include <atomic>
+#include <array>
 #include <deque>
 #include <mutex>
 #include <stdexcept>
@@ -23,6 +24,7 @@ class CoreFileHost final:public Host {
  std::atomic<uint64_t> next{1};
  std::mutex mutex;
  std::deque<CoreFileEvent> events;
+ std::array<uint32_t,DiagnosticCount> diagnosticCounts{};
  uint64_t activeTransfer=0,offerEpoch=0;uint32_t activeOffer=0;bool offerValid=false;
  size_t bytes=0,wireBytes=0;
  std::deque<CoreFileDatagram> wires;
@@ -57,6 +59,8 @@ public:
  // Hold the same lock through bounded nonblocking send: terminal state cannot be
  // published between lease validation and that send. Never calls back to actor.
  template<class Send> bool sendCurrent(uint64_t transfer,uint32_t offer,uint64_t epoch,Send send){std::lock_guard<std::mutex> lock(mutex);if(!current(transfer,offer,epoch))return false;send();return true;}
+ void diagnostic(uint32_t category)override{std::lock_guard<std::mutex> lock(mutex);if(!closed&&category<DiagnosticCount&&diagnosticCounts[category]!=UINT32_MAX)++diagnosticCounts[category];}
+ std::array<uint32_t,DiagnosticCount> takeDiagnostics(){std::lock_guard<std::mutex> lock(mutex);auto out=diagnosticCounts;diagnosticCounts.fill(0);return out;}
  bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t n,int32_t code,uint32_t attr)override{
   std::lock_guard<std::mutex> lock(mutex);
   if(closed)return false;

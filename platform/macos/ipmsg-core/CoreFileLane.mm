@@ -40,8 +40,15 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  _engine->command(command,fileNow());return _bridge->stopping()?LT_IC_LIMIT:LT_IC_OK;
  }catch(...){_bridge->cancel();return LT_IC_ERROR;}
 }
+- (void)reportDiagnostics {
+ if(!_bridge)return;
+ auto counts=_bridge->takeDiagnostics();
+ static NSString *const codes[]={@"file_request_accepted",@"file_request_complete",@"file_request_authorized",@"file_request_rejected",@"file_body_started",@"file_transfer_failed",@"file_transfer_sent",@"file_transfer_saved"};
+ for(unsigned i=0;i<lt_files::DiagnosticCount;i++)if(counts[i])[_host coreReport:codes[i] text:[NSString stringWithFormat:@"%u",counts[i]]];
+}
 - (int32_t)tick {
  if(!_engine)return LT_IC_NOT_READY;
+ [self reportDiagnostics];
  lt_files::CoreFileEvent event{};unsigned count=0;
  while(count++<128&&_bridge->take(event)){
   NSString *name=event.name.empty()?@"":[[NSString alloc]initWithBytes:event.name.data() length:event.name.size() encoding:NSUTF8StringEncoding];
@@ -63,5 +70,5 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  if(!_engine)return NO;
  return _bridge->sendCurrent([wire[@"transfer"]unsignedLongLongValue],[wire[@"offer"]unsignedIntValue],[wire[@"epoch"]unsignedLongLongValue],[&]{send();});
 }
-- (void)stop {if(_bridge)_bridge->cancel();_engine.reset();_bridge.reset();LT_ICFileKeysFree(_keys);_keys=nullptr;_host=nil;}
+- (void)stop {if(_bridge)_bridge->cancel();_engine.reset();[self reportDiagnostics];_bridge.reset();LT_ICFileKeysFree(_keys);_keys=nullptr;_host=nil;}
 @end

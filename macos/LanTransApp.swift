@@ -125,6 +125,7 @@ struct ChatWindow: View {
                 VStack(spacing: 10) {
                     TextEditor(text: $model.draft).font(.body).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
                     HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                if let notice = model.fileContextNotice { Text(notice).font(.caption).foregroundColor(.orange) }
                 Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "每次传输一份附件；可继续文字聊天" : (model.canOfferImage ? "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件" : (model.canOfferDirectory ? "文件/文件夹 ≤64 GiB · 不覆盖现存目标" : "普通文件 ≤64 GiB · 不覆盖现存文件"))).font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
@@ -142,7 +143,7 @@ struct ChatWindow: View {
     }
     private func chooseFile() {
         guard let source = model.captureFileSource() else { return }
-        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
+        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.allowedContentTypes = []; panel.treatsFilePackagesAsDirectories = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.offerSelectedFile(url.path, source: source) }
     }
     private func chooseDirectory() {

@@ -112,7 +112,7 @@ LT_FRequest request(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
 }
 }
 struct Engine::State {
- Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool ownsListener=true,supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
+ Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool bodyStarted=false,ownsListener=true,supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  std::unique_ptr<lt_directory::Sink> directorySink;
  std::unique_ptr<lt_directory::Producer> directoryProducer;
@@ -134,8 +134,8 @@ struct Engine::State {
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  directorySink.reset();directoryProducer.reset();directoryStream.reset();directorySource.clear();
 #endif
- LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
- void terminal(uint32_t status,int code=0){event(status,code);reset();}
+ LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
+ void terminal(uint32_t status,int code=0){if(status==7)host.diagnostic(TransferFailed);else if(status==4)host.diagnostic(TransferSent);else if(status==5)host.diagnostic(TransferSaved);event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
  bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
  void cipher(const uint8_t key[32],uint32_t packet){uint8_t iv[16]={};auto text=std::to_string(packet);std::memcpy(iv,text.data(),text.size());ok(LT_MacFileCtrCreate(key,iv,&ctr));}
@@ -296,10 +296,12 @@ struct Engine::State {
  std::vector<uint32_t> recent;
  void ack(uint32_t pkt){auto s="1:"+std::to_string(randomPacket())+":"+local+":LanTrans-Mac:33:"+std::to_string(pkt);Bytes b(s.begin(),s.end());b.push_back(0);sendUDP(b);}
  void authorize(uint64_t now) {
+    host.diagnostic(RequestComplete);
     auto authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer);
     need(id&&!receiving&&file>=0&&!streaming);
     need(!isDirectory()||authenticated.mode==0x62,3);
     ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation(),id,now));
+    host.diagnostic(RequestAuthorized);
     cipher(authenticated.key,authenticated.packet);
     lt_crypto::wipe(authenticated.key,32);
     input.clear();
@@ -327,7 +329,7 @@ struct Engine::State {
  void progress(uint64_t now){if(now>=lastProgress+100){event(3,0);lastProgress=now;}}
  void commit(){need(fsync(file)==0,4);struct stat a={},b={};need(!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&S_ISREG(b.st_mode)&&a.st_ino==b.st_ino&&a.st_dev==b.st_dev,4);need(!linkat(dir,tempName.c_str(),dir,finalName.c_str(),0),4);cleanupPart();terminal(5);}
  void tick(uint64_t now){
-  if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr)close(accepted);else{tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
+  if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr)close(accepted);else{host.diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
   if(!id)return;
   try{
    if(now-created>=120000||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
@@ -336,8 +338,8 @@ struct Engine::State {
    if(streaming)progress(now);
    fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);need(selected>=0||errno==EINTR,2);if(selected<=0)return;
    if(connecting){if(!FD_ISSET(tcp,&wr))return;int error=0;socklen_t size=sizeof(error);need(!getsockopt(tcp,SOL_SOCKET,SO_ERROR,&error,&size)&&!error,2);connecting=false;lastIO=now;}
-   if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
-   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
+   if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){host.diagnostic(RequestRejected);if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
+   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;host.diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
    if(!output.empty())return;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    if(receiving&&directorySink){

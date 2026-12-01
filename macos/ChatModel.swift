@@ -47,6 +47,7 @@ struct ImagePreviewItem: Identifiable {
 @MainActor final class ChatModel: ObservableObject {
     @Published private(set) var previews: [String: ImagePreviewItem] = [:]
     @Published private(set) var previewNotes: [String: String] = [:]
+    @Published private(set) var fileContextNotice: String?
     @Published var expandedPreview: ImagePreviewItem?
     private var previewOrder: [String] = []
     private(set) var previewBytes = 0
@@ -185,6 +186,7 @@ struct ImagePreviewItem: Identifiable {
         // Remove old cards before admitting reused transfer IDs in a new context.
         // Captured panels retain their immutable old binding and cannot act anew.
         if fileSourceBinding?.context != nil && fileSourceBinding?.context != 0 {
+            if files.contains(where: { $0.active }) { fileContextNotice = "连接信息已变化，原文件传输已终止。请先核对诊断，不要重复发送。" }
             clearPreviews(); files.removeAll()
         }
         fileSourceBinding = nil; fileSupported = false; fileSubmitting = false

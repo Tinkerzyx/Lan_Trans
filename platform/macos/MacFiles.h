@@ -7,8 +7,10 @@ namespace lt_session {struct Worker;}
 #include <memory>
 namespace lt_files {
 // Internal C++ host seam, never a public C ABI. Host and keys outlive Engine.
+enum Diagnostic : uint32_t { RequestAccepted, RequestComplete, RequestAuthorized, RequestRejected, BodyStarted, TransferFailed, TransferSent, TransferSaved, DiagnosticCount };
 struct Host {
  virtual ~Host()=default;
+ virtual void diagnostic(uint32_t) {}
  virtual bool stopping() const=0;
  virtual void fail()=0;
  virtual uint64_t generation() const=0;

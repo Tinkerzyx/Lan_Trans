@@ -7,6 +7,11 @@
 using namespace lt_files;
 int main(){
  bool invalid=false;try{CoreFileHost bad(0);}catch(const std::invalid_argument&){invalid=true;}assert(invalid);
+ CoreFileHost diagnostics(10);
+ diagnostics.diagnostic(RequestAccepted);diagnostics.diagnostic(RequestAccepted);diagnostics.diagnostic(DiagnosticCount);diagnostics.diagnostic(UINT32_MAX);
+ auto recorded=diagnostics.takeDiagnostics();assert(recorded[RequestAccepted]==2);for(unsigned i=1;i<DiagnosticCount;i++)assert(recorded[i]==0);
+ for(auto count:diagnostics.takeDiagnostics())assert(count==0);
+ diagnostics.cancel();diagnostics.diagnostic(RequestAccepted);for(auto count:diagnostics.takeDiagnostics())assert(count==0);
  CoreFileHost bounded(11);const uint8_t name[]="copy";
  for(uint64_t i=1;i<=128;i++)assert(bounded.fileEvent(i,3,1,100,5,name,4,0,1));
  assert(!bounded.fileEvent(129,3,1,100,5,name,4,0,1)&&bounded.stopping());
