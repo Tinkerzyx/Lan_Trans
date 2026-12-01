@@ -255,10 +255,20 @@ struct ImagePreviewItem: Identifiable {
         }
         else { client.file(operation, transfer: id, path: path, generation: gen, completion: completion) }
     }
+    func captureImageSelection() -> FileSourceBinding? {
+        guard canOfferImage, !closed else { return nil }
+        return captureFileSource()
+    }
+    // Immediate programmatic action. Delayed panels must pass their opening snapshot.
     func sendImage(_ url: URL) {
-        guard canOfferImage, !closed else { return }
-        let gen = generation, ticket = UUID(), source = captureFileSource()
-        guard !client.requiresBoundFileSource || source != nil else { return }
+        guard let selection = captureImageSelection() else { return }
+        sendImage(url, selection: selection)
+    }
+    func sendImage(_ url: URL, selection source: FileSourceBinding) {
+        guard canOfferImage, !closed, source.generation == generation,
+              source.peer == (contact?.id ?? "") else { return }
+        guard !client.requiresBoundFileSource || source == fileSourceBinding else { return }
+        let gen = source.generation, ticket = UUID()
         selectionTicket = ticket; fileSubmitting = true; error = nil
         imageClient.request(url, expectedName: url.lastPathComponent) { [weak self] result in
             guard let self, !self.closed, self.ready, !self.disconnecting, self.generation == gen, self.selectionTicket == ticket else { return }
@@ -273,7 +283,7 @@ struct ImagePreviewItem: Identifiable {
                     if code == 0 { self.storePreview(thumbnail, key: "\(gen)-\(id)") }
                     else { self.fileSubmitting = false; self.error = "图片未发送，请检查连接后重试。" }
                 }
-                if self.client.requiresBoundFileSource, let source { self.client.offerImage(url.path, binding: source, completion: completion) }
+                if self.client.requiresBoundFileSource { self.client.offerImage(url.path, binding: source, completion: completion) }
                 else { self.client.file(5, transfer: 0, path: url.path, generation: gen, completion: completion) }
             }
         }

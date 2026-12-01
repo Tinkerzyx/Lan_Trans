@@ -151,9 +151,10 @@ struct ChatWindow: View {
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.offerSelectedFile(url.path, source: source) }
     }
     private func chooseImage() {
+        guard let selection = model.captureImageSelection() else { return }
         let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
         panel.allowedContentTypes = [.png, .jpeg, .gif, .bmp]
-        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.sendImage(url) }
+        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.sendImage(url, selection: selection) }
     }
     private func saveFile(_ file: FileCard) {
         let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = file.directory ? "请选择未存在的新文件夹名；LanTrans 不覆盖现存目录。" : "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"

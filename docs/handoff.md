@@ -1688,3 +1688,11 @@ PR112继续同一E草稿，不加ci:full。新增OriginalCoreImageOracle，复�
 后续诊断发现测试对端阶段性修改显示名也触发原核capability revision/context撤销，这是产品既有行为；并非截断正文不报错。测试资料统一为Independent Windows-like peer，并在image-phase每5秒通告同一资料/能力保持在线，特意撤销时维持关闭能力，自动ENTRY回复亦不提前恢复。之前在checked暂停/旧回调阶段过早加在线通知的实验破坏该测试固定snapshot，已限制为图片阶段；对应失败日志保留，不归为产品修复或通过。稳定资料定向复验/tmp/e-stable-presence.log退出0，四格式UI发送、全部图片失败/取消/撤销/清理、旧文件目录聊天均通过。最新一致资料版本再次定向和完整本地检查结果后附。
 
 最终一致资料版本定向/tmp/e-consistent.log退出0；最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/e-accepted-local.log），含新鲜native metadata、完整core/parser/producer/sink/Win+Mac实际流核验及全部Swift/独立Python文件目录图片聊天。前述失败实验均不当通过，最终无本地失败残留。整个E实现/本地检查收口；接下来仅最终完整SHA集中双端CI及Windows审阅，最终SHA/精确CI由Issue113/PR112发布回执记录。
+
+## E集中审阅R1：图片选择窗口绑定（2026-12-01）
+
+Windows在Issue113/PR112对完整b6e537df9ab741045d28348d9cb7d4cd2de592d2给CHANGES_REQUIRED/唯一P2：chooseImage旧窗口完成后才捕获source，可重新绑定到已替换context或新会话。旧精确CI46731306738 attempt3双端全部成功不覆盖此panel场景。
+同PR修复：ChatModel.captureImageSelection在图片窗口begin前保存FileSourceBinding（含UI generation/native generation/peer/context），chooseImage完成回调传同snapshot到sendImage(url,selection:)；预览前核generation/peer/当前source，异步预览和命令完成继续核同source。legacy亦拒绝旧generation窗口，原operation5保持；直接程序sendImage(url)为立即捕获包装，GUI不再使用该入口。无native/网络协议/Windows产品改动。
+ImageModelTests新增确定性A开窗→同generation换context B→旧URL无预览/无offer，原核和legacy断连重连旧panel拒绝，当前显式窗口snapshot正常发送。首次扩展fake成功后未模拟带绑定终态event，导致fileSubmitting仍true无法捕获新panel；补实际形状binding/context/peer的state4事件后测试退出0。此为fixture准备错误，无产品故障。本地swiftc按tools/check-macos-images.sh的模型命令编译运行退出0；生产原核default构建和PackageTests.py退出0（/tmp/e-r1-production.log、e-r1-package.log）。完整集成与离线窗口正在检查，最终结果后附。
+标识Tinkerzyx/Lan_Trans::13E2B5E-R1::WINDOWS-FINAL-REVIEW，对象Windows审阅端，最终完整SHA/精确新CI将在Issue113/PR112双处交接；请复核panel opening snapshot/legacy generation/preview前后gate和新确定性测试，核整个E最终SHA集中CI，不恢复小步验收。无用户操作或新Windows编码，下一owner Windows复审；接收后Mac准备现场/B4F/12E2/13F。不合并关闭发行，用户三项tests/files原改动不stage，版本不变。
+最终R1实际结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/e-r1-integration.log），完整core/新鲜metadata/四格式真实UI加密收发/失败清理/旧文件目录聊天；`bash tools/check-original-core-window.sh`退出0（/tmp/e-r1-window.log）；生产原核default与PackageTests退出0如前。ImageModelTests修正fixture后退出0，整个E diff --check通过，无本地剩余失败；新最终SHA云端CI与Windows复审待另核。

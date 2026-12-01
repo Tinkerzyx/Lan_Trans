@@ -19,3 +19,9 @@ ImageModelTests确定性延迟回调验证同generation更换context不发送、
 独立Python协议实现是回环对端，不称实际Windows图片客户端或物理双机已验收。图片仍沿用legacy CTR，无新增正文MAC。文件元数据验证和UI内容解码分层，预览后源文件在命令打开前被替换不提供跨层同一inode保证；现发送fd/stat检测打开后的源变化。远端保存后用户替换目标、强对抗本地文件系统与断电持久性不作额外保证。实体GUI权限/IME、B4F、12E2/13F与历史偶发仍后续，不合并关闭发行。
 
 标识Tinkerzyx/Lan_Trans::13E2B5E::WINDOWS-FINAL-REVIEW。Windows审整个E base..最终SHA，重点原协议/已有模块复用、operation5路径/transfer/checked gate、异步source和预览隔离、原核能力启用、独立peer真实证据/失败清理与生产TEST隔离；核最终SHA ci:full双端全部steps。反馈PR112及关联Issue双处，携带标识、完整SHA、结论/阻塞项、实际范围和精确CI。接收后Mac继续整体现场验收与收口安排；无需对端中间编码，不自动合并发行。
+
+## Windows集中审阅R1修复：选图窗口打开时绑定
+
+Windows对b6e537df9ab741045d28348d9cb7d4cd2de592d2提出唯一P2：chooseImage完成回调才捕获source，旧panel确认可能被重新绑定到新context。现chooseImage在NSOpenPanel创建/begin前captureImageSelection，完成回调只传该不可变FileSourceBinding；sendImage(url,selection:)在开始预览前核generation/peer及原核当前source，后续预览/命令完成继续核同一source。即时程序调用sendImage(url)作为立即选择包装，GUI延迟窗口禁止走该包装。legacy同样核generation/peer，保留其operation5。
+
+ImageModelTests以确定性选择快照模拟A开窗→同generation换context B→旧窗口返回URL：无preview job/无offer；原核断连重连旧panel、legacy断连重连旧panel也拒绝；当前绑定窗口显式snapshot可以发送。原有预览开始之后换context、缓存/晚回调回归保留。最终修复SHA/CI见Issue113/PR112，旧SHA成功不替代R1。
