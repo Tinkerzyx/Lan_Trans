@@ -10,6 +10,7 @@
 #include <fstream>
 #include <map>
 #include "LanTransIPCore.h"
+#include "CoreDirectoryStream.h"
 // Existing upstream implementation; no product networking or download entry.
 @interface MessageCenter (DirectoryReuseProbe)
 - (BOOL)sendDirectory:(NSString *)path attrs:(NSDictionary *)attrs to:(int)sock useUTF8:(BOOL)utf8;
@@ -51,6 +52,14 @@ int main(){@autoreleasepool {
    at+=entry.size;
   }
   if(!depth)assert(at==wire.size());
+ }
+ for(unsigned width:{1u,2u,3u,4u,5u,7u,16u,257u,65536u}){
+  lt_directory::Stream stream("目录 资料 👋");size_t offset=0;unsigned enter=0,leave=0,file=0;std::vector<uint8_t> body;
+  while(offset<wire.size()){lt_directory::Stream::Event e;unsigned n=unsigned(std::min<size_t>(width,wire.size()-offset));assert(!stream.feed(wire.data()+offset,n,e)&&e.consumed&&e.consumed<=n);offset+=e.consumed;
+   if(e.kind==lt_directory::Stream::Enter)++enter;if(e.kind==lt_directory::Stream::Leave)++leave;if(e.kind==lt_directory::Stream::File)++file;
+   if(e.kind==lt_directory::Stream::Body)body.insert(body.end(),e.body,e.body+e.bodyLength);
+  }
+  assert(stream.state()==lt_directory::Stream::RootClosed&&!stream.finish()&&stream.state()==lt_directory::Stream::Complete&&enter==2&&leave==2&&file==2&&body.size()==payload.length&&!memcmp(body.data(),payload.bytes,payload.length));
  }
  assert(at==wire.size()&&!depth&&dirs==2&&parents==2&&files==2&&names.size()==2);
  // Capture source compatibility constraints, not permissive native readiness.

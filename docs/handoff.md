@@ -1580,3 +1580,16 @@ OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事
 当前先`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d2a-core.log），最终全套及新CI另记。用户tests/files三项不stage、原92源/Windows生产/版本0.3.4不动，无生产Store/用户客户端/当前LAN/用户文件操作。交接Tinkerzyx/Lan_Trans::13E2B5D2A::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执；Windows审C ABI/原parser复用边界及精确CI，双处反馈，无用户操作。接收后Mac D2B接目录流状态/文件body和不覆盖保存，再D3/D4、图片/实体/12E2/13F。B4F与历史偶发问题保留，不合并关闭发行。
 
 最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2a-final.log，全core、新header与已审checked入向/竞争/H1/聊天）；`bash tools/build-macos-app.sh production`、`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2a-default.log、package.log），diff --check通过。未改SwiftUI布局，不额外重复离线window；新head CI另核。
+
+
+## B5D2B 逐段目录流状态（2026-12-01）
+
+已拉Windows D2A/PR108正式接收，完整3cc30d96843dde7b8cfab2ee93cddd003eec74c0，CI46696430886双端全steps成功。D1W/PR106正式Mac接收已发Issue104/PR106（17:05 UTC），CI46694210354全steps成功，不再缺交接。新分支codex/task-013e2b5d2b-directory-stream。
+
+新增内部CoreDirectoryStream以原有header C入口为唯一解析器：增量header/body、根名/目录栈/同层规范化名碰撞、root return与finish、32层/4096条目/64GiB声明总body、64KiB单feed/8192header上限、取消/EOF/终态；Body仅借用输入不缓存。为后续线程接入，把pure LT_ICDirectoryHeaderRead由coreQueue调度改为调用线程局部pool/异常边界，实例对象独立，不涉及Facade/Store，8线程256解析回归。该改动未改C ABI/guard或原parser语义。
+
+DirectoryReuseTests将实际Mac原sendDirectory IPC树按多种段宽送入新Stream并核body；DirectoryStreamTests对Windows实际header拼合的明确合成树（非原SendDirFile树流）核每个提前EOF/边界/预算/取消/超限/body不重解析，64GiB只测声明与1字节消费无大文件。首轮check-ipmsg-core.sh退出0（/tmp/b5d2b-core.log），最终完整检查下文追加。无目录落盘/网络/checked或UI目录激活，下一D2C保存层、D2D实际checked接收，再D3/D4。
+
+交接Tinkerzyx/Lan_Trans::13E2B5D2B::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows核状态/finish/线程边界与证据范围、精确head双端全steps，Issue/PR双处回执。用户三项tests/files不stage、原92源/Windows产品/版本0.3.4保持，无生产Store/用户客户端/当前LAN/用户文件操作，不重复D1W。B4F/图片/12E2/13F及历史准备态/last-card保持，不合并关闭发行。
+
+最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2b-final.log，含原Mac真实流分段/合成Windows头树/并发parser及已有checked/H1/聊天）；`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2b-default.log、package.log）；diff --check通过。未改SwiftUI布局不重复离线window，精确新head CI另核。

@@ -54,8 +54,8 @@ static BOOL directoryHex(NSString *text,uint64_t *out) {
 int32_t LT_ICDirectoryHeaderRead(const uint8_t *bytes,uint32_t length,LT_ICDirectoryHeader *out) {
  if(out)memset(out,0,sizeof(*out));if(!bytes||!out||length<8||length>8192||memchr(bytes,0,length)||bytes[4]!=':'||bytes[length-1]!=':')return LT_IC_ARGUMENT;
  for(unsigned i=0;i<4;i++)if(!((bytes[i]>='0'&&bytes[i]<='9')||(bytes[i]>='a'&&bytes[i]<='f')||(bytes[i]>='A'&&bytes[i]<='F')))return LT_IC_ARGUMENT;
- NSData *data=[NSData dataWithBytes:bytes length:length];
- return run(^int32_t{
+ @autoreleasepool { @try {
+  NSData *data=[NSData dataWithBytes:bytes length:length];
   NSString *text=[[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];if(!text)return LT_IC_ARGUMENT;
   uint64_t declared=0;if(!directoryHex([text substringToIndex:4],&declared)||declared!=length)return LT_IC_ARGUMENT;
   NSUInteger end=5;while(end<text.length){if([text characterAtIndex:end]==':'){if(end+1<text.length&&[text characterAtIndex:end+1]==':'){end+=2;continue;}break;}end++;}
@@ -79,7 +79,7 @@ int32_t LT_ICDirectoryHeaderRead(const uint8_t *bytes,uint32_t length,LT_ICDirec
   NSData *name=[entry.name dataUsingEncoding:NSUTF8StringEncoding];
   if(!entry||entry.type!=expected||entry.size!=size||!name.length||name.length>255||(type!=3&&LT_FName(name.bytes,(uint32_t)name.length)))return LT_IC_ARGUMENT;
   LT_ICDirectoryHeader result={0};result.struct_size=sizeof(result);result.type=type;result.size=size;result.mtime=mtime;result.attribute=(uint32_t)attr;result.name_length=(uint32_t)name.length;memcpy(result.name,name.bytes,name.length);*out=result;return LT_IC_OK;
- });
+ } @catch(NSException *error){(void)error;return LT_IC_ERROR;} }
 }
 @class LTIPFacade;
 @interface LTIPSubscription : NSObject <LTIPCoreHost>

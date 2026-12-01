@@ -113,3 +113,9 @@ xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall 
     -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
     -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/directory-reuse-test
 build/ipmsg-core/directory-reuse-test
+
+xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -I platform/macos/ipmsg-core tests/ipmsg-core/DirectoryStreamTests.cpp \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/directory-stream-test
+build/ipmsg-core/directory-stream-test

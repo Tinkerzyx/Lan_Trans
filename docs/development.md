@@ -4,7 +4,7 @@
 
 ## 当前范围
 
-最新任务13路线（2026-12-01）：D1/PR105已正式接收；Windows D1W/PR106完整86843fd2d310ef47dc9d61b161c92d65214a0ce4已交付，Mac静态+独立Python核验通过，精确CI/最终接收见回执。当前[B5D2A原目录parser有界头部入口](reviews/task-013e2b5d2a-directory-header.md)消费八个实际Windows头、C ABI与严格guard回归，目录未启用。下一D2B目录流状态与保存，后续D3发送/D4互测。图片/实体/B4F补证/12E2/13F待完成。
+最新任务13路线（2026-12-01）：D1W/PR106已由Mac正式接收；D2A/PR108完整3cc30d96843dde7b8cfab2ee93cddd003eec74c0已由Windows正式接收，CI46696430886双端成功。当前[B5D2B逐段目录流状态](reviews/task-013e2b5d2b-directory-stream.md)接原parser、body/层级/预算/EOF/取消的内存边界，未启用目录。下一D2C不覆盖临时目录保存，D2D checked/CTR/UI接收，后D3发送/D4互测。图片/实体/B4F/12E2/13F仍待完成。
 
 任务12A/B/C/D已接收；当前派发仅为 [任务12E定向复测](tasks/task-012e-json-gui-retest.md)，先确认参与者及同提交材料就绪，再按操作卡做一次合成JSON的GUI复测；不编译或安装依赖。当前剩余两个收口阶段见 [收口计划](task-012-closeout.md)。下面的环境与命令是工程参考，不是本轮需要执行的步骤。总体进度见 [承接摘要](task-012-resume.md)。
 

@@ -108,6 +108,7 @@ int32_t LT_ICFileCommandInContext(LT_IPCore *,const LT_ICFileContext *,
     const uint8_t *path,uint32_t path_length,uint64_t *result_transfer);
 /* Local directory header inspection only: no network or filesystem access.
    Reuses original Mac attachment parser after bounded framing validation.
+   Uses only call-local objects; runs on the caller thread, without coreQueue.
    Four hex bytes include the entire header; max8192. type low byte1/2/3;
    directory/return size must0, return name exactly dot. Names reject paths,
    original doubled-colon mapping is retained. Times fit original uint32.
