@@ -98,3 +98,10 @@ xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -We
     -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit \
     -o build/ipmsg-core/file-host-test
 build/ipmsg-core/file-host-test
+
+xcrun clang++ -arch arm64 -fobjc-arc -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -DLANTRANS_IPCORE_TESTING -I . -I "$stage/src" -I platform/macos/ipmsg-core \
+    -include platform/macos/ipmsg-core/CoreNames.h tests/ipmsg-core/FileListenerTests.mm \
+    -Wl,-ObjC build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/file-listener-test
+build/ipmsg-core/file-listener-test

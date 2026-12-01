@@ -19,7 +19,8 @@ struct Host {
 struct Engine {
  std::unique_ptr<Host> ownedHost;
  struct State;struct Runner;std::unique_ptr<State> state;std::unique_ptr<Runner> runner;
- Engine(Host &,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool);
+ // Borrowed listener must be exclusive to this engine and outlive it; -1 uses legacy owned listener.
+ Engine(Host &,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool,int borrowedListener=-1);
 private:
  Engine(std::unique_ptr<Host>,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool);
 public:
