@@ -106,6 +106,19 @@ int32_t LT_ICFilesPrepare(LT_IPCore *,uint64_t generation,const uint8_t *peer,
 int32_t LT_ICFileCommandInContext(LT_IPCore *,const LT_ICFileContext *,
     const uint8_t *peer,uint32_t peer_length,uint32_t operation,uint64_t transfer,
     const uint8_t *path,uint32_t path_length,uint64_t *result_transfer);
+/* Local directory header inspection only: no network or filesystem access.
+   Reuses original Mac attachment parser after bounded framing validation.
+   Four hex bytes include the entire header; max8192. type low byte1/2/3;
+   directory/return size must0, return name exactly dot. Names reject paths,
+   original doubled-colon mapping is retained. Times fit original uint32.
+   Does not authorize a file, validate tree order, or enable directory transfer. */
+typedef struct LT_ICDirectoryHeader {
+    uint32_t struct_size, type;
+    uint64_t size, mtime;
+    uint32_t attribute, name_length;
+    uint8_t name[256];
+} LT_ICDirectoryHeader;
+int32_t LT_ICDirectoryHeaderRead(const uint8_t *,uint32_t length,LT_ICDirectoryHeader *);
 /* Experimental local file control. generation is from LT_ICGetState (not a UI
    generation), peer exact68-byte currently configured identity. One file peer
    per running handle. Enable prepares TCP only; does NOT advertise/establish

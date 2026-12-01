@@ -7,6 +7,9 @@
 #include <string>
 #include <set>
 #include <vector>
+#include <fstream>
+#include <map>
+#include "LanTransIPCore.h"
 // Existing upstream implementation; no product networking or download entry.
 @interface MessageCenter (DirectoryReuseProbe)
 - (BOOL)sendDirectory:(NSString *)path attrs:(NSDictionary *)attrs to:(int)sock useUTF8:(BOOL)utf8;
@@ -37,6 +40,8 @@ int main(){@autoreleasepool {
   assert(end==prefix.c_str()+4&&length>=8&&length<=8192&&length<=wire.size()-at);
   NSString *body=[[NSString alloc]initWithBytes:wire.data()+at+5 length:length-5 encoding:NSUTF8StringEncoding];assert(body);
   RecvAttachment *entry=[center parseAttachmentBuffer:body needReadModTime:NO];assert([entry isKindOfClass:RecvFile.class]);
+  LT_ICDirectoryHeader checked{};assert(!LT_ICDirectoryHeaderRead(wire.data()+at,uint32_t(length),&checked));
+  assert(checked.size==entry.size&&std::string((char*)checked.name,checked.name_length)==entry.name.UTF8String);
   at+=length;
   if(entry.type==ATTACH_TYPE_DIRECTORY){assert(entry.size==0);++depth;++dirs;}
   else if(entry.type==ATTACH_TYPE_RET_PARENT){assert(depth&&entry.size==0&&[entry.name isEqual:@"."]);--depth;++parents;}
@@ -55,6 +60,22 @@ int main(){@autoreleasepool {
  // Windows source MakeDirHeader emits high/low size with zero padding.
  RecvAttachment *windowsShape=[center parseAttachmentBuffer:@"large.bin:100000001:1:14=6553f100:16=6553f100:" needReadModTime:NO];
  assert(windowsShape.size==UINT64_C(0x100000001)); // constructed shape, not Windows runtime export.
+ // Pin actual Windows exported headers, not a second formatter.
+ std::ifstream fixture("tests/protocol/directory-header-reference.txt");assert(fixture);std::string line;unsigned records=0;
+ const std::map<std::string,std::pair<uint64_t,uint32_t>> expected={{"root",{0,2}},{"nested",{0,2}},{"empty-directory",{0,2}},{"regular0",{0,1}},{"regular17",{17,1}},{"retparent",{0,3}},{"retparent-times",{0,3}},{"large64",{UINT64_C(0x100000001),1}}};
+ for(;std::getline(fixture,line);){if(line.empty()||line[0]=='#')continue;auto sep=line.find(' ');assert(sep!=std::string::npos);auto key=line.substr(0,sep);if(key=="regular17.body-example")continue;assert(key.size()>7&&key.substr(key.size()-7)==".header");auto item=expected.at(key.substr(0,key.size()-7));std::vector<uint8_t> record;
+  for(size_t i=sep+1;i<line.size();i+=2)record.push_back(uint8_t(std::stoul(line.substr(i,2),nullptr,16)));
+  LT_ICDirectoryHeader value{};assert(!LT_ICDirectoryHeaderRead(record.data(),uint32_t(record.size()),&value));assert(value.struct_size==288&&value.size==item.first&&value.type==item.second&&value.attribute==item.second);
+  assert(value.mtime==(key=="retparent.header"?0:1700000000));++records;
+  for(size_t length=0;length<record.size();length++){memset(&value,0x5a,sizeof(value));LT_ICDirectoryHeader zero{};assert(LT_ICDirectoryHeaderRead(record.data(),uint32_t(length),&value)!=0&&!memcmp(&value,&zero,sizeof(value)));}
+ }
+ assert(records==8);
+ auto frame=[](const std::string &body){std::string value="0000:"+body;char prefix[5];snprintf(prefix,sizeof(prefix),"%04x",unsigned(value.size()));value.replace(0,4,prefix);return value;};
+ auto rejected=[&](const std::string &record){LT_ICDirectoryHeader out,zero{};memset(&out,0x5a,sizeof(out));assert(LT_ICDirectoryHeaderRead((const uint8_t*)record.data(),uint32_t(record.size()),&out)!=0&&!memcmp(&out,&zero,sizeof(out)));};
+ for(auto body:{"../escape:0:1:","a/b:0:1:","a\\b:0:1:",".:0:1:","root:1:2:","bad:0:3:","file:0:4:","file:0x:1:","file:10000000000000000:1:","file:0:100000001:","file:0:1:14=1:14=2:","file:0:1:14=100000000:"})rejected(frame(body));
+ auto nul=frame("file:0:1:");nul[5]=0;rejected(nul);auto badUTF8=frame("file:0:1:");badUTF8[5]=char(0xff);rejected(badUTF8);rejected(std::string(8193,'x'));rejected("000b:.:0:3:extra");
+ auto escapedHeader=frame("a::b.bin:100000001:1:14=6553f100:");LT_ICDirectoryHeader inspected{};assert(!LT_ICDirectoryHeaderRead((const uint8_t*)escapedHeader.data(),uint32_t(escapedHeader.size()),&inspected)&&std::string((char*)inspected.name,inspected.name_length)=="a_b.bin");
+ puts("PASS guarded original directory parser: 8 actual Windows headers, exact UInt64/UTF8/types/times, every truncation clears output, invalid framing/path/type/extension refused; metadata only");
  assert([fm removeItemAtPath:base error:nil]);
  puts("PASS original Mac sendDirectory + parser: actual IPC tree headers/bodies, UTF8, empty folder/file, nested return markers, 64-bit and colon mapping; no receive writes/crypto/production listeners");
 }}

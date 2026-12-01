@@ -17,6 +17,7 @@ rpaths=subprocess.check_output(['otool','-l',str(exe)],text=True)
 for path in re.findall(r'cmd LC_RPATH\n.*?path (.*?) \(offset',rpaths,re.S):assert path=='/usr/lib/swift'
 symbols=subprocess.check_output(['nm','-g',str(exe)],text=True)
 assert '_LT_ICStart' in symbols and '_LT_ICSendTextTracked' in symbols and '_LT_ICConfirmPeer' in symbols
+assert '_LT_ICDirectoryHeaderRead' in symbols
 assert '_LT_ICGetPeerFileCapabilities' in symbols
 assert '_LT_ICFilesPrepare' in symbols and '_LT_ICFileCommandInContext' in symbols
 assert '_LT_ICFilesEnable' in symbols and '_LT_ICFileCommand' in symbols

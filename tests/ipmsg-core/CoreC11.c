@@ -46,3 +46,6 @@ int main(void) {
 
 _Static_assert(sizeof(LT_ICFileContext)==48,"file context ABI");
 _Static_assert(offsetof(LT_ICFileContext,context)==40,"file context offset");
+
+_Static_assert(sizeof(LT_ICDirectoryHeader)==288,"directory header ABI");
+_Static_assert(offsetof(LT_ICDirectoryHeader,name)==32,"directory header name offset");

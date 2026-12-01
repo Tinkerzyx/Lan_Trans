@@ -1567,3 +1567,16 @@ OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事
 实际链接原MakeDirHeader并调用原TRecvDlg::DecodeDirEntry，新增8个header-only场景及单独17字节body说明，核原生成字节/原解析/独立Python。未运行SendDirFile树流，4GiB+1仅元数据，不创建用户目录或大文件。
 实际PowerShell7命令 & ./tests/export-crypto.ps1 -Python python 退出0，包含固定/新生成目录头和既有密码学/负向/offer/W1回归；另directory-generate、directory-verify及python verify_directory_headers.py各退出0。git diff --check通过。fixture SHA256 084ff9f2c35b1b219b612c33fcefbbca0bc754ec93f5e1357d07def4cff52543。说明见reviews/task-013e2b5d1w-windows-directory-vectors.md。
 无本地测试失败残留，本提交云端CI待另核；Mac审实际入口/范围/fixture及精确CI后接收并继续D2接收，随后D3发送/D4互测。未改生产协议/原92源/版本，不启动客户端/生产Store/LAN/用户文件，不合并关闭发行。
+
+
+## B5D2A 原目录parser有界头部（2026-12-01）
+
+已拉D1正式接收（214e83d7cb427658060fdab037240479ace6ec09，CI46690587958成功），Windows D1W PR106完整86843fd2d310ef47dc9d61b161c92d65214a0ce4交付七文件。Mac静态核实际MakeDirHeader/原DecodeDirEntry/header-only CLI，独立Python固定fixture退出0，SHA256 084ff9f2c35b1b219b612c33fcefbbca0bc754ec93f5e1357d07def4cff52543相符。Issue104/PR106已发STATIC_PASS/CI_PENDING，不在Mac冒称运行Windows生成器或真实树流。
+
+常规fetch卡住，停止本次已定位fetch进程，contents API隔离导出七文件，GitData commit/tree元数据+七blob临时index重建，tree及commit精确相等后建remote ref；diff --check通过。新codex/task-013e2b5d2a-directory-header直接基于86843fd，保留完整Windows依赖及原用户三项工作区改动。
+
+新增LT_ICDirectoryHeaderRead和288字节固定宽度结果，纯本地原MessageCenter.parseAttachmentBuffer封装，先strict字节长度/UTF8/数字/类型/名称/时间边界guard，原解析结果核类型/size/name再一次填结果，失败全零；不调用旧openHandle，不改wire或放宽旧FileWire regular接口，不启目录。时间按原parser uint32，size完整UInt64。DirectoryReuseTests对原Mac实际IPC头+八个Windows实际header、逐截断清零及负向做测试；C11尺寸/offset和生产符号检查接线。详见reviews/task-013e2b5d2a-directory-header.md。
+
+当前先`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d2a-core.log），最终全套及新CI另记。用户tests/files三项不stage、原92源/Windows生产/版本0.3.4不动，无生产Store/用户客户端/当前LAN/用户文件操作。交接Tinkerzyx/Lan_Trans::13E2B5D2A::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执；Windows审C ABI/原parser复用边界及精确CI，双处反馈，无用户操作。接收后Mac D2B接目录流状态/文件body和不覆盖保存，再D3/D4、图片/实体/12E2/13F。B4F与历史偶发问题保留，不合并关闭发行。
+
+最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2a-final.log，全core、新header与已审checked入向/竞争/H1/聊天）；`bash tools/build-macos-app.sh production`、`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2a-default.log、package.log），diff --check通过。未改SwiftUI布局，不额外重复离线window；新head CI另核。

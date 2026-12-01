@@ -1,3 +1,5 @@
+#import "RecvAttachment.h"
+#include "../../../shared/engine/FileWire.h"
 #import <Cocoa/Cocoa.h>
 #import "LanTransIPCore.h"
 #import "CoreProviders.h"
@@ -37,6 +39,47 @@ static int32_t run(int32_t (^operation)(void)) {
     void (^body)(void)=^{ @autoreleasepool { @try { result=operation(); } @catch(NSException *error) { (void)error; result=LT_IC_ERROR; } } };
     if(dispatch_get_specific(queueKey)) body(); else dispatch_sync(coreQueue(),body);
     return result;
+}
+@interface MessageCenter (DirectoryHeaderInspection)
+- (RecvAttachment *)parseAttachmentBuffer:(NSString *)buffer needReadModTime:(BOOL)flag;
+@end
+static BOOL directoryHex(NSString *text,uint64_t *out) {
+ NSData *bytes=[text dataUsingEncoding:NSASCIIStringEncoding];if(!bytes.length||bytes.length>16)return NO;
+ uint64_t value=0;const uint8_t *p=bytes.bytes;
+ for(NSUInteger i=0;i<bytes.length;i++){uint8_t c=p[i];unsigned n;
+  if(c>='0'&&c<='9')n=c-'0';else if(c>='a'&&c<='f')n=c-'a'+10;else if(c>='A'&&c<='F')n=c-'A'+10;else return NO;
+  value=(value<<4)|n;
+ }*out=value;return YES;
+}
+int32_t LT_ICDirectoryHeaderRead(const uint8_t *bytes,uint32_t length,LT_ICDirectoryHeader *out) {
+ if(out)memset(out,0,sizeof(*out));if(!bytes||!out||length<8||length>8192||memchr(bytes,0,length)||bytes[4]!=':'||bytes[length-1]!=':')return LT_IC_ARGUMENT;
+ for(unsigned i=0;i<4;i++)if(!((bytes[i]>='0'&&bytes[i]<='9')||(bytes[i]>='a'&&bytes[i]<='f')||(bytes[i]>='A'&&bytes[i]<='F')))return LT_IC_ARGUMENT;
+ NSData *data=[NSData dataWithBytes:bytes length:length];
+ return run(^int32_t{
+  NSString *text=[[NSString alloc]initWithData:data encoding:NSUTF8StringEncoding];if(!text)return LT_IC_ARGUMENT;
+  uint64_t declared=0;if(!directoryHex([text substringToIndex:4],&declared)||declared!=length)return LT_IC_ARGUMENT;
+  NSUInteger end=5;while(end<text.length){if([text characterAtIndex:end]==':'){if(end+1<text.length&&[text characterAtIndex:end+1]==':'){end+=2;continue;}break;}end++;}
+  if(end>=text.length)return LT_IC_ARGUMENT;
+  NSString *wireName=[text substringWithRange:NSMakeRange(5,end-5)];
+  if(!wireName.length||[wireName rangeOfString:@"/"].location!=NSNotFound||[wireName rangeOfString:@"\\"].location!=NSNotFound)return LT_IC_ARGUMENT;
+  NSArray *fields=[[text substringFromIndex:end+1]componentsSeparatedByString:@":"];
+  if(fields.count<3||![fields.lastObject isEqual:@""])return LT_IC_ARGUMENT;
+  uint64_t size=0,attr=0,mtime=0;if(!directoryHex(fields[0],&size)||!directoryHex(fields[1],&attr)||attr>UINT32_MAX)return LT_IC_ARGUMENT;
+  uint32_t type=(uint32_t)attr&255;if(type<1||type>3||(type!=1&&size)||(type==3&&![wireName isEqual:@"."]))return LT_IC_ARGUMENT;
+  BOOL hasMtime=NO;
+  for(NSUInteger i=2;i+1<fields.count;i++){
+   // Original Mac formatter emits an empty optional extension section.
+   if([fields[i]length]==0)continue;
+   NSArray *pair=[fields[i]componentsSeparatedByString:@"="];uint64_t key=0,value=0;
+   if(pair.count!=2||!directoryHex(pair[0],&key)||!directoryHex(pair[1],&value)||key>UINT32_MAX||value>UINT32_MAX)return LT_IC_ARGUMENT;
+   if(key==0x14){if(hasMtime)return LT_IC_ARGUMENT;hasMtime=YES;mtime=value;}
+  }
+  MessageCenter *parser=[MessageCenter new];RecvAttachment *entry=[parser parseAttachmentBuffer:[text substringFromIndex:5] needReadModTime:NO];
+  AttachmentType expected=type==1?ATTACH_TYPE_REGULAR_FILE:type==2?ATTACH_TYPE_DIRECTORY:ATTACH_TYPE_RET_PARENT;
+  NSData *name=[entry.name dataUsingEncoding:NSUTF8StringEncoding];
+  if(!entry||entry.type!=expected||entry.size!=size||!name.length||name.length>255||(type!=3&&LT_FName(name.bytes,(uint32_t)name.length)))return LT_IC_ARGUMENT;
+  LT_ICDirectoryHeader result={0};result.struct_size=sizeof(result);result.type=type;result.size=size;result.mtime=mtime;result.attribute=(uint32_t)attr;result.name_length=(uint32_t)name.length;memcpy(result.name,name.bytes,name.length);*out=result;return LT_IC_OK;
+ });
 }
 @class LTIPFacade;
 @interface LTIPSubscription : NSObject <LTIPCoreHost>
