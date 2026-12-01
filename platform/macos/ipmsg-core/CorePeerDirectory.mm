@@ -254,10 +254,13 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
             for(NSData *other in self->_discovered)if(![other isEqual:peer]){NSDictionary *r=self->_discovered[other];if([r[@"address"]isEqual:ip]&&[r[@"port"]unsignedIntValue]==source.port)return LT_IC_BUSY;}
             LT_DContact before{};BOOL existed=[self contactForPeer:peer output:&before];
             if(LT_DReceive(self->_presence,&event,[self clock])!=LT_D_OK)return LT_IC_LIMIT;
-            BOOL changed=!existed||!before.online||before.profile.options!=event.options||before.profile.name_length!=event.name_length||before.profile.host_length!=event.host_length||
+            // UTF8OPT describes this packet's text encoding, not a change in
+            // peer capability. Windows ANSENTRY adds it while broadcasts do not.
+            // Preserve every other option/identity/endpoint/offline revocation.
+            BOOL changed=!existed||!before.online||((before.profile.options^event.options)&~uint32_t(0x00800000))!=0||before.profile.name_length!=event.name_length||before.profile.host_length!=event.host_length||
                 memcmp(before.profile.name,event.name,event.name_length)||memcmp(before.profile.host,event.host,event.host_length)||
                 memcmp(before.profile.source.address,event.source.address,4)||before.profile.source.port!=event.source.port;
-            if(changed){NSString *reason=!existed||!before.online?@"file_context_presence_restored":before.profile.options!=event.options?@"file_context_options_changed":@"file_context_profile_changed";[self updateCapabilities:peer crypto:nil reason:reason];self->_presenceDirty=YES;}[self noticePresence];[self drainPresenceActions];
+            if(changed){NSString *reason=!existed||!before.online?@"file_context_presence_restored":((before.profile.options^event.options)&~uint32_t(0x00800000))!=0?@"file_context_options_changed":@"file_context_profile_changed";[self updateCapabilities:peer crypto:nil reason:reason];self->_presenceDirty=YES;}[self noticePresence];[self drainPresenceActions];
             if(!previous && self->_discovered.count>=32)return LT_IC_LIMIT; // Presence already accepted independently.
             uint64_t now=[self clock];BOOL same=previous&&[previous[@"address"]isEqual:ip]&&[previous[@"port"]unsignedIntValue]==source.port;
             NSMutableDictionary *seen=same?[previous mutableCopy]:[NSMutableDictionary new];

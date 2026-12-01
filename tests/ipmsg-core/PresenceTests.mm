@@ -65,12 +65,22 @@ int main(){@autoreleasepool {
  clear(capDirectory);NSString *capSource=[NSString stringWithUTF8String:(root+"/cap-source.bin").c_str()];assert([[@"fixture" dataUsingEncoding:NSUTF8StringEncoding]writeToFile:capSource atomically:YES]);
  assert(![capDirectory fileCommandChecked:1 transfer:7 path:[capSource dataUsingEncoding:NSUTF8StringEncoding] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]);
  NSDictionary *fileLease=nil;auto leaseDeadline=ms()+3000;while(ms()<leaseDeadline){assert(![capDirectory tick]);fileLease=[capDirectory peekOutbound];if([fileLease[@"file"]boolValue])break;if(fileLease)[capDirectory finishOutbound:fileLease];usleep(1000);}assert([fileLease[@"file"]boolValue]);
+ // Windows HostStatus announcements omit packet UTF8OPT; ANSENTRY to a
+ // CAPUTF8 peer adds it (mainwinmsg.cpp). Same endpoint/key/file capability.
+ for(unsigned i=0;i<24;i++){
+  uint32_t command=(i%2?0x03e40003:0x03640001);
+  assert([capDirectory routePacket:packet(command,"peer",701+i) address:capIP port:43999]);
+  NSDictionary *stableCaps=[capDirectory fileCapabilities:capPeer];
+  assert([stableCaps[@"revision"]unsignedLongLongValue]==onlineRevision);
+  assert([[capDirectory fileContext:capPeer][@"context"]unsignedLongLongValue]==[onlineContext[@"context"]unsignedLongLongValue]);
+ }
+ __block BOOL stableWireSent=NO;assert([capDirectory sendOutbound:fileLease perform:^{stableWireSent=YES;}]);assert(stableWireSent);
  capDirectory.time=45000;assert(![capDirectory tick]);NSDictionary *beforeTimeout=[capDirectory fileCapabilities:capPeer];
  assert([beforeTimeout[@"flags"]unsignedIntValue]==31&&[beforeTimeout[@"revision"]unsignedLongLongValue]==onlineRevision);
  capDirectory.time=45001;assert(![capDirectory tick]);NSDictionary *offlineCaps=[capDirectory fileCapabilities:capPeer];
  assert(capHost.expiredReasons==1);
  __block BOOL oldWireSent=NO;assert(![capDirectory sendOutbound:fileLease perform:^{oldWireSent=YES;}]);assert(!oldWireSent);
- assert(![capDirectory fileContext:capPeer]);assert([capDirectory fileCommandChecked:3 transfer:1 path:[NSData data] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]==LT_IC_NOT_READY);close(capTCP);
+ assert(![capDirectory fileContext:capPeer]);assert([capDirectory fileCommandChecked:3 transfer:1 path:[NSData data] peer:capPeer ticket:capTicket revision:onlineRevision context:[onlineContext[@"context"]unsignedLongLongValue]]==LT_IC_NOT_READY);
  uint64_t offlineRevision=[offlineCaps[@"revision"]unsignedLongLongValue];
  assert(!([offlineCaps[@"flags"]unsignedIntValue]&2)&&offlineRevision>onlineRevision&&[offlineCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[offlineCaps[@"crypto"]unsignedIntValue]==0x41d00004);
  assert([offlineCaps[@"options"]isEqual:onlineCaps[@"options"]]);
@@ -79,8 +89,15 @@ int main(){@autoreleasepool {
  capDirectory.time=45003;assert([capDirectory routePacket:packet(0x03e40001) address:capIP port:43999]);
  NSDictionary *restoredCaps=[capDirectory fileCapabilities:capPeer];
  assert([restoredCaps[@"flags"]unsignedIntValue]==31&&[restoredCaps[@"revision"]unsignedLongLongValue]>offlineRevision&&[restoredCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[restoredCaps[@"crypto"]unsignedIntValue]==0x41d00004);
+ // Real CAPFILEENC capability downgrade still invalidates checked context.
+ assert(![capDirectory enableFilesChecked:capPeer ticket:capTicket revision:[restoredCaps[@"revision"]unsignedLongLongValue] udp:capUDP.fd listener:capTCP generation:1]);
+ assert([capDirectory fileContext:capPeer]);
+ assert([capDirectory routePacket:packet(0x03e00001,"peer",800) address:capIP port:43999]);
+ assert(![capDirectory fileContext:capPeer]);
+ assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]>[restoredCaps[@"revision"]unsignedLongLongValue]);
+ close(capTCP);
  [capDirectory stop];LT_ICProvidersFree(capProviders);
- puts("PASS natural45s offline advances bound capability revision once, stable reads/ticks and new revision on ENTRY; deterministic clock, no EXIT or sleep");
+ puts("PASS encoding-only UTF8 alternation preserves active context; real file capability downgrade revokes; natural45s offline advances bound capability revision once, stable reads/ticks and new revision on ENTRY; deterministic clock, no EXIT or sleep");
  PresenceHost *host=[PresenceHost new];TimedDirectory *d=[[TimedDirectory alloc]initWithProviders:providers host:host];
  uint32_t ip=htonl(INADDR_LOOPBACK);NSArray *targets=@[@{@"address":[NSData dataWithBytes:&ip length:4],@"port":@43000}];[d setDisplayName:@"C3 名字"];
  assert(![d startAnnouncements:targets refreshInterfaces:NO]);NSDictionary *entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&255)==1&&[entry[@"owner"][@"port"]unsignedIntValue]==43000);clear(d);
