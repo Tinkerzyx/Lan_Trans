@@ -49,6 +49,7 @@ int directory(const std::string &path){need(!path.empty()&&path[0]=='/',4);int f
 std::pair<std::string,std::string> pathParts(const std::string &p){auto i=p.rfind('/');need(i!=std::string::npos&&i+1<p.size(),4);auto name=p.substr(i+1);need(name!="."&&name!=".."&&name.size()<=255,4);return {i?p.substr(0,i):"/",name};}
 Bytes base64(const std::string &s){need(!s.empty()&&s.size()%4==0&&s.size()<=12000);const std::string alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";Bytes out;for(size_t i=0;i<s.size();i+=4){uint32_t v=0;unsigned pads=0;for(unsigned j=0;j<4;++j){char c=s[i+j];if(c=='='){need(i+4==s.size()&&j>=2);++pads;v<<=6;}else{need(!pads);auto n=alphabet.find(c);need(n<64);v=(v<<6)|static_cast<uint32_t>(n);}}need(pads<=2);if(pads==2)need((v&0xffff)==0);if(pads==1)need((v&255)==0);out.push_back(static_cast<uint8_t>(v>>16));if(pads<2)out.push_back(static_cast<uint8_t>(v>>8));if(!pads)out.push_back(static_cast<uint8_t>(v));}return out;}
 uint64_t number(const std::string &s,unsigned base){need(!s.empty()&&s.size()<=16);uint64_t n=0;for(auto c:s){unsigned a=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:99;need(a<base&&n<=(UINT64_MAX-a)/base);n=n*base+a;}return n;}
+Bytes hexBytes(const std::string &s){need(!s.empty()&&s.size()%2==0&&s.size()<=2048);Bytes out(s.size()/2);for(size_t i=0;i<out.size();++i)out[i]=static_cast<uint8_t>(number(s.substr(i*2,2),16));return out;}
 std::vector<std::string> split(const std::string &s){std::vector<std::string> a;size_t start=0;for(size_t i=0;i<s.size();++i)if(s[i]==':'){a.push_back(s.substr(start,i-start));start=i+1;}a.push_back(s.substr(start));return a;}
 struct RequestKey {
     std::array<uint8_t,32> bytes={};
@@ -79,8 +80,9 @@ LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
     need(wire.user.length==peer.size()&&!std::memcmp(bytes+wire.user.offset,peer.data(),peer.size()));
     need((wire.command&0xc00800)==0xc00800&&!(wire.command&0x4000000));
     const auto fields=split(std::string(reinterpret_cast<const char *>(bytes+wire.body.offset),wire.body.length));
-    need(fields.size()==4&&number(fields[0],16)==0x41900004);
-    const auto wrapped=base64(fields[1]),ciphertext=base64(fields[2]),signature=base64(fields[3]);
+    need(fields.size()==4);const auto suite=number(fields[0],16);need(suite==0x41900004||suite==0x40900004);
+    const auto decode=suite==0x41900004?base64:hexBytes;
+    const auto wrapped=decode(fields[1]),ciphertext=decode(fields[2]),signature=decode(fields[3]);
     need(wrapped.size()==256&&signature.size()==256&&!ciphertext.empty()&&ciphertext.size()%16==0&&ciphertext.size()<=1024);
     RequestKey session;
     need(lt_crypto::backend::unwrap(own,wrapped.data(),session.bytes.data()));

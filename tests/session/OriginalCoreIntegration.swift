@@ -175,6 +175,19 @@ final class BoundFileClient: SessionClient {
   spin { model.files.first { $0.id == selectedCard.id && $0.generation == model.generation }?.state == 6 }
   print("PASS immutable source selection -> production Offer -> native allocated ID/event -> Cancel; wrong UI/native/peer rejected")
   let fileRoot=source.deletingLastPathComponent()
+  for encoding in ["base64","hex"] {
+    for mode in ["60","62"] {
+      for size in [0,900] {
+        let name="request-\(encoding)-\(mode)-\(size).json", url=fileRoot.appendingPathComponent("request-\(encoding)-\(mode)-\(size).json")
+        try! Data((0..<size).map { UInt8($0 % 256) }).write(to:url)
+        model.offerSelectedFile(url.path,source:captured)
+        spin { model.files.contains { $0.generation == model.generation && $0.name == name && $0.state == 4 } }
+        precondition(model.files.first { $0.generation == model.generation && $0.name == name }?.completed == UInt64(size))
+      }
+    }
+  }
+  print("PASS live original adapter outgoing authenticated base64/hex x GETFILEDATA/GETDIRFILES x zero/900 JSON fixtures")
+
   func signal(_ name:String) { try! Data().write(to:fileRoot.appendingPathComponent(name)) }
   func waitFileOffer(_ name:String) -> FileCard {
     spin { model.files.contains { $0.generation == model.generation && $0.name == name && $0.state == 2 } }
