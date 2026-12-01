@@ -74,9 +74,13 @@ static Bytes unwrap(Context &recipient,const IPDict &envelope) {
 }
 #include "FileOfferReference.h"
 #include "ReceiveRequestCapacity.h"
+#include "CapabilityReference.h"
 int main(int argc,char **argv) {
     try {
         require(argc==4,"Usage: ExportCrypto generate|verify keys.txt vectors.txt");
+        if(std::string(argv[1])=="file-capabilities") {
+            ReferenceApp app; capabilityReference(load(argv[2]),argv[3]); return 0;
+        }
         if(std::string(argv[1])=="receive-capacity") {
             ReferenceApp app;
             receiveRequestCapacity(load(argv[2]));

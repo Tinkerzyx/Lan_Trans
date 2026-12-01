@@ -55,4 +55,12 @@ if (!$ExternalVectors) {
     if ($LASTEXITCODE) { throw 'Actual Windows file-offer metadata verification failed.' }
     & $Python "$PSScriptRoot\protocol\verify_file_reference.py" $files
     if ($LASTEXITCODE) { throw 'Independent file-offer metadata verification failed.' }
+    $capabilityFiles = "$PSScriptRoot\protocol\file-capability-reference.txt"
+    & $Python "$PSScriptRoot\protocol\verify_file_capabilities.py" $capabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent fixed file capability verification failed.' }
+    $freshCapabilityFiles = "$output\file-capability-reference.txt"
+    & "$output\ExportCrypto.exe" file-capabilities $keys $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Production file capability generation failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_file_capabilities.py" $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent fresh file capability verification failed.' }
 }
