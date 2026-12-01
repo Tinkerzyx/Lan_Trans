@@ -31,6 +31,7 @@ struct OriginalFileMetadata: Decodable {
 // Same UI protocol, one serial owner of the original core; no MacSession network loop.
 final class SessionTransport: SessionClient {
     var supportsTextSend: Bool { true }
+    var supportsImageSend: Bool { false }
     var requiresBoundFileSource: Bool { true }
     private var filesGeneration: UInt64 = 0
     var onEvent: ((SessionEvent) -> Void)?

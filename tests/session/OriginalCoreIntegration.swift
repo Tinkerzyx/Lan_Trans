@@ -168,6 +168,10 @@ final class BoundFileClient: SessionClient {
   // Synthetic local readiness notification; remote capability negotiation remains off.
   model.apply(SessionEvent(fileSourceBinding:selectedSource,generation:model.generation,kind:13))
   let captured=model.captureFileSource()!
+  precondition(model.canOfferFile && !model.canOfferImage && !model.fileSubmitting)
+  model.sendImage(source)
+  precondition(!model.fileSubmitting && model.previews.isEmpty,"File readiness must not admit an unported image operation")
+
   model.offerSelectedFile(source.path,source:captured)
   spin { model.files.contains { $0.generation == model.generation && $0.id != fileID && $0.state == 1 } }
   let selectedCard=model.files.first { $0.generation == model.generation && $0.id != fileID && $0.state == 1 }!

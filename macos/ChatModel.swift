@@ -183,6 +183,7 @@ struct ImagePreviewItem: Identifiable {
     }
     var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
+    var canOfferImage: Bool { canOfferFile && client.supportsImageSend }
     func captureFileSource() -> FileSourceBinding? {
         guard canOfferFile else { return nil }
         if client.requiresBoundFileSource { return fileSourceBinding }
@@ -224,7 +225,7 @@ struct ImagePreviewItem: Identifiable {
         else { client.file(operation, transfer: id, path: path, generation: gen, completion: completion) }
     }
     func sendImage(_ url: URL) {
-        guard canOfferFile, !closed else { return }
+        guard canOfferImage, !closed else { return }
         let gen = generation, ticket = UUID()
         selectionTicket = ticket; fileSubmitting = true; error = nil
         imageClient.request(url, expectedName: url.lastPathComponent) { [weak self] result in
