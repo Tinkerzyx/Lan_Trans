@@ -2,6 +2,9 @@ import Foundation
 final class BoundFileClient: SessionClient {
  var onEvent: ((SessionEvent) -> Void)?
  let reportURL=URL(fileURLWithPath:"/synthetic-bound-report")
+ var requiresBoundFileSource:Bool {true}
+ var sources:[(String,FileSourceBinding)]=[]
+ func offerFile(_ path:String,binding:FileSourceBinding,completion:@escaping(UInt64,Int32)->Void){sources.append((path,binding));completion(78,0)}
  var calls:[(UInt32,FileBinding,String?)]=[]
  func connect(_ ip:String,completion:@escaping(UInt64,Int32)->Void){completion(1,0)}
  func disconnect(_ generation:UInt64){}
@@ -43,6 +46,16 @@ final class BoundFileClient: SessionClient {
   precondition(fixtureClient.calls.count == 1)
   boundModel.fileAction(3,card:displayedCard);precondition(fixtureClient.calls.count == 2 && fixtureClient.calls[1].0 == 3)
   boundModel.files[0].state=5;boundModel.fileAction(3,card:displayedCard)
+  let selected=FileSourceBinding(generation:1,nativeGeneration:17,peer:boundPeer)
+  boundModel.apply(SessionEvent(fileSourceBinding:selected,generation:1,kind:13))
+  precondition(boundModel.captureFileSource() == selected)
+  boundModel.fileAction(1,path:"/synthetic/id-only-source");precondition(fixtureClient.sources.isEmpty)
+  let replacementSource=FileSourceBinding(generation:1,nativeGeneration:18,peer:boundPeer)
+  boundModel.apply(SessionEvent(fileSourceBinding:replacementSource,generation:1,kind:13))
+  boundModel.offerSelectedFile("/synthetic/stale-selection",source:selected)
+  precondition(fixtureClient.sources.isEmpty)
+  boundModel.offerSelectedFile("/synthetic/selected-source",source:boundModel.captureFileSource()!)
+  precondition(fixtureClient.sources.count == 1 && fixtureClient.sources[0].1 == replacementSource && fixtureClient.sources[0].0 == "/synthetic/selected-source")
   boundModel.disconnect();boundModel.fileAction(2,card:displayedCard,path:"/synthetic/disconnected")
   precondition(fixtureClient.calls.count == 2)
   print("PASS displayed-card save authorization, no ID-only downgrade, stale panel/binding/state/disconnect rejection and cancel dispatch; synthetic client")
@@ -144,6 +157,23 @@ final class BoundFileClient: SessionClient {
   client.file(3,binding:actualBinding,path:nil){id,code in precondition(id == 0 && code != 0);rejectedTerminal=true}
   spin { rejectedTerminal }
   print("PASS actual native offer event -> adapter cache -> bound public Cancel -> state6; stale UI/native/peer/ID and terminal rejection")
+  let selectedSource=FileSourceBinding(generation:actualBinding.generation,nativeGeneration:actualBinding.nativeGeneration,peer:actualBinding.peer)
+  for invalid in [FileSourceBinding(generation:selectedSource.generation+1,nativeGeneration:selectedSource.nativeGeneration,peer:selectedSource.peer),
+                  FileSourceBinding(generation:selectedSource.generation,nativeGeneration:selectedSource.nativeGeneration+1,peer:selectedSource.peer),
+                  FileSourceBinding(generation:selectedSource.generation,nativeGeneration:selectedSource.nativeGeneration,peer:String(repeating:"c",count:68))] {
+    var rejected=false
+    client.offerFile(source.path,binding:invalid){id,code in precondition(id == 0 && code != 0);rejected=true}
+    spin { rejected }
+  }
+  // Synthetic local readiness notification; remote capability negotiation remains off.
+  model.apply(SessionEvent(fileSourceBinding:selectedSource,generation:model.generation,kind:13))
+  let captured=model.captureFileSource()!
+  model.offerSelectedFile(source.path,source:captured)
+  spin { model.files.contains { $0.generation == model.generation && $0.id != fileID && $0.state == 1 } }
+  let selectedCard=model.files.first { $0.generation == model.generation && $0.id != fileID && $0.state == 1 }!
+  model.fileAction(3,card:selectedCard)
+  spin { model.files.first { $0.id == selectedCard.id && $0.generation == model.generation }?.state == 6 }
+  print("PASS immutable source selection -> production Offer -> native allocated ID/event -> Cancel; wrong UI/native/peer rejected")
   let fileRoot=source.deletingLastPathComponent()
   func signal(_ name:String) { try! Data().write(to:fileRoot.appendingPathComponent(name)) }
   func waitFileOffer(_ name:String) -> FileCard {
@@ -179,6 +209,9 @@ final class BoundFileClient: SessionClient {
   spin { model.messages.filter { $0.outgoing && $0.delivery == "送达" }.count == 2 }
   spin { model.messages.contains { !$0.outgoing && $0.text == "独立对端 👋\n第二轮" } }
   precondition(client.testEnableFiles())
+  var staleSourceRejected=false
+  client.offerFile(source.path,binding:captured){id,code in precondition(id == 0 && code != 0);staleSourceRejected=true}
+  spin { staleSourceRejected }
   signal("ready-reconnected")
   let reconnected=waitFileOffer("core-reconnect.bin"), reconnectedDestination=fileRoot.appendingPathComponent("reconnected-saved.bin")
   precondition(reconnected.binding?.generation != incomingSave.binding?.generation)

@@ -141,8 +141,9 @@ struct ChatWindow: View {
         .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("仅包含阶段和计数，不含身份、公钥或消息正文。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
     }
     private func chooseFile() {
+        guard let source = model.captureFileSource() else { return }
         let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
-        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.fileAction(1, path: url.path) }
+        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.offerSelectedFile(url.path, source: source) }
     }
     private func chooseImage() {
         let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false

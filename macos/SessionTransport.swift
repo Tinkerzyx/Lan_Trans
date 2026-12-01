@@ -28,7 +28,13 @@ struct FileBinding: Equatable {
     let peer: String
     let transfer: UInt64
 }
+struct FileSourceBinding: Equatable {
+    let generation: UInt64
+    let nativeGeneration: UInt64
+    let peer: String
+}
 struct SessionEvent {
+    var fileSourceBinding: FileSourceBinding? = nil
     var fileBinding: FileBinding? = nil
     var trustBinding: TrustBinding? = nil
     var contacts: [PresenceContact] = []
@@ -52,6 +58,8 @@ protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
     var reportURL: URL { get }
     var supportsTextSend: Bool { get }
+    var requiresBoundFileSource: Bool { get }
+    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
     func disconnect(_ generation: UInt64)
     func trust(_ offer: TrustOffer, accept: Bool)
@@ -63,6 +71,8 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    var requiresBoundFileSource: Bool { false }
+    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     // Bound original-core actions must be explicitly implemented, never downgraded.
     func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     func trust(_ offer: TrustOffer, accept: Bool) { trust(offer.generation, accept: accept) }

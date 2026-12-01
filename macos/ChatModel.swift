@@ -74,6 +74,7 @@ struct ImagePreviewItem: Identifiable {
     private var outstandingTrust: TrustOffer?
     private var quitCompletion: (() -> Void)?
     private var pendingRequests: [UInt64: String] = [:]
+    private var fileSourceBinding: FileSourceBinding?
     private let client: SessionClient
     init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService()) {
         self.imageClient = images
@@ -84,7 +85,7 @@ struct ImagePreviewItem: Identifiable {
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     func connect() {
         guard !active, !closed else { return }
-        clearPreviews(); generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
+        clearPreviews(); fileSourceBinding = nil; generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
         let ip = ip.trimmingCharacters(in: .whitespacesAndNewlines)
         client.connect(ip) { [weak self] gen, result in
             guard let self, !self.closed else { return }
@@ -94,7 +95,7 @@ struct ImagePreviewItem: Identifiable {
     }
     func disconnect() {
         guard active else { return }
-        clearPreviews(); fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
+        clearPreviews(); fileSourceBinding = nil; fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
         client.disconnect(generation)
     }
     func confirm(_ offer: TrustOffer, accept: Bool) {
@@ -120,10 +121,10 @@ struct ImagePreviewItem: Identifiable {
 #endif
             status = ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"].indices.contains(Int(e.phase)) ? ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"][Int(e.phase)] : "正在连接…"
         case 2:
-            if let previous = contact, previous.id != e.peerID { clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
+            if let previous = contact, previous.id != e.peerID { fileSourceBinding = nil; fileSupported = false; clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
-        case 3: ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
-        case 4: fileSupported = e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
+        case 3: fileSourceBinding = nil; fileSupported = false; ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
+        case 4: fileSupported = !client.requiresBoundFileSource && e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
         case 5:
             append(ChatMessage(id: "\(e.generation)-out-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: true, text: e.text, date: Date(), delivery: "待发"))
             if draft == pendingRequests[e.request] { draft = "" }
@@ -145,10 +146,17 @@ struct ImagePreviewItem: Identifiable {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }
             }
+        case 13:
+            guard client.requiresBoundFileSource, ready else { return }
+            guard let source = e.fileSourceBinding, source.generation == generation,
+                  source.nativeGeneration != 0, source.peer.utf8.count == 68, source.peer == contact?.id else {
+                fileSourceBinding = nil; fileSupported = false; return
+            }
+            fileSourceBinding = source; fileSupported = true
         case 12: discoveredContacts = e.contacts
         case 10:
             clearPreviews()
-            fileSubmitting = false; fileSupported = false
+            fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
             discoveredContacts = []
             active = false; ready = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
@@ -175,6 +183,21 @@ struct ImagePreviewItem: Identifiable {
     }
     var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
+    func captureFileSource() -> FileSourceBinding? {
+        guard canOfferFile else { return nil }
+        if client.requiresBoundFileSource { return fileSourceBinding }
+        return FileSourceBinding(generation: generation, nativeGeneration: 0, peer: contact?.id ?? "")
+    }
+    func offerSelectedFile(_ path: String, source: FileSourceBinding) {
+        guard canOfferFile, source.generation == generation, source.peer == (contact?.id ?? "") else { return }
+        guard client.requiresBoundFileSource else { fileAction(1, path: path); return }
+        guard source == fileSourceBinding else { return }
+        fileSubmitting = true
+        client.offerFile(path, binding: source) { [weak self] _, code in
+            guard let self, self.generation == source.generation, self.fileSourceBinding == source else { return }
+            if code != 0 { self.fileSubmitting = false; self.error = "文件未发送，请检查连接后重试。" }
+        }
+    }
     func fileAction(_ operation: UInt32, card: FileCard, path: String? = nil) {
         guard card.generation == generation,
               let current = files.first(where: { $0.id == card.id && $0.generation == card.generation }),
@@ -183,7 +206,7 @@ struct ImagePreviewItem: Identifiable {
     }
     func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil, binding: FileBinding? = nil) {
         guard ready, !disconnecting, !closed else { return }
-        if operation == 1 { guard canOfferFile else { return }; fileSubmitting = true }
+        if operation == 1 { guard !client.requiresBoundFileSource, canOfferFile else { return }; fileSubmitting = true }
         else {
             guard let card = files.first(where: { $0.id == id && $0.generation == generation && $0.active }), card.binding == binding else { return }
             if operation == 2 || operation == 4 { guard card.state == 2, !card.outgoing else { return } }
