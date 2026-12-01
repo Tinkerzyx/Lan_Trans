@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import "CorePeerDirectory.h"
 #include "CoreTesting.h"
+#include "platform/macos/ChatStore.h"
 #include "shared/engine/WirePacket.h"
 #include <arpa/inet.h>
 #include <poll.h>
@@ -42,6 +43,32 @@ int main(){@autoreleasepool {
  static_assert(sizeof(LT_ICPresence)==616,"presence ABI");static_assert(offsetof(LT_ICPresence,peer)==36,"presence peer offset");static_assert(sizeof(LT_ICReceiveStats)==24,"receive ABI");
  char temp[]="/tmp/lantrans-presence.XXXXXX";assert(mkdtemp(temp));char *canonical=realpath(temp,nullptr);assert(canonical);std::string root(canonical);free(canonical);std::string path=root+"/directory";
  LT_ICProviders *providers=nullptr;const char *reason=nullptr;assert(!LT_ICProvidersCreateTest((const uint8_t*)path.data(),uint32_t(path.size()),&providers,&reason));
+ // Deterministic same-production-state capability expiry, with no EXIT packet.
+ std::string capPath=root+"/capabilities";LT_ICProviders *capProviders=nullptr;
+ assert(!LT_ICProvidersCreateTest((const uint8_t*)capPath.data(),uint32_t(capPath.size()),&capProviders,&reason));
+ PresenceHost *capHost=[PresenceHost new];TimedDirectory *capDirectory=[[TimedDirectory alloc]initWithProviders:capProviders host:capHost];capDirectory.time=1;
+ uint32_t capIP=htonl(INADDR_LOOPBACK);NSData *capPeer=[[@"LT3-" stringByAppendingString:[@"" stringByPaddingToLength:64 withString:@"b" startingAtIndex:0]]dataUsingEncoding:NSASCIIStringEncoding];
+ LT_CKey *rawCapKey=nullptr;assert(!LT_MacCryptoKeyGenerate(&rawCapKey));lt_chat::Key capKey(rawCapKey,LT_MacCryptoKeyFree);
+ std::string capAnswer=lt_chat::publicAnswer(capKey.get(),0x41d00004);
+ assert([capDirectory routePacket:packet(0x03e40001) address:capIP port:43999]);
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:capIP port:43999]);
+ NSArray *capRows=[capDirectory snapshots];assert(capRows.count==1);NSDictionary *capOffer=capRows[0];
+ assert(![capDirectory confirmPeer:capPeer ticket:[capOffer[@"ticket"]unsignedLongLongValue] fingerprint:capOffer[@"fingerprint"]]);
+ NSDictionary *onlineCaps=[capDirectory fileCapabilities:capPeer];assert([onlineCaps[@"flags"]unsignedIntValue]==31);
+ uint64_t capTicket=[onlineCaps[@"ticket"]unsignedLongLongValue],onlineRevision=[onlineCaps[@"revision"]unsignedLongLongValue];
+ capDirectory.time=45000;assert(![capDirectory tick]);NSDictionary *beforeTimeout=[capDirectory fileCapabilities:capPeer];
+ assert([beforeTimeout[@"flags"]unsignedIntValue]==31&&[beforeTimeout[@"revision"]unsignedLongLongValue]==onlineRevision);
+ capDirectory.time=45001;assert(![capDirectory tick]);NSDictionary *offlineCaps=[capDirectory fileCapabilities:capPeer];
+ uint64_t offlineRevision=[offlineCaps[@"revision"]unsignedLongLongValue];
+ assert(!([offlineCaps[@"flags"]unsignedIntValue]&2)&&offlineRevision>onlineRevision&&[offlineCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[offlineCaps[@"crypto"]unsignedIntValue]==0x41d00004);
+ assert([offlineCaps[@"options"]isEqual:onlineCaps[@"options"]]);
+ capDirectory.time=45002;assert(![capDirectory tick]);assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]==offlineRevision);
+ assert([[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue]==offlineRevision); // Reads never manufacture a revision.
+ capDirectory.time=45003;assert([capDirectory routePacket:packet(0x03e40001) address:capIP port:43999]);
+ NSDictionary *restoredCaps=[capDirectory fileCapabilities:capPeer];
+ assert([restoredCaps[@"flags"]unsignedIntValue]==31&&[restoredCaps[@"revision"]unsignedLongLongValue]>offlineRevision&&[restoredCaps[@"ticket"]unsignedLongLongValue]==capTicket&&[restoredCaps[@"crypto"]unsignedIntValue]==0x41d00004);
+ [capDirectory stop];LT_ICProvidersFree(capProviders);
+ puts("PASS natural45s offline advances bound capability revision once, stable reads/ticks and new revision on ENTRY; deterministic clock, no EXIT or sleep");
  PresenceHost *host=[PresenceHost new];TimedDirectory *d=[[TimedDirectory alloc]initWithProviders:providers host:host];
  uint32_t ip=htonl(INADDR_LOOPBACK);NSArray *targets=@[@{@"address":[NSData dataWithBytes:&ip length:4],@"port":@43000}];[d setDisplayName:@"C3 名字"];
  assert(![d startAnnouncements:targets refreshInterfaces:NO]);NSDictionary *entry=[d takeOutbound];assert((frame(entry[@"packet"]).command&255)==1&&[entry[@"owner"][@"port"]unsignedIntValue]==43000);clear(d);

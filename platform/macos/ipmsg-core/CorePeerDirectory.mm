@@ -316,7 +316,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         LT_DStats stats{};LT_DStatus(self->_presence,&stats);uint32_t before[LT_D_CONTACTS]={};
         for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);before[i]=c.online;}
         if(LT_DTick(self->_presence,[self clock])!=LT_D_OK)return LT_IC_ERROR;
-        for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);if(before[i]!=c.online)self->_presenceDirty=YES;}
+        for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);if(before[i]!=c.online){[self updateCapabilities:[NSData dataWithBytes:c.profile.token length:68] crypto:nil];self->_presenceDirty=YES;}}
         if(self->_announcing&&self->_refreshInterfaces&&[self clock]-self->_lastInterfaceRefresh>=10000){NSArray *targets=LTIPBroadcastEndpoints();if(targets)self->_broadcasts=targets;else [self report:@"discovery_interfaces_failed" text:@""];self->_lastInterfaceRefresh=[self clock];}
         [self noticePresence];[self drainPresenceActions];
         for(NSDictionary *r in self->_records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){if(![self room:lane.stats.pending])return LT_IC_LIMIT;int32_t result=[lane tick];if(result)return result;}}return LT_IC_OK;}];
