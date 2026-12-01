@@ -16,6 +16,10 @@ assert all(line.strip().startswith(('/System/','/usr/lib/')) for line in links.s
 rpaths=subprocess.check_output(['otool','-l',str(exe)],text=True)
 for path in re.findall(r'cmd LC_RPATH\n.*?path (.*?) \(offset',rpaths,re.S):assert path=='/usr/lib/swift'
 symbols=subprocess.check_output(['nm','-g',str(exe)],text=True)
+assert '_LT_ICStart' in symbols and '_LT_ICSendTextTracked' in symbols and '_LT_ICConfirmPeer' in symbols
+assert '_LT_MS' not in symbols and 'LT_ICTest' not in symbols and 'testReplaceEndpoint' not in symbols
+assert info['CFBundleIdentifier']=='com.tinkerzyx.lantrans.dev'
+assert (app/'Contents/Resources/IPMessenger-macOS-Source').is_dir()
 assert 'LT_MSTestCreate' not in symbols
 assert b'--test-store' not in exe.read_bytes() and b'SessionTestConfig' not in exe.read_bytes()
 subprocess.run(['codesign','--verify','--deep','--strict',str(app)],check=True)

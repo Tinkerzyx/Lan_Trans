@@ -2,10 +2,13 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
+case "${1:-candidate}" in
+ candidate) output="$root/build/macos-original-core-app"; identifier=com.tinkerzyx.lantrans.original-core.dev;;
+ default) output="$root/build/macos-app"; identifier=com.tinkerzyx.lantrans.dev;;
+ *) echo 'Usage: build-macos-original-core-app.sh [candidate|default]' >&2; exit 2;;
+esac
 bash tools/build-ipmsg-core.sh
-output="$root/build/macos-original-core-app"
 app="$output/LanTrans.app"
-identifier=com.tinkerzyx.lantrans.original-core.dev
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library -D LANTRANS_ORIGINAL_CORE -import-objc-header platform/macos/ipmsg-core/LanTransIPCore.h macos/SessionTransport.swift macos/OriginalCoreTransport.swift macos/ImagePreview.swift macos/ChatModel.swift macos/LanTransApp.swift build/ipmsg-core/libLanTransIPCore.a -Xlinker -ObjC -lc++ -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit -framework ImageIO -framework CoreGraphics -framework SwiftUI -o "$app/Contents/MacOS/LanTrans"
 version="$(tr -d '\r\n' < "$root/VERSION.txt")"

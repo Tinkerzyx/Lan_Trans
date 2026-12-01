@@ -3,7 +3,8 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode=${1:-production}
 case "$mode" in
- production) output="$root/build/macos-app"; define=; swift_define=; header="$root/platform/macos/MacSession.h"; bundle=LanTrans.app; identifier=com.tinkerzyx.lantrans.dev;;
+ production) exec bash "$root/tools/build-macos-original-core-app.sh" default;;
+ legacy-production) output="$root/build/macos-legacy-app"; define=; swift_define=; header="$root/platform/macos/MacSession.h"; bundle=LanTrans.app; identifier=com.tinkerzyx.lantrans.legacy.dev;;
  test) output="$root/build/macos-app-test"; define=-DLANTRANS_CHAT_TEST; swift_define=-DLANTRANS_GUI_TEST; header="$root/tests/session/SessionTest.h"; bundle=LanTransUITest.app; identifier=com.tinkerzyx.lantrans.ui-test;;
  *) exit 2;;
 esac
