@@ -352,6 +352,33 @@ final class BoundFileClient: SessionClient {
   precondition(try! Data(contentsOf:reuseDestination)==Data("online-save-data!".utf8))
   print("PASS live checked Reject/Save exact bytes, original queued event dropped after context replacement, reused incoming ID with old panel/direct Save rejected, late failed completion isolated, conflict text delivered")
   print("PASS production automatic checked Ready: real TCP conflict/recovery, EC65920006, native revocation while main held, stale direct command/source/panel refusal, new context Offer/Cancel")
+  signal("directory-start")
+  let directory=waitFileOffer("目录 资料 👋"), folderTarget=fileRoot.appendingPathComponent("saved-directory")
+  precondition(directory.directory && directory.binding?.context==restored.context)
+  signal("directory-authorized-0");model.fileAction(2,card:directory,path:folderTarget.path)
+  spin { model.files.last?.state==5 }
+  precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
+  precondition(FileManager.default.fileExists(atPath:folderTarget.appendingPathComponent("空目录").path))
+  precondition(model.files.last?.completed==17 && model.files.last?.total==17)
+  signal("directory-saved");let broken=waitFileOffer("目录 资料 👋"), brokenTarget=fileRoot.appendingPathComponent("truncated-directory")
+  signal("directory-authorized-1");model.fileAction(2,card:broken,path:brokenTarget.path)
+  spin { model.files.last?.state==7 };precondition(!FileManager.default.fileExists(atPath:brokenTarget.path))
+  signal("directory-truncated");let cancelledFolder=waitFileOffer("目录 资料 👋"), cancelTarget=fileRoot.appendingPathComponent("cancelled-directory")
+  signal("directory-authorized-2");model.fileAction(2,card:cancelledFolder,path:cancelTarget.path)
+  spin { model.files.last?.state==3 && model.files.last!.completed>0 };model.fileAction(3,card:cancelledFolder)
+  spin { model.files.last?.state==6 && FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("directory-closed-2").path) }
+  precondition(!FileManager.default.fileExists(atPath:cancelTarget.path))
+  signal("directory-cancelled");let revokedFolder=waitFileOffer("目录 资料 👋"), revokedTarget=fileRoot.appendingPathComponent("revoked-directory")
+  signal("directory-authorized-3");model.fileAction(2,card:revokedFolder,path:revokedTarget.path)
+  spin { model.files.last?.state==3 && model.files.last!.completed>0 }
+  signal("directory-revoke");spin { !model.fileSupported && FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("directory-closed-3").path) }
+  precondition(!FileManager.default.fileExists(atPath:revokedTarget.path))
+  signal("directory-restore");spin { model.canOfferFile }
+  signal("directory-recovered");let existingFolder=waitFileOffer("目录 资料 👋")
+  model.fileAction(2,card:existingFolder,path:folderTarget.path);spin { model.files.last?.state==7 }
+  precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
+  precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasPrefix(".LanTrans-dir-") })
+  print("PASS live checked encrypted directory receive: independent fixture tree exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }
   precondition(model.draft == "timeout draft")

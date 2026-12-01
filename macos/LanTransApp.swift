@@ -112,7 +112,7 @@ struct ChatWindow: View {
                                         if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.secondary) }
                                         if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))); Text("\(file.completed) / \(file.total) 字节").font(.caption2) }
                                         HStack {
-                                            if file.state == 2 && model.ready { Button("保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
+                                            if file.state == 2 && model.ready { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
                                             if file.active && file.state != 2 && model.ready { Button("取消传输") { model.fileAction(3, card: file) } }
                                         }
                                     }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.06)).cornerRadius(10).id("file-\(file.id)")
@@ -151,7 +151,7 @@ struct ChatWindow: View {
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.sendImage(url) }
     }
     private func saveFile(_ file: FileCard) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
+        let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = file.directory ? "请选择未存在的新文件夹名；LanTrans 不覆盖现存目录。" : "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; guard file.generation == model.generation else { return }; model.fileAction(2, card: file, path: url.path) }
     }
     private func exportReport() {

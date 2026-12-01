@@ -23,10 +23,10 @@ class FileOracle:
         self.server.listen(1)
         self.server.setblocking(False)
 
-    def offer(self):
-        offer = 0x773300 + self.stage
+    def offer(self, packet=None):
+        offer = 0x773300 + self.stage if packet is None else packet
         item = pack([(b'FI', b'42'), (b'FN', self.names[self.stage].encode()),
-                     (b'FS', f'{len(self.payload):x}'.encode()), (b'MT', b'123'), (b'FA', b'1')])
+                     (b'FS', f'{0 if getattr(self,"directory",False) else len(self.payload):x}'.encode()), (b'MT', b'123'), (b'FA', b'2' if getattr(self,"directory",False) else b'1')])
         bare = item[item.index(b':', 4) + 1:-2]
         entries = [(b'VER', b'3'), (b'PKT', f'{offer:x}'.encode()), (b'UID', REMOTE.encode()),
                    (b'HID', b'Independent file peer'), (b'CMD', b'20'), (b'FLG', b'e00100'),
@@ -53,6 +53,7 @@ class FileOracle:
             self.peer.sock.sendto(self.wire, self.peer.target)
             self.last_send = now
             if self.stage == 6:(self.root / "checked-queued-sent").touch()
+        if (self.root / "directory-start").exists():return
         try:
             connection, source = self.server.accept()
         except BlockingIOError:

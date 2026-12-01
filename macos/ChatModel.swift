@@ -21,6 +21,7 @@ struct FileCard: Identifiable {
     var state: UInt32
     let outgoing: Bool
     var image = false
+    var directory = false
     var previewKey: String { "\(generation)-\(id)" }
     var failure: Int32
     var binding: FileBinding? = nil
@@ -148,8 +149,8 @@ struct ImagePreviewItem: Identifiable {
             }
             if let old = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }), old.binding != e.fileBinding { return }
             fileSubmitting = false
-            if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].completed = e.completed; files[i].failure = e.exitCode }
-            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
+            if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].total = e.total; files[i].completed = e.completed; files[i].failure = e.exitCode }
+            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, directory: (e.attribute & 255) == 2, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
             if let card = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }) {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }

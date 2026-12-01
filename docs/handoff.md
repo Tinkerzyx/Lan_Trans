@@ -1600,3 +1600,14 @@ DirectoryReuseTests将实际Mac原sendDirectory IPC树按多种段宽送入新St
 用户明确同意并要求“D完全完成了去双端验证，有问题再修，而不是D1 D2都来一遍”。本条覆盖此前各小任务的“等待Windows最终接收后继续”推进门槛。D2B后直接做D2C/D2D、D3、D4中的本机可执行工作，本地适当检查通过即继续；仅遇真正Windows材料/实现/实机依赖才单独交接。不得因中间CI pending或缺小步最终回执停工，不再每个小步建一套Issue/PR验收。
 
 CI改为main push/手动运行仍全量，PR只有ci:full标签才执行双端job。整个D收口时更新汇总PR、附最终完整SHA与本地证据/限制，再加ci:full，集中Windows审阅+双端CI；修复后验证最终SHA。既有小步PR保留历史，不自动合并关闭发行。用户原三项tests/files改动继续不动不stage。该策略变更是流程/文档修改，不加版本。
+
+
+## D连续开发：D2C/D2D本地通过（2026-12-01，PR110汇总）
+
+按用户“大分支集中验收”继续，不等D2B小步回执。新增CoreDirectorySink，复用从MacFiles原目录parent walk/pathParts抽出的MacFilePaths.h，普通文件保持相同descriptor-relative语义；临时0700目录/0600文件、逐段fsync、root身份核对、RENAME_EXCL原子不覆盖提交，失败/取消/destructor清理自有staging。DirectorySinkTests实际临时树按1/7/65536段宽，空目录/空文件/17字节、目标创建竞争、已有目标与symlink、提前EOF/取消/尾字节/清理通过。无生产Store/用户文件操作。
+
+D2D接MacFiles原核编译分支LANTRANS_ORIGINAL_DIRECTORY（仅原核构建定义，legacy不启目录）：FA2入向，0x62已认证请求及连续CTR流接Sink，EOF finish才提交；context停止/取消reset释放sink清理。进度总字节随directory header声明增长，模型更新total，card记录directory并显示保存文件夹。目录offer的size不当body总量。图片仍独立禁用。
+
+定向实际命令：build-ipmsg-core.sh重建退出0（/tmp/d-directory-build.log）；xcrun clang++按check-ipmsg-core.sh新增命令编译DirectorySinkTests并运行退出0；手动按check-original-core-integration.sh的swiftc命令编译ui-integration后，LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d-directory-live.log）。新增独立DirectoryOracle复用FileOracle实际signed/encrypted offer和Windows实际header组成的明确合成树，核0x62真实请求/CTR/17字节/动态进度、EOF截断/取消/context撤销清理/恢复及已有目录不覆盖；不是Windows SendDirFile实际树流。原单文件/checked/H1/聊天流程也通过。D3发送和D4实际双向仍待完成，不加ci:full、不要求Windows小步最终接收。
+
+构建初次遇系统bash空数组在set-u下展开失败，改原核provider统一编译定义LANTRANS_ORIGINAL_DIRECTORY（仅MacFiles消费）后构建通过，无身份runtime覆盖。原92源/Windows产品/版本0.3.4不变，用户三项tests/files既有修改保留不stage。下一直接D3复用原sendDirectory/formatter并接现grant/CTR/取消，D4需要Windows实际目录树流交叉验证；仍以整个D最终SHA集中CI。不合并发行。

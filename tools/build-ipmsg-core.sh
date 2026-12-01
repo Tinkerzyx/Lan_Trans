@@ -30,7 +30,7 @@ done
 provider_sources=(shared/engine/FileWire.cpp platform/macos/MacFiles.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/ChatStore.cpp platform/macos/MacCrypto.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/Chat.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp)
 for source in "${provider_sources[@]}"; do
     object="$stage/$(basename "$source" .cpp)-provider.o"
-    xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -c "$source" -o "$object"
+    xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -DLANTRANS_ORIGINAL_DIRECTORY -c "$source" -o "$object"
     objects+=("$object")
 done
 xcrun clang "${flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreListener.m -o "$stage/listener.o"
