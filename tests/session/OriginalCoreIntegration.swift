@@ -29,7 +29,7 @@ import Foundation
   spin { model.messages.contains { !$0.outgoing && $0.text == "独立对端 👋\n第一轮" } }
   precondition(model.draft.isEmpty)
   // Local metadata/card tests use synthetic events, no file enable or file commands.
-  let metadata: [String: Any] = ["generation":"17", "transfer":"18446744073709551615", "total":"9007199254740993", "completed":"0", "state":2, "direction":2, "attribute":1, "error":0, "name":"中文 👋.bin"]
+  let metadata: [String: Any] = ["generation":"17", "transfer":"18446744073709551615", "total":"9007199254740993", "completed":"0", "state":2, "direction":0, "attribute":1, "error":0, "name":"中文 👋.bin"]
   func decode(_ fields: [String:Any], native: UInt64 = 17, peer: String = String(repeating:"a",count:68)) -> SessionEvent? {
     let text=String(data:try! JSONSerialization.data(withJSONObject:fields),encoding:.utf8)!
     return OriginalFileMetadata.event(text,generation:model.generation,nativeGeneration:native,peer:peer)
@@ -40,7 +40,7 @@ import Foundation
   for (key,value) in [("transfer","18446744073709551616"),("transfer","-1"),("transfer","0"),("total","1e5"),("completed","9007199254740994"),("generation","+17"),("name","bad\0name")] {
     var invalid=metadata;invalid[key]=value;precondition(decode(invalid)==nil)
   }
-  for (key,value) in [("state",9),("direction",0),("transfer",77)] {
+  for (key,value) in [("state",9),("direction",2),("transfer",77)] {
     var invalid=metadata;invalid[key]=value;precondition(decode(invalid)==nil)
   }
   precondition(OriginalFileMetadata.event(String(repeating:"x",count:32769),generation:1,nativeGeneration:17,peer:String(repeating:"a",count:68)) == nil)
@@ -56,6 +56,30 @@ import Foundation
   var staleFile=decode(terminal,peer:actualPeer)!;staleFile.generation=model.generation+1
   model.apply(staleFile);precondition(model.files.last?.state == 2)
   model.apply(decode(terminal,peer:actualPeer)!);precondition(model.files.last?.state == 8 && !model.fileSupported)
+  // Replay unmodified JSON emitted by the real Facade's CoreFileLane during
+  // public Offer/Save TCP tests, rather than deriving fixtures from this decoder.
+  let fixturePath=ProcessInfo.processInfo.environment["LANTRANS_TEST_FILE_METADATA"]!
+  let lines=try! String(contentsOfFile:fixturePath,encoding:.utf8).split(separator:"\n")
+  precondition(!lines.isEmpty)
+  var savedID:UInt64=0;var nativeBinding:FileBinding?;var sawPending=false,sawProgress=false,sawSaved=false,sawOutgoing=false
+  for line in lines {
+    let raw=Data(line.utf8)
+    let fields=try! JSONSerialization.jsonObject(with:raw) as! [String:Any]
+    let native=UInt64(fields["generation"] as! String)!
+    let event=OriginalFileMetadata.event(String(line),generation:model.generation,nativeGeneration:native,peer:actualPeer)!
+    model.apply(event)
+    let card=model.files.first { $0.generation == event.generation && $0.id == event.transfer }!
+    precondition(card.binding == event.fileBinding && card.state == event.fileState)
+    if event.direction == 1 { precondition(card.outgoing);sawOutgoing=true }
+    else {
+      precondition(!card.outgoing)
+      if event.fileState == 2 { savedID=event.transfer;nativeBinding=event.fileBinding;sawPending=true }
+      if event.fileState == 3 { precondition(event.transfer == savedID && event.fileBinding == nativeBinding);sawProgress=true }
+      if event.fileState == 5 { precondition(event.transfer == savedID && event.fileBinding == nativeBinding && event.completed == 17);sawSaved=true }
+    }
+  }
+  precondition(sawPending && sawProgress && sawSaved && sawOutgoing && !model.fileSupported)
+  print("PASS real CoreFileLane/Facade JSON -> Swift decoder/model incoming0 pending/progress/saved and outgoing1")
   print("PASS original metadata exact64/UTF8/bounds/native generation and card peer/binding isolation; synthetic only")
 
   let old = model.generation; model.disconnect(); spin { !model.active }

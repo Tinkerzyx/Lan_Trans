@@ -19,7 +19,7 @@ struct OriginalFileMetadata: Decodable {
               decimal(value.generation) == nativeGeneration,
               let id = decimal(value.transfer), id != 0,
               let total = decimal(value.total), let done = decimal(value.completed), done <= total,
-              (1...8).contains(value.state), (1...2).contains(value.direction),
+              (1...8).contains(value.state), (0...1).contains(value.direction),
               value.name.utf8.count <= 4096, !value.name.utf8.contains(0) else { return nil }
         let bound = FileBinding(generation: generation, nativeGeneration: nativeGeneration, peer: peer, transfer: id)
         return SessionEvent(fileBinding: bound, generation: generation, kind: 11, exitCode: value.error,

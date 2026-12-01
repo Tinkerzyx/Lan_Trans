@@ -23,6 +23,7 @@
 #include <vector>
 #include <string>
 #include <cstring>
+#include <cstdlib>
 #include <iostream>
 using Bytes=std::vector<uint8_t>;
 static void check(bool ok,const char *why){if(!ok){std::cerr<<"FAIL "<<why<<'\n';std::exit(1);}}
@@ -79,7 +80,7 @@ static Bytes fileRequest(const std::string &peer,LT_CKey *key,const LT_CKey *rem
  num("VER",3);num("PKT",55667);put("UID",peer);put("HID","PEER");num("CMD",0x60);num("FLG",0xc00800);put("BODY",b.str());
  uint32_t n=0;check(!LT_IPPack(d,LT_IP_FRAME,nullptr,0,&n),"Request size");Bytes plain(n);check(!LT_IPPack(d,LT_IP_FRAME,plain.data(),n,&n),"Request pack");LT_IPFree(d);Bytes sealed(60000);check(!LT_CSealFile(key,remote,plain.data(),n,sealed.data(),uint32_t(sealed.size()),&n),"Request seal");sealed.resize(n);return sealed;
 }
-static NSDictionary *fileEvent(LT_IPCore *core){std::string json=event(core,"file_event");NSDictionary *value=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json.data() length:json.size()] options:0 error:NULL];check([value isKindOfClass:[NSDictionary class]],"Structured native file event");return value;}
+static NSDictionary *fileEvent(LT_IPCore *core){std::string json=event(core,"file_event");if(const char *path=std::getenv("LANTRANS_TEST_FILE_METADATA")){std::ofstream output(path,std::ios::app);output<<json<<"\n";check(bool(output),"Export actual Facade file metadata for Swift boundary regression");}NSDictionary *value=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:json.data() length:json.size()] options:0 error:NULL];check([value isKindOfClass:[NSDictionary class]],"Structured native file event");return value;}
 int main(){@autoreleasepool{
  PumpHost *listenerHost=[PumpHost new];MessageCenter *probe=[MessageCenter new];
  probe.lt_runtime=[[LTIPRuntime alloc]initWithHost:listenerHost generation:1];uint16_t probePort=0;
