@@ -56,8 +56,32 @@ final class BoundFileClient: SessionClient {
   precondition(fixtureClient.sources.isEmpty)
   boundModel.offerSelectedFile("/synthetic/selected-source",source:boundModel.captureFileSource()!)
   precondition(fixtureClient.sources.count == 1 && fixtureClient.sources[0].1 == replacementSource && fixtureClient.sources[0].0 == "/synthetic/selected-source")
+  // Same UI/native generation and same transfer ID, but a new checked context.
+  let contextA=FileSourceBinding(generation:1,nativeGeneration:18,peer:boundPeer,context:41)
+  boundModel.apply(SessionEvent(fileSourceBinding:contextA,generation:1,kind:13))
+  let cardA=FileBinding(generation:1,nativeGeneration:18,peer:boundPeer,transfer:99,context:41)
+  boundModel.apply(SessionEvent(fileBinding:cardA,generation:1,kind:11,peerID:boundPeer,transfer:99,total:17,fileState:2))
+  let oldPanel=boundModel.files.last!, oldCalls=fixtureClient.calls.count, oldSources=fixtureClient.sources.count
+  let contextB=FileSourceBinding(generation:1,nativeGeneration:18,peer:boundPeer,context:42)
+  boundModel.apply(SessionEvent(fileSourceBinding:contextB,generation:1,kind:13))
+  precondition(boundModel.files.isEmpty && !boundModel.fileSubmitting)
+  // Already queued old event arrives after replacement Ready.
+  boundModel.apply(SessionEvent(fileBinding:cardA,generation:1,kind:11,peerID:boundPeer,transfer:99,total:17,fileState:2))
+  precondition(boundModel.files.isEmpty)
+  let cardB=FileBinding(generation:1,nativeGeneration:18,peer:boundPeer,transfer:99,context:42)
+  boundModel.apply(SessionEvent(fileBinding:cardB,generation:1,kind:11,peerID:boundPeer,transfer:99,total:17,fileState:2))
+  precondition(boundModel.files.count == 1 && boundModel.files[0].binding == cardB)
+  boundModel.fileAction(2,card:oldPanel,path:"/synthetic/old-panel")
+  boundModel.offerSelectedFile("/synthetic/old-source",source:contextA)
+  precondition(fixtureClient.calls.count == oldCalls && fixtureClient.sources.count == oldSources)
+  boundModel.fileAction(4,card:boundModel.files[0]);precondition(fixtureClient.calls.last?.1 == cardB)
+  boundModel.apply(SessionEvent(generation:1,kind:13))
+  precondition(boundModel.files.isEmpty && !boundModel.fileSupported)
+  boundModel.apply(SessionEvent(fileBinding:cardB,generation:1,kind:11,peerID:boundPeer,transfer:99,total:17,fileState:2))
+  precondition(boundModel.files.isEmpty)
+  print("PASS checked context replacement: reused ID, queued stale event, old source/panel, fresh reject and withdrawal")
   boundModel.disconnect();boundModel.fileAction(2,card:displayedCard,path:"/synthetic/disconnected")
-  precondition(fixtureClient.calls.count == 2)
+  precondition(fixtureClient.calls.count == oldCalls+1)
   print("PASS displayed-card save authorization, no ID-only downgrade, stale panel/binding/state/disconnect rejection and cancel dispatch; synthetic client")
   let client = SessionTransport()
   let model = ChatModel(client: client); model.ip = "127.0.0.1"
@@ -87,6 +111,12 @@ final class BoundFileClient: SessionClient {
     let text=String(data:try! JSONSerialization.data(withJSONObject:fields),encoding:.utf8)!
     return OriginalFileMetadata.event(text,generation:model.generation,nativeGeneration:native,peer:peer)
   }
+  var contextual=metadata;contextual["context"]="18446744073709551615"
+  let contextJSON=String(data:try! JSONSerialization.data(withJSONObject:contextual),encoding:.utf8)!
+  precondition(OriginalFileMetadata.event(contextJSON,generation:1,nativeGeneration:17,peer:boundPeer,expectedContext:UInt64.max)?.fileBinding?.context == UInt64.max)
+  for expected:UInt64 in [0,41] {precondition(OriginalFileMetadata.event(contextJSON,generation:1,nativeGeneration:17,peer:boundPeer,expectedContext:expected) == nil)}
+  contextual["context"]="1e5"
+  precondition(OriginalFileMetadata.event(String(data:try! JSONSerialization.data(withJSONObject:contextual),encoding:.utf8)!,generation:1,nativeGeneration:17,peer:boundPeer,expectedContext:41) == nil)
   let decoded=decode(metadata)!
   precondition(decoded.transfer == UInt64.max && decoded.total == 9007199254740993 && decoded.text == "中文 👋.bin")
   precondition(decode(metadata,native:18) == nil && decode(metadata,peer:"short") == nil)

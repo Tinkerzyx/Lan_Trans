@@ -27,11 +27,13 @@ struct FileBinding: Equatable {
     let nativeGeneration: UInt64
     let peer: String
     let transfer: UInt64
+    var context: UInt64 = 0
 }
 struct FileSourceBinding: Equatable {
     let generation: UInt64
     let nativeGeneration: UInt64
     let peer: String
+    var context: UInt64 = 0
 }
 struct SessionEvent {
     var fileSourceBinding: FileSourceBinding? = nil

@@ -1507,3 +1507,14 @@ Mac实际审阅：fetch pull/93/head到独立remote ref，不覆盖工作区；g
 保留且不stage用户原有tests/files/FileIntegration.swift、FilePeerTests.py、ImagePeerTests.py，新增可复现测试不依赖它们；本轮未重复legacy图片/文件工作区回归，也不将其视为新head CI证据。原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。历史准备态/last-card偶发与B4F现场补证仍保留。
 
 交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2A::WINDOWS-REVIEW。完整发布SHA/Issue/PR/精确CI在GitHub双处回执。Windows审原核C ABI、actor原子检查与撤销/借用fd顺序、实际EC分层、合成测试及精确head双端全steps；当前无用户/生产客户端操作要求。接收后Mac做B3B2B Swift真实Ready/context source+card绑定、自动轮询撤销及旧事件过滤，处理同generation新context的incoming ID重复，保持图片独立禁用。再目录/图片/实机文件/12E2/13F；不合并关闭发行。
+
+
+## B5C2B2B3B2B1 Swift context身份（2026-12-01）
+
+拉取PR97正式接收回执，完整baf3dcfdd3aa2fe676f8f1cd3ace435feed2bb92，精确CI46668939380 completed/success双端。按Windows要求继续B3B2B，首增量先落实Swift context身份，见reviews/task-013e2b5c2b2b3b2b1-ui-context.md。
+
+FileBinding/FileSourceBinding增加默认0的UInt64 context；decoder显式expectedContext路径严格核非零十进制精确匹配。模型非零context拒旧/无绑定事件，换context或撤销清旧卡/preview/submitting，旧panel/source及旧动作completion不作用新context。保留未checked原路径；当前生产adapter没有自动Prepare或使用expectedContext，正式附件仍关闭。
+
+实际命令`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b1-integration.log），包括全核心、新模型同generation同transfer换context/旧排队事件/旧panel与source拒绝/新Reject/撤销、精确UInt64解码及既有live文件/聊天/H1矩阵；新上下文测试是确定性模型主队列序列，非live跨io/main的自动撤销验收。`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b1-window.log），`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b1-default.log、package.log），diff --check通过。用户三项tests/files不动不stage，版本0.3.4/原92源/Windows保持。无生产客户端/Store/LAN/用户文件操作。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B1::WINDOWS-REVIEW，新完整SHA与Issue/PR见双处发布回执。Windows审模型/decoder身份与兼容边界及新head双端CI，无用户操作。接收后Mac做B3B2B2实际自动Prepare、真实kind13、io持有snapshot且动作走FileCommandInContext、旧原核事件过滤和真实跨io/main撤销回归，再目录图片/实机文件/12E2/13F。不以B1冒称完整B3B2B，历史准备态/last-card及B4F现场补证保持，不合并关闭发行。

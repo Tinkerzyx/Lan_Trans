@@ -4,6 +4,7 @@ import Darwin
 
 // Decode the local metadata contract without JSON floating-point conversion of IDs.
 struct OriginalFileMetadata: Decodable {
+    let context: String?
     let generation: String, transfer: String, total: String, completed: String
     let state: UInt32, direction: UInt32, attribute: UInt32
     let error: Int32
@@ -12,7 +13,7 @@ struct OriginalFileMetadata: Decodable {
         guard !value.isEmpty, value.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
         return UInt64(value)
     }
-    static func event(_ text: String, generation: UInt64, nativeGeneration: UInt64, peer: String) -> SessionEvent? {
+    static func event(_ text: String, generation: UInt64, nativeGeneration: UInt64, peer: String, expectedContext: UInt64? = nil) -> SessionEvent? {
         guard generation != 0, nativeGeneration != 0, peer.utf8.count == 68,
               let data = text.data(using: .utf8), data.count <= 32768,
               let value = try? JSONDecoder().decode(Self.self, from: data),
@@ -21,7 +22,10 @@ struct OriginalFileMetadata: Decodable {
               let total = decimal(value.total), let done = decimal(value.completed), done <= total,
               (1...8).contains(value.state), (0...1).contains(value.direction),
               value.name.utf8.count <= 4096, !value.name.utf8.contains(0) else { return nil }
-        let bound = FileBinding(generation: generation, nativeGeneration: nativeGeneration, peer: peer, transfer: id)
+        if let expectedContext {
+            guard expectedContext != 0, let context = value.context, decimal(context) == expectedContext else { return nil }
+        }
+        let bound = FileBinding(generation: generation, nativeGeneration: nativeGeneration, peer: peer, transfer: id, context: expectedContext ?? 0)
         return SessionEvent(fileBinding: bound, generation: generation, kind: 11, exitCode: value.error,
                             text: value.name, peerID: peer, transfer: id, total: total, completed: done,
                             fileState: value.state, direction: value.direction, attribute: value.attribute)

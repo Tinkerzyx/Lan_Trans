@@ -1,0 +1,14 @@
+# 13E2B5C2B2B3B2B1 Swift 文件上下文身份
+
+交接标识 `Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B1::WINDOWS-REVIEW`。
+基线完整baf3dcfdd3aa2fe676f8f1cd3ace435feed2bb92，PR97已获Windows正式接收，CI46668939380双端成功。新head完整SHA/Issue/PR见发布回执。
+
+这是B3B2B的首个可审增量：FileBinding/FileSourceBinding增加UInt64 context，默认0保持legacy及既有非checked测试契约。OriginalFileMetadata新增显式expectedContext校验路径：非零、严格十进制字符串、精确相等才生成带context的绑定；默认调用仍是原有未checked元数据路径。生产adapter尚未改用此参数或自动Prepare，不能把本增量视为自动文件就绪上线。
+
+ChatModel已发布非零context时只接受相同context的绑定事件，拒绝无绑定/零context降级；同时核nativeGeneration/peer/generation。context更换或撤销清旧卡/preview及提交状态，避免incoming transfer同generation复用导致旧卡占位或SwiftUI重复ID。保存panel和源选择携带不可变binding，旧context在新卡同ID时也不能操作。旧操作completion不能更改新context错误/提交状态。信任变化也撤销context。上下文0路径保留原模型兼容性，不是生产runtime身份覆盖。
+
+新增OriginalCoreIntegration确定性主队列序列：A就绪→A卡→B就绪（同UI/native generation）→旧已排队A事件→同transfer B卡→旧panel/源拒绝→新B Reject→撤销→旧B事件拒绝。另核UInt64.max精确context、零/不匹配/指数格式拒绝。属于模型/decoder确定性测试，尚不冒称live adapter跨io/main撤销已覆盖；该场景随下一实际自动Prepare分支验证。
+
+下一B3B2B2：io持有LT_ICFileContext，定时真实Prepare/Ready与撤销，源及卡动作统一LT_ICFileCommandInContext，处理原核已排队旧事件，真实listener冲突/恢复与跨io-main回归。图片继续独立禁用，不改变wire/认证/Store/Windows/版本0.3.4。原92源和用户三项tests/files既有改动保持不提交。无生产客户端/Store/LAN或用户文件操作。
+
+Windows审context身份/默认兼容边界、模型旧卡和事件过滤及精确head双端CI；Issue与PR双处反馈完整SHA/结论/阻塞项/实际检查/CI。无需用户配合或重复W1。不合并关闭发行。历史准备态/last-card、B4F现场补证、目录图片/实机文件/12E2/13F保持待完成。
