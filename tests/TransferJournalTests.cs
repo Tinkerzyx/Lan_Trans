@@ -25,8 +25,8 @@ class TransferJournalTests {
         Check(!reopened.Report().Contains("never-export-sensitive"),"unknown disk field rejected");
         reopened.Record("native",new Dictionary<string,ulong>{{"path",999}});
         Check(!reopened.Report().Contains("\"path\""),"unknown memory field rejected");
-        reopened.Observe(XElement.Parse("<state><transferDiagnostics dropped='72'><trace sequence='1' category='6' command='12585058' path='private' elapsed='99'/></transferDiagnostics></state>"));
-        Check(reopened.Report().Contains("\"dropped\":\"72\"")&&!reopened.Report().Contains("private"),"native whitelist and loss counter");Idle(reopened);
+        reopened.Observe(XElement.Parse("<state><transferDiagnostics dropped='72'><trace sequence='1' category='24' advertised_status='333' command='12585058' path='private' elapsed='99'/></transferDiagnostics></state>"));
+        Check(reopened.Report().Contains("\"dropped\":\"72\"")&&reopened.Report().Contains("\"advertised_status\":\"333\"")&&reopened.Report().Contains("\"category\":\"24\"")&&!reopened.Report().Contains("private"),"native whitelist, advertised capability, query and loss counter");Idle(reopened);
         string bad=Path.Combine(root,"not-directory");File.WriteAllText(bad,"fixture");var failed=new TransferJournal(bad);Idle(failed);
         failed.Record("action",new Dictionary<string,ulong>{{"operation",2}});Idle(failed);
         Check(failed.Report().Contains("write_failed")&&failed.Report().Contains("\"operation\":\"2\""),"write failure preserves memory and caller");

@@ -338,6 +338,7 @@ void TMainWin::MsgGetPubKey(MsgBuf *msg)
 	int		capa = strtoul(msg->msgBuf.s(), 0, 16);
 	int		local_capa = cfg->GetCapa();
 	char	buf[MAX_BUF];
+	lt_transfer::Record(lt_transfer::KeyQuery,0,msg->packetNo,msg->command,capa);
 
 //	if (!VerifyUserNameExtension(cfg, msg)) return;
 

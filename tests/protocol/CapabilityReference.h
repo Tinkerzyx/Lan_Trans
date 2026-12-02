@@ -164,6 +164,10 @@ static void capabilityReference(const Fields &keys, const char *path) {
     text("audit.repaired.command","00c00862");
     text("repair.global-cache","40500004");text("repair.selected-capa","65920006");
     std::cout<<"PASS per-offer authenticated capabilities: old cache repaired, chat/downgrade/key/source/cancel/expiry rejected\n";
+    std::map<int,unsigned> attempts;
+    require(lt_file_caps::TakeAttempt(attempts,1)&&lt_file_caps::TakeAttempt(attempts,2)&&
+        lt_file_caps::TakeAttempt(attempts,1)&&lt_file_caps::TakeAttempt(attempts,2)&&
+        !lt_file_caps::TakeAttempt(attempts,1)&&!lt_file_caps::TakeAttempt(attempts,2),"Interleaved files cannot reset per-file attempt budget");
     for(unsigned i=0;i<200;i++)lt_transfer::Record(lt_transfer::Selected,i,1,0xc00862);
     auto traces=lt_transfer::SnapshotXml();size_t traceCount=0,traceAt=0;
     while((traceAt=traces.find("<trace ",traceAt))!=std::string::npos){++traceCount;++traceAt;}

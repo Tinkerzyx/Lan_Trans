@@ -10,6 +10,7 @@
 
 #ifndef RECVDLG_H
 #define RECVDLG_H
+#include <map>
 
 enum FileStatus {
 	FS_DIRFILESTART, FS_OPENINFO, FS_FIRSTINFO, FS_NEXTINFO, FS_MAKEINFO, FS_TRANSINFO,
@@ -85,8 +86,7 @@ class TRecvDlg : public TListDlg {
     bool fileOfferVerified = false;
     bool fileOfferCancelled = false;
     ULONG fileRequestPacket=0,fileRequestCommand=0,fileRequestSuite=0;
-    int fileAttemptId=-1;
-    unsigned fileAttempts=0;
+    std::map<int,unsigned> fileAttempts;
     friend class EngineService;
 public:
 	enum SelfStatus { INIT, SHOW, ERR, REMOTE };

@@ -1406,8 +1406,7 @@ bool TRecvDlg::StartRecvFile(void)
 	if(DeviceIdentity::IsToken(msg.hostSub.u.userName)&&(msg.version==3||(msg.command&IPMSG_ENCRYPTOPT))) {
 		lt_transfer::Record(lt_transfer::CacheRead,msg.packetNo,0,msg.command,0,host?host->hostStatus:0,host?host->pubKey.Capa():0);
 		if(fileOfferVerified) {
-			if(fileAttemptId!=fileObj->fileInfo->Id()){fileAttemptId=fileObj->fileInfo->Id();fileAttempts=0;}
-			if(++fileAttempts>2){lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,0,0,0,0,0,0,3);SetTransferError("此附件的有限重试次数已用尽，请使用新的附件邀请");return EndRecvFile(),false;}
+			if(!lt_file_caps::TakeAttempt(fileAttempts,fileObj->fileInfo->Id())){lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,0,0,0,0,0,0,3);SetTransferError("此附件的有限重试次数已用尽，请使用新的附件邀请");return EndRecvFile(),false;}
 			if(!lt_file_caps::Current(msg,host,fileOfferKey,fileOfferTick,GetTickCount64(),fileOfferCancelled)) {
 				lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,0,0,0,0,0,0,1);
 				SetTransferError("文件授权已过期、能力已撤销或设备密钥/来源已变化，请使用新的附件邀请");

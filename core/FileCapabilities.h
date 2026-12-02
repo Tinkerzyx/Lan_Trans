@@ -1,10 +1,14 @@
 #pragma once
 #include "TransferDiagnostics.h"
+#include <map>
 
 // A verified file offer is the authority for that offer's crypto capabilities.
 // It never overwrites the persistent legacy suite, and chat EC cannot downgrade
 // or expand it. Keep the verified key/source and a bounded offer lifetime.
 namespace lt_file_caps {
+inline bool TakeAttempt(std::map<int,unsigned> &attempts,int id){
+    auto &count=attempts[id];if(count>=2)return false;++count;return true;
+}
 inline bool SameSource(HostSub &a,HostSub &b){return IsSameHost(&a,&b)&&a.addr==b.addr&&a.portNo==b.portNo;}
 inline bool SameKey(const PubKey &a,const PubKey &b){
     auto &x=const_cast<PubKey&>(a);auto &y=const_cast<PubKey&>(b);

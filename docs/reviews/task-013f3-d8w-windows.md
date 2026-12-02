@@ -34,8 +34,8 @@ known key/source, active host, file capability, process-local capability epoch,
 and a 120-second offer lifetime. Discovery capability/source changes, explicit
 exit or heartbeat expiry advance the epoch; later restoration cannot revive
 an old authority. Cancel before Save, active cancellation, and completion
-consume the local offer. An unconsumed failed file may be attempted at most
-twice within the same valid offer lifetime, preserving source-unlock retry;
+consume the local offer. An unconsumed failed file may construct at most
+two negotiated requests within the same valid offer lifetime, preserving source-unlock retry;
 there is no automatic user-file retry. No pin/registry/cache clearing, plaintext fallback
 for modern offers, or cross-key trust expansion is used. Existing nonencrypted
 v1 peer behavior is preserved; it is not used as a fallback for a modern offer.
@@ -51,9 +51,17 @@ command/CBC suite, byte progress and original numeric error. No identity,
 endpoint, file name/path/content, key bytes, raw frame or exception text enters
 the journal. `native_time_ms` is the local monotonic clock, not a cross-machine
 timestamp.
-For category18 (unsigned key reply), `suite` is the observed reply capability
+Discovery cache changes explicitly record the original advertised status in
+`advertised_status`, the old status in `host_status`, and status before/after.
+For category20 with a discovery command, before/after are host-status values;
+with ANSPUBKEY they are legacy key-capability values. The command mode makes
+the distinction explicit. Unobserved fields remain0.
+For category18 (unsigned key reply) and category24 (key query), `suite` is the observed capability
 integer rather than a CBC suite; `before/after` both remain the actual unchanged
-cache value. It is never labelled authenticated EC or an adopted capability.
+cache value where a peer cache was looked up. Outgoing events are request/reply
+construction observations, not proof of delivery. They are never labelled
+authenticated EC or an adopted capability. No refresh query is added by the
+new file policy; existing initial key-query construction/receipt is observable.
 
 Managed logging is enabled by default in the port-specific LocalAppData
 Diagnostics directory. Memory128, pending disk queue128, and two files bounded
@@ -90,6 +98,9 @@ Native ring pressure retains128; managed tests exercise1600-record rotation,
 10000-record pressure/drop counters, cross-start export, unknown-field
 filtering and write failure without losing memory/caller control. The tests
 run from tools/check-windows.ps1 and tests/export-crypto.ps1.
+An interleaved two-file attempt-budget regression verifies that switching to
+another attachment cannot reset either file's two-attempt allowance. The
+per-offer map has at most one entry per actual advertised file ID.
 
 During development, tests caught (and fixed) identity-only source comparison,
 the runtime_sha256 export filter, and test-fixture capability union/key-direction
@@ -119,9 +130,11 @@ Final local command results (exit0):
   tests/protocol/windows-request-branch-reference.txt`: checked-in public
   TEST fixture independently decrypted and verified, all six branches pass.
 
-The final targeted build/file-pair run also includes accurate unsigned-reply
-and actual cache-update metadata, and captures original disk errors before
-diagnostic formatting. No business logic changed after the full baseline.
+The final targeted build/journal/export-crypto/file-pair run also includes
+accurate unsigned-reply/query and advertised-status/cache-update metadata,
+captures original disk errors before diagnostic formatting, and uses independent
+per-file attempt counts. The full baseline preceded these narrow changes;
+the attempt policy and interleaving regression were rerun in the final target.
 A restricted-shell rerun could not access MSBuild FileTracker/Python; rerun
 with the authorized Windows PowerShell5.1 toolchain passed. It is not counted
 as a source-code failure or a successful restricted-shell build.
@@ -130,6 +143,9 @@ Exact upload SHA and centralized same-SHA CI are recorded in the
 Issue127/Issue116 implementation receipt. Mac parser/grant execution awaits
 that centralized macOS job; it was not run locally on Windows. Both final CI
 and Mac review remain acceptance gates.
+The initial PR candidate0a7a716d92ede433af86cf9fee12bf3437bdac9c and CI46844868324
+were superseded after this completeness review; that run was cancelled and
+must not be used as final acceptance. Only the final uploaded SHA/run counts.
 No user instance was restarted, no user files were read or transmitted, and
 the two-device failure is not reclassified as a successful transfer. After Mac
 review/acceptance, fix both package hashes and arrange one synthetic gui900

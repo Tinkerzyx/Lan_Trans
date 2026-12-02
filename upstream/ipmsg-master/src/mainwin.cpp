@@ -13,6 +13,7 @@
 #include "../../../build/ProductVersion.h"
 #include "../../../core/EngineService.h"
 #include "../../../core/DeviceIdentity.h"
+#include "../../../core/TransferDiagnostics.h"
 #include <process.h>
 #include <stdexcept>
 #include <gdiplus.h>
@@ -1291,6 +1292,8 @@ void TMainWin::ActiveChildWindow(BOOL active)
 inline void TMainWin::SetHostData(Host *destHost, HostSub *hostSub,
 	ULONG command, time_t update_time, const char *nickName, const char *groupName, int priority)
 {
+    uint32_t advertised=GET_OPT(command)&IPMSG_ALLSTAT;
+    if(destHost->hostStatus!=advertised)lt_transfer::Record(lt_transfer::CacheUpdated,0,0,command,0,destHost->hostStatus,destHost->pubKey.Capa(),0,0,destHost->hostStatus,advertised,0,0,0,2,advertised);
     if((((destHost->hostStatus^(GET_OPT(command)&IPMSG_ALLSTAT))&~IPMSG_UTF8OPT)!=0||
         (destHost->updateTime&&hostSub&&(destHost->hostSub.addr!=hostSub->addr||destHost->hostSub.portNo!=hostSub->portNo)))&&destHost->fileCapabilityEpoch!=UINT64_MAX)++destHost->fileCapabilityEpoch;
 	destHost->hostStatus = GET_OPT(command) & IPMSG_ALLSTAT;
@@ -1379,6 +1382,8 @@ Host *TMainWin::AddHost(HostSub *hostSub, ULONG command, const char *nickName,
 			}
 		}
 		else {
+            uint32_t advertised=GET_OPT(command)&IPMSG_ALLSTAT;
+            if(host->hostStatus!=advertised)lt_transfer::Record(lt_transfer::CacheUpdated,0,0,command,0,host->hostStatus,host->pubKey.Capa(),0,0,host->hostStatus,advertised,0,0,0,2,advertised);
             if(((host->hostStatus^(GET_OPT(command)&IPMSG_ALLSTAT))&~IPMSG_UTF8OPT)&&host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
 			host->hostStatus = GET_OPT(command) & IPMSG_ALLSTAT;
 			host->updateTime = now_time;

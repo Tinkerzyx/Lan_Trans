@@ -25,7 +25,7 @@ namespace LanTrans {
         ulong sequence,nativeSequence,evicted,diskDropped,writeFailures;
         bool worker;
         string status="memory_only";
-        static readonly HashSet<string> Numbers=new HashSet<string>(("sequence time_ms native_time_ms category direction offer packet command suite host_status key_capa authenticated_ec selected_capa before after error done total dropped native_sequence operation result").Split(' '));
+        static readonly HashSet<string> Numbers=new HashSet<string>(("sequence time_ms native_time_ms category direction offer packet command suite host_status advertised_status key_capa authenticated_ec selected_capa before after error done total dropped native_sequence operation result").Split(' '));
         static readonly HashSet<string> Stages=new HashSet<string>(new[]{"session_start","native","action","local_failure"});
         public TransferJournal(string directory) {
             root=directory;
@@ -57,7 +57,7 @@ namespace LanTrans {
                 foreach(var trace in container.Elements("trace")) {
                     ulong number,category;
                     if(!UInt64.TryParse((string)trace.Attribute("sequence"),out number)||number<=nativeSequence||
-                        !UInt64.TryParse((string)trace.Attribute("category"),out category)||category<1||category>23)continue;
+                        !UInt64.TryParse((string)trace.Attribute("category"),out category)||category<1||category>24)continue;
                     var fields=new Dictionary<string,ulong>();
                     foreach(var attr in trace.Attributes()) {
                         string name=attr.Name.LocalName=="elapsed"?"native_time_ms":attr.Name.LocalName=="sequence"?"native_sequence":attr.Name.LocalName;
@@ -120,7 +120,7 @@ namespace LanTrans {
             }
             lock(sync){foreach(var line in memory)if(!lines.Contains(line))lines.Add(line);
                 return "LanTrans transfer diagnostics schema1; side=windows\n日志状态="+status+"，memory_evicted="+evicted+"，disk_dropped="+diskDropped+"，write_failures="+writeFailures+
-                    "\ncategory 1=offer,2=cache,3=authenticated EC,4=prepared,5=selected,6=request built,7=connecting,8=connected,9=request sent,10=body,11=complete,12=cancel,13=EOF,14=socket,15=disk,16=timeout,17=negotiation rejected,18=unsigned key reply,19=key reply rejected,20=cache update,21=source changed,22=sending,23=stopped.\n方向0接收/1发送/2未知；native_time_ms为本端单调时钟，不用于跨机对时。offer/packet用于双端关联。阶段仅为观察点，非唯一归责。\n"+String.Join("\n",lines.Skip(Math.Max(0,lines.Count-128)));
+                    "\ncategory 1=offer,2=cache,3=authenticated EC,4=prepared,5=selected,6=request built,7=connecting,8=connected,9=request sent,10=body,11=complete,12=cancel,13=EOF,14=socket,15=disk,16=timeout,17=negotiation rejected,18=unsigned key reply,19=key reply rejected,20=cache update,21=source changed,22=sending,23=stopped,24=key query.\n方向0接收/1发送/2未知；native_time_ms为本端单调时钟，不用于跨机对时。offer/packet用于双端关联。阶段仅为观察点，非唯一归责。\n"+String.Join("\n",lines.Skip(Math.Max(0,lines.Count-128)));
             }
         }
         // Tests may wait for their own isolated journal; production never waits.

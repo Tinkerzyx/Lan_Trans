@@ -311,7 +311,9 @@ bool MsgMng::Send(Addr host, int port_no, ULONG command, const char *message, co
 	DynBuf	buf(MAX_UDPBUF);
 	int		trans_len;
 
-	MakeMsg(buf, command, message, exMsg, ipdict, &trans_len);
+	ULONG packet=MakeMsg(buf, command, message, exMsg, ipdict, &trans_len);
+	if(GET_MODE(command)==IPMSG_GETPUBKEY||GET_MODE(command)==IPMSG_ANSPUBKEY)
+		lt_transfer::Record(GET_MODE(command)==IPMSG_GETPUBKEY?lt_transfer::KeyQuery:lt_transfer::KeyReply,0,packet,command,message?strtoul(message,NULL,16):0,0,0,0,0,0,0,0,0,0,1);
 	return	UdpSend(host, port_no, buf, trans_len);
 }
 
