@@ -44,6 +44,12 @@ struct ImagePreviewItem: Identifiable {
     let id: String
     let thumbnail: ImageThumbnail
 }
+struct PendingAttachment: Identifiable {
+    var id: String { url.path }
+    let url: URL
+    let directory: Bool
+    let bytes: Int64?
+}
 @MainActor final class ChatModel: ObservableObject {
     @Published private(set) var previews: [String: ImagePreviewItem] = [:]
     @Published private(set) var previewNotes: [String: String] = [:]
@@ -56,6 +62,83 @@ struct ImagePreviewItem: Identifiable {
     private var savePaths: [String: URL] = [:]
     private let imageClient: ImagePreviewClient
     @Published var files: [FileCard] = []
+    @Published private(set) var pendingAttachments: [PendingAttachment] = []
+    @Published private(set) var sendingAttachments = false
+    private var attachmentSource: FileSourceBinding?
+    private var attachmentTransfer: UInt64?
+    private var attachmentInFlight: PendingAttachment?
+    private var attachmentToken = UUID()
+    var canSendComposition: Bool { canSend || (!pendingAttachments.isEmpty && canOfferFile && !sendingAttachments) }
+    func stageAttachments(_ urls: [URL], source: FileSourceBinding) {
+        guard !sendingAttachments, captureFileSource() == source else { return }
+        guard pendingAttachments.isEmpty || attachmentSource == source else { error = "连接已变化，请清空附件后重新添加。"; return }
+        var added = pendingAttachments
+        for url in urls {
+            guard url.isFileURL else { error = "请添加本机文件或文件夹。"; return }
+            let path = url.standardizedFileURL
+            guard !added.contains(where: { $0.id == path.path }) else { continue }
+            do {
+                let info = try path.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey])
+                let directory = info.isDirectory == true
+                guard !directory || canOfferDirectory else { error = "当前连接不支持文件夹。"; return }
+                guard added.count < 100 else { error = "每批最多100项附件。"; return }
+                added.append(PendingAttachment(url: path, directory: directory, bytes: directory ? nil : Int64(info.fileSize ?? 0)))
+            } catch { self.error = "无法访问附件：" + path.lastPathComponent; return }
+        }
+        attachmentSource = source; pendingAttachments = added
+    }
+    func removeAttachment(_ id: String) {
+        guard !sendingAttachments else { return }
+        pendingAttachments.removeAll { $0.id == id }
+        if pendingAttachments.isEmpty { attachmentSource = nil }
+    }
+    func clearAttachments() {
+        guard !sendingAttachments else { return }
+        pendingAttachments.removeAll(); attachmentSource = nil
+    }
+    func pauseAttachments() {
+        sendingAttachments = false
+    }
+    func sendComposition() {
+        guard canSendComposition else { return }
+        if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard canSend else { return }; send()
+        }
+        guard !pendingAttachments.isEmpty, !sendingAttachments else { return }
+        guard captureFileSource() == attachmentSource else { error = "连接已变化，请清空附件后重新添加。"; return }
+        sendingAttachments = true; sendNextAttachment()
+    }
+    private func sendNextAttachment() {
+        guard sendingAttachments, let source = attachmentSource, captureFileSource() == source else { pauseAttachments(); return }
+        guard let next = pendingAttachments.first else { pauseAttachments(); attachmentSource = nil; return }
+        fileSubmitting = true
+        let token = attachmentToken
+        client.offerFile(next.url.path, binding: source) { [weak self] id, code in
+            guard let self, token == self.attachmentToken else { return }
+            guard code == 0, self.attachmentSource == self.fileSourceForBatch() else {
+                self.fileSubmitting = false; self.pauseAttachments(); self.error = "本批附件已暂停，未完成项目仍保留。"; return
+            }
+            self.attachmentTransfer = id
+            self.attachmentInFlight = next
+            self.pendingAttachments.removeAll { $0.id == next.id }
+            self.advanceAttachmentBatch()
+        }
+    }
+    private func fileSourceForBatch() -> FileSourceBinding? {
+        if client.requiresBoundFileSource { return fileSourceBinding }
+        return FileSourceBinding(generation: generation, nativeGeneration: 0, peer: contact?.id ?? "")
+    }
+    private func advanceAttachmentBatch() {
+        guard let id = attachmentTransfer,
+              let card = files.first(where: { $0.id == id && $0.generation == generation && $0.outgoing }), !card.active else { return }
+        guard card.state == 4 || card.state == 5 else {
+            if let item = attachmentInFlight, !pendingAttachments.contains(where: { $0.id == item.id }) { pendingAttachments.insert(item, at: 0) }
+            attachmentTransfer = nil; attachmentInFlight = nil
+            pauseAttachments(); error = "本批附件已暂停，未完成项目仍保留。"; return
+        }
+        attachmentTransfer = nil; attachmentInFlight = nil
+        if sendingAttachments { sendNextAttachment() }
+    }
     @Published var fileSupported = false
     @Published var fileSubmitting = false
     @Published var ip = ""
@@ -102,7 +185,7 @@ struct ImagePreviewItem: Identifiable {
     var draftBytes: Int { draft.utf8.count }
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     var supportsDiscovery: Bool { client.supportsDiscovery }
-    var canSelectContact: Bool { !closed && !disconnecting && !fileBusy }
+    var canSelectContact: Bool { !closed && !disconnecting && !fileBusy && pendingAttachments.isEmpty && !sendingAttachments }
     func startDiscovery() {
         guard supportsDiscovery, !active, !closed else { return }
         start(.browse)
@@ -214,6 +297,7 @@ struct ImagePreviewItem: Identifiable {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }
             }
+            advanceAttachmentBatch()
         case 13:
             guard client.requiresBoundFileSource, ready else { return }
             guard let source = e.fileSourceBinding, source.generation == generation,
@@ -229,6 +313,7 @@ struct ImagePreviewItem: Identifiable {
             discoveredContacts = e.contacts
             if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
+            pauseAttachments(); attachmentToken = UUID(); attachmentTransfer = nil; attachmentInFlight = nil
             clearPreviews()
             fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
@@ -244,6 +329,7 @@ struct ImagePreviewItem: Identifiable {
         }
     }
     private func withdrawFileContext() {
+        pauseAttachments(); attachmentToken = UUID(); attachmentTransfer = nil; attachmentInFlight = nil
         // Remove old cards before admitting reused transfer IDs in a new context.
         // Captured panels retain their immutable old binding and cannot act anew.
         if fileSourceBinding?.context != nil && fileSourceBinding?.context != 0 {

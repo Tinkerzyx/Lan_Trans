@@ -1878,3 +1878,11 @@ Mac PR136正式回执 review6155474978（https://github.com/Tinkerzyx/Lan_Trans/
 用户已确认本地连续修改并明确要求“推云端双端构建和代码融合”，此次允许上传并推进汇总合并；不属于正式发行。分支 codex/task-013e2b8-ui-integration，基于 Windows已审7a727034...及资料211641b...。增量联系人精简/用户原图状态按钮/初始无焦点/左右气泡及#183E76不透明白字/内容收缩附件/Enter发送Ctrl换行及IME marked text保护/文件目录拖放同一原发送路径和异步binding复核，详见 tasks/task-013e2b8-ui-integration.md。
 
 各本地版本 build-macos-original-core-app.sh default、check-original-core-window.sh、PackageTests.py 和 diff --check通过；最终 WindowRender 加真实原生输入组件键盘检查和 text.txt49字节等待卡，初NSImage.name属性编译错误已修为setName，最终日志/tmp/ui-batch-final-render.log，旧错误不算PASS。原用户三项tests/files未stage，不把这些修改的本地结果借作云端fixture。没有新网络协议、生产身份开关或版本增加。按本次用户授权用一份指向main的汇总PR，集中一次精确最终SHA双端CI并交Windows审；通过后整合main，不逐历史子PR重测，不发行或冒称新实体矩阵通过。完整SHA/Issue/PR/CI在发布回执补充。
+
+### 13E2B8云端结果与13E2B9附件草稿本地候选（2026-12-03）
+
+PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issue137；集中46939086530 attempt1/workflow_dispatch最终success，Windows143668477575/Mac143668478190均success。job成功时部分step元数据短暂仍in_progress，未据此冒称逐步全success；总体job/run已核成功。接收请求和结果已发137/138/116，最终结果评论7354864142/7354864636/7354865127。尚无Windows新ACCEPTED回执，main未动；当前按用户融合授权等本最终head审阅后合main。
+
+用户在CI期间新增附件列表需求，独立本地分支codex/task-013e2b9-attachment-drafts，不修改PR138。参考Win AddAttachments/UpdateAttachments/Send，Mac实现多选普通文件/多个目录/混合拖入先入待发列表，可移除清空，Enter/发送后固定source逐项复用原offerFile；当前完成再推进，暂停不重发已提交项，失败保留未完成项，context变动停止。专用图片按钮保持原路径；不是Windows多附件单包/一次保存全部。详见tasks/task-013e2b9-attachment-drafts.md。
+
+本地最终build/window+新AttachmentDraftTests/PackageTests/diff检查通过，完整原核集成（真实目录四图/checked撤销恢复）通过，日志/tmp/attachment-drafts-{final-window,final-build,integration}.log。实际看离线列表布局。新增实体多项拖放/批次接收待用户现场；不借旧云端CI称新批次已过，不自动发送用户文件。三项原tests/files修改保留未stage。此候选仅本地，后续确认后整批提交，不为本次新小步追加云端构建。
