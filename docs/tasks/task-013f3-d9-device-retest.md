@@ -1,0 +1,27 @@
+# 13F3-D9 同批日志与能力修复单文件实测
+
+标识 `Tinkerzyx/Lan_Trans::13F3-D9::ONE-FILE-RETEST`，Issue116/127，代码PR128。运行完整a0704c63a078da9caefbca19bb38cf3174d801b4已Mac正式接收review6148403677。成功CI46846280269 attempt2 Windows143351622022/Mac143351619861全steps success；attempt1 Windows成功/Mac取消历史保留。checkout dd4826e905f455a9bfaee6dde56b47dc8bb8506c与已审head同tree99f7f6f082eea12f8fd076e5d3d3eea2d08c8d5e。不可使用旧候选/旧实例READY；版本仍0.3.4，只看版本不够。
+
+材料bytes/hash/artifact见../references/task-013f3-d9-retest.json。Mac新app `build/task13f3-d9-ci/mac-extracted/LanTrans.app`，实际exe3177920/hash ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9；Windows GUI artifact15587766665，EXE4275200/hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62；Mac artifact15588911930。
+
+## D9.1 准备与实例
+
+用户本轮要求布置并推进新包测试，正常换本批客户端和传一次合成样本已授权，不反复询问许可。Mac负责正常退出旧实例、核2425释放，从固定app启动、核新PID/path/hash/唯一TCP UDP2425；Windows agent独立核同批artifact和所有6样本，准备全新空receive-once，正常换固定新EXE，回本轮IPv4/实例/空目录/日志READY。禁止清pin/cache或用重启掩盖失败。连接后只沿正常指纹确认流程，新的信任提示按当次用户确认执行。
+
+Mac先读取诊断B并保存本地记录（已有跨启动历史不能混当本轮），标注新runtime hash/session/sequence和当前阶段。Windows同样取本轮session和日志基线。日志存在丢弃计数则如实保留，不能用“缺阶段”证明没发生。双方在一次操作前都能即时配合，不让Windows等待用户中转指令。
+
+## D9.2 只做一份样本
+
+唯一源文件Mac `build/task13f3-d9-ci/single-test/send/gui-900.json`，900 bytes/SHA256 c031d3cbdc37699d7c6765bd4bba658b3b41611b5681243b9e742a67123a2508。Windows目标为本轮新空 `work/receive-once/gui-900.json`，不覆盖旧目标，不用用户profiles/zip/dmg。
+
+发 `Tinkerzyx/Lan_Trans::13F3-D9::SEND-ONCE` 交接并收到Windows正在等本轮的回执后，Mac选择上述文件发一次，Windows只对本轮新卡保存一次，必须在offer后120秒内操作。超过期限不点旧卡、记NOT_RUN/EXPIRED后重新协调，不自动重复发送。成功/报错都停；不做反向、目录、图片或大文件。
+
+Windows核最终文件实际size/hash，记录UI终态和进程存活，不把有通知/有文件名/0bytes当PASS；导出设置→其他→导出传输诊断。Mac读诊断A与卡片终态、导出诊断详情→导出脱敏报告；本机默认日志Application Support/LanTrans/Diagnostics/file-transfer.jsonl及previous，仅含固定数字阶段，无用户内容。保留本轮session/sequence，按offer和request packet对照两端。
+
+## D9.3 判定与后续owner
+
+- Windows cached40500004但authenticated/selected为文件完整套件，实际request00c00862/41900004或40900004；Mac同offer/packet看到完整→authorized→body→sent，Windows body→complete，最终900/hash一致，才记这一个单例PASS。cached仍旧值不是失败，因为修复采用本次签名offer能力快照，不修改global legacy cache。
+- 未准备/协商拒绝：对照Windows known-source/key/epoch/EC/selected与Macprepare/context；请求已到Mac但outer/crypto/fields/grant拒绝：按Mac具体类别及actualcommand/suite定位；有authorized/body后失败：对照两端socket/源文件/落盘/超时/取消与done字节。日志有丢弃须标缺证，不猜唯一责任端。
+- 失败立即回Issue116/127和本材料PR，携带本轮runtime/资料完整SHA、实际两端路径/hash/PID/IPv4、B/A/session/offer/packet、最终bytes/hash或未落盘、PASS/FAIL/NOT_RUN、下一owner。Mac汇总并派具体修复；成功则推进原13F剩余双向文件/目录/图片矩阵，不能把单例PASS当整体通过。
+
+不合并关闭发行，不改变严格身份/加密/grant。旧实体FAIL历史与未测矩阵保留。
