@@ -3,12 +3,17 @@ import base64
 import sys
 from pathlib import Path
 from cryptography.hazmat.primitives import padding as blocks
-from verify_crypto_reference import load, verify_keys, Cipher, algorithms, modes, padding, hashes
+from verify_crypto_reference import load, verify_keys, open_envelope, parse, Cipher, algorithms, modes, padding, hashes
 
 
 def verify(path):
     keys = verify_keys(load(Path(__file__).with_name('crypto-test-keys.txt')))
     rows = load(path)
+    signed, _ = open_envelope(rows['cache.signed-new-capabilities'], keys['recipient'], keys['sender'].public_key())
+    assert int(dict(parse(signed))[b'EC'], 16) == 0x65920006
+    assert rows['cache.restored-capa'] == rows['cache.after-receive-capa'] == b'40500004'
+    assert rows['cache.authenticated-ec'] == b'65920006'
+    print('PASS actual Windows signed receive: authenticated new EC, restored legacy capability remains old')
     expected = {
         'fresh': (0xc00862, 0x41900004, True),
         'stale-key': (0xc00062, 0x40100004, False),

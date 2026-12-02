@@ -68,8 +68,62 @@ public test-key synthetic vectors. Mac must consume the fresh/hex actual
 Windows vectors with its real parser/grant before treating this as cross-parser
 verification; the Python outer-predicate check alone is not that verification.
 
+## Persisted peer metadata observed on Windows
+
+At 2026-12-02 14:19 Shanghai, a read-only extraction of this Mac peer's
+`HostInfo2` record returned host status `03400000`, public-key capabilities
+`40500004`, and record update time 2026-12-02 08:36:40 Shanghai. The Windows
+test process started at 08:38:54. The 32/64-bit registry views returned the
+same record; they are not two independent caches. Only capability integers and
+the update time were retained; Crypt/Crypt2 were not opened and no public key
+or raw registry record was emitted or uploaded.
+
+This supplies a real persisted old-capability seed for the stale-key branch.
+It still does not read the current process's host object: a newer ANSPUBKEY
+could have updated memory without persisting it. Source review also confirmed
+that the ten-second EngineService discovery sends ENTRY, not GETPUBKEY.
+Thus a Windows restart or a newer peer presence alone does not guarantee
+capability renegotiation. The next discriminator remains actual cached
+capabilities/selected request flags versus Mac's classified rejection stage.
+Evidence was sent to Issue116 comment7336902405 and PR125 comment7336902856.
+
+## Actual signed-receive cache regression
+
+The production harness now serializes/deserializes a public TEST peer key
+with old capability `40500004`, receives an actual Windows-produced signed
+encrypted IPDict declaring EC `65920006`, and runs production
+`ResolveMsg -> ResolveDictMsg -> CheckVerify`. Signature verification succeeds,
+the authenticated new EC is visible in the received dictionary, and the known
+peer's cached legacy capability remains `40500004`. The independent verifier
+also opens and verifies that emitted envelope. This executes the Windows
+receive path rather than mirroring its cache predicate in Python; it does
+not claim EC65920006 was observed from the actual Mac.
+
+The first added receive test exited with C0000005 because the old encoder-only
+harness supplied no host index; ResolveDictMsg requires one after verification.
+The receiver fixture now supplies its isolated priority-host index. Rebuild,
+new signed-receive regression, original four requests, and all five branch
+cases then passed. No production source or live cache was changed.
+
+`tests/export-crypto.ps1 -Python python` also exited 0 after wiring the new
+independent branch verifier into the existing fresh-vector check. This covered
+the original signatures/CTR/negative mutations, file metadata, directory
+headers, and isolated synthetic directory-stream loopback as well as the new
+cache regression. The local loopback baseline is not a transfer to the user's
+Mac, and did not use the production client's sockets or user files.
+
+This narrows ownership: the original missing declarations were Mac defects;
+upgrade negotiation also has a Windows stale-capability path. Fresh valid
+key material or a valid signed modern message is not sufficient proof that
+the legacy capability metadata was refreshed. Any repair must preserve known
+key identity and bounded request/grant lifetimes; do not clear trust or accept
+plaintext. A live selected command/capability tuple or classified Mac rejection
+is still required to attribute the particular user failure conclusively.
+
 PR124 review: fixed 15 UInt32 host counters / 23 Swift categories, classification
 before original checks, rethrow and total rejection behavior preserved, modern
 parse errors explicitly grouped as outer. No blocking static finding. Exact
-CI46784375387 was still running at audit time; acceptance depends on its final
-same-SHA results. No switch to the new diagnostic runtime was performed.
+CI46784375387 attempt1 subsequently completed successfully for the same SHA:
+Windows143130443529 all 21 steps and Mac143130443014 all 20 steps succeeded.
+Diagnostic code accepted in review6145706543; this is not a claim of entity
+transfer success. No switch to the new diagnostic runtime was performed.

@@ -15,7 +15,7 @@ static void capabilityReference(const Fields &keys, const char *path) {
     bin2hexstr_revendian(sender.cfg.pub[KEY_2048].Key(),sender.cfg.pub[KEY_2048].KeyLen(),answer+strlen(answer));
     text("v1.answer-body",answer);
     struct Cleanup { ~Cleanup(){MsgMng::WSockCleanup();} } cleanup;
-    MsgMng a(Addr("127.0.0.1"),0,&sender.cfg),b(Addr("127.0.0.1"),0,&recipient.cfg);
+    MsgMng a(Addr("127.0.0.1"),0,&sender.cfg),b(Addr("127.0.0.1"),0,&recipient.cfg,&recipient.cfg.priorityHosts);
     require(a.GetStatus()&&b.GetStatus(),"Isolated loopback encoder contexts");
     auto signedMessage=message(false);require(a.SignIPDict(&signedMessage),"Production signed EC");
     emit(out,"modern.signed",pack(signedMessage));
@@ -83,6 +83,25 @@ static void capabilityReference(const Fields &keys, const char *path) {
             char hex[32];sprintf(hex,"%08x",pair.second);text(prefix+pair.first,hex);
         }
     }
+    // Exercise the real signed-IPDict receive path with a restored old suite.
+    // A valid same-key modern message need not refresh its legacy key cache.
+    verifier->pubKey.SetCapa(0x40500004);
+    BYTE serialized[1024];int serializedLength=verifier->pubKey.Serialize(serialized,sizeof(serialized));
+    require(serializedLength>0,"Serialize public TEST cache");
+    PubKey restored;require(restored.DeSerialize(serialized,serializedLength),"Restore public TEST cache");
+    verifier->pubKey=restored;
+    auto advertised=message(false);advertised.put_str("HID",local->u.hostName);
+    require(a.SignIPDict(&advertised),"Sign new advertised capabilities");
+    IPDict advertisedEnvelope;
+    require(a.EncIPDict(&advertised,&recipient.cfg.pub[KEY_2048],&advertisedEnvelope),"Seal advertised capabilities");
+    auto received=pack(advertisedEnvelope);auto receivedCopy=received;
+    MsgBuf observed;observed.hostSub=verifier->hostSub;
+    require(b.ResolveMsg(reinterpret_cast<char*>(receivedCopy.data()),int(receivedCopy.size()),&observed),"Resolve production signed capability message");
+    require(observed.signMode==MsgBuf::SIGN_OK,"Verify known TEST peer signature");
+    int64 declared=0;require(observed.ipdict.get_int("EC",&declared)&&declared==0x65920006,"Read authenticated new suite");
+    require(verifier->pubKey.Capa()==0x40500004,"Known peer retains old legacy capability cache");
+    emit(out,"cache.signed-new-capabilities",received);
+    text("cache.authenticated-ec","65920006");text("cache.restored-capa","40500004");text("cache.after-receive-capa","40500004");
     out.flush();require(bool(out),"Write vectors");
     std::cout<<"PASS capability EC/EF and four production file request vectors; no packets sent\n";
 }
