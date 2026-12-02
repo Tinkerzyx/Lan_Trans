@@ -21,6 +21,7 @@ static uint64_t peerNow(){struct timespec t{};clock_gettime(CLOCK_MONOTONIC,&t);
 static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:endpoint.address length:4];}
 @interface LTIPPeerDirectory () {
     BOOL _preferFiles;
+    NSUInteger _filePresenceBudget;
     LTIPFileLane *_files;
     NSData *_filePeer;
     BOOL _fileChecked;
@@ -63,7 +64,22 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (void)dealloc { LT_DFree(_presence); }
 - (uint64_t)clock {return peerNow();}
-- (void)stopFilesOnQueue {if([_leased[@"file"]boolValue])_leased=nil;[_files stop];_files=nil;_filePeer=nil;_fileChecked=NO;_fileContext=_fileTicket=_fileRevision=0;}
+// The file bits describe a prepared file lane, never discovery alone. Drop
+// queued presence on transitions so an old ready announcement cannot escape.
+- (void)refreshFileAnnouncement {
+    _filePresenceBudget=0;
+    NSIndexSet *stale=[_control indexesOfObjectsPassingTest:^BOOL(NSDictionary *r,NSUInteger i,BOOL *stop){
+        (void)i;(void)stop;NSData *data=r[@"packet"];LT_WirePacket f{};
+        return LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&f)==0&&(f.command&255)>=1&&(f.command&255)<=4;
+    }];
+    [_control removeObjectsAtIndexes:stale];
+    if(_leased&&![_leased[@"file"]boolValue]){NSData *data=_leased[@"packet"];LT_WirePacket f{};
+        if(LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&f)==0&&(f.command&255)>=1&&(f.command&255)<=4)_leased=nil;}
+    if(_announcing&&_presence&&LT_DRefresh(_presence,[self clock])==LT_D_OK){
+        NSUInteger prior=_control.count;[self drainPresenceActions];_filePresenceBudget=_control.count-prior;
+    }
+}
+- (void)stopFilesOnQueue {BOOL ready=_files!=nil;if([_leased[@"file"]boolValue])_leased=nil;[_files stop];_files=nil;_filePeer=nil;_fileChecked=NO;_fileContext=_fileTicket=_fileRevision=0;if(ready)[self refreshFileAnnouncement];}
 - (void)closeOnQueue {
     [self stopFilesOnQueue];
     _closed=YES;for(NSDictionary *record in _records.allValues)[record[@"lane"] stop];
@@ -223,7 +239,12 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint {
     if(_control.count>=64||((command&255)!=2&&![self room:1]))return NO;
-    if((command&255)>=1&&(command&255)<=4)command|=_away?0x100:0;
+    if((command&255)>=1&&(command&255)<=4){
+        command|=_away?0x100:0;
+        // FILEATTACHOPT + CAPFILEENCOPT only after real listener/key/lane
+        // preparation. The strict encrypted request/grant checks stay intact.
+        if(_files&&(command&255)!=2)command|=0x00240000;
+    }
     if(!_controlPacket){for(unsigned i=0;i<4&&!_controlPacket;i++){if(SecRandomCopyBytes(kSecRandomDefault,4,(uint8_t *)&_controlPacket)!=errSecSuccess)return NO;_controlPacket&=INT32_MAX;if(_controlPacket>INT32_MAX-64)_controlPacket=0;}}
     if(!_controlPacket||_controlPacket>=INT32_MAX)return NO;
     NSString *own=[[NSString alloc]initWithBytes:LT_ICProvidersIdentity(_providers) length:68 encoding:NSASCIIStringEncoding];
@@ -341,6 +362,16 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (NSDictionary *)takeAvailable {
     if(_closed)return nil;
+    // A just-prepared lane must advertise before its first offer; otherwise
+    // the Windows receiver still selects using the previous host capabilities.
+    // Only the bounded transition batch takes priority over file round-robin.
+    if(_filePresenceBudget){
+        NSUInteger i=0;while(i<_control.count&&_filePresenceBudget){NSDictionary *wire=_control[i];NSData *data=wire[@"packet"];LT_WirePacket f{};
+            if(LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&f)==0&&(f.command&255)>=1&&(f.command&255)<=4){
+                [_control removeObjectAtIndex:i];--_filePresenceBudget;if([self validWire:wire])return wire;continue;
+            }++i;
+        }_filePresenceBudget=0;
+    }
     BOOL fileTurn=_preferFiles;_preferFiles=!_preferFiles;
     if(fileTurn){NSDictionary *wire=[self takeFileWire];if(wire)return wire;}
     while(_control.count&&![self validWire:_control.firstObject])[_control removeObjectAtIndex:0];
@@ -372,7 +403,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
   uint64_t context=allocateFileContext();if(!context)return LT_IC_LIMIT;
   uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);
   self->_files=[[LTIPFileLane alloc]initWithProviders:self->_providers peer:copy key:r[@"key"] address:address port:[r[@"port"]unsignedShortValue] udp:udp listener:listener generation:generation host:self->_host];
-  if(!self->_files)return LT_IC_ERROR;self->_filePeer=copy;self->_fileContext=context;self->_files.context=context;return LT_IC_OK;
+  if(!self->_files)return LT_IC_ERROR;self->_filePeer=copy;self->_fileContext=context;self->_files.context=context;[self refreshFileAnnouncement];return LT_IC_OK;
  }];
 }
 - (int32_t)fileCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path {

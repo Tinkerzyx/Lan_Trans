@@ -4,7 +4,7 @@ import socket,subprocess,sys,tempfile,time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'chat'))
 from ChatPeerTests import Harness,LOCAL,REMOTE,CAPS,open_envelope,parse
 from OriginalCoreFileOracle import FileOracle
-from OriginalCoreLegacyFileOracle import LegacyFileOracle
+from OriginalCoreWindowsFileOracle import WindowsFileOracle
 from OriginalCoreDirectoryOracle import DirectoryOracle
 from OriginalCoreImageOracle import ImageOracle
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -18,7 +18,7 @@ def main(binary):
   with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as port:port.bind(('127.0.0.1',0));bind=port.getsockname()[1]
   peer.target=('127.0.0.1',bind)
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
-  files=FileOracle(peer,root);legacy=LegacyFileOracle(peer);directories=DirectoryOracle(peer,root,files.server);images=ImageOracle(peer,root,files.server)
+  files=FileOracle(peer,root);legacy=WindowsFileOracle(peer);directories=DirectoryOracle(peer,root,files.server);images=ImageOracle(peer,root,files.server)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
   seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;last_presence=0;end=time.monotonic()+240
   try:
@@ -48,6 +48,7 @@ def main(binary):
     assert source==peer.target
     if not frame.startswith(b'IP2:'):
      f=frame.split(b':',5);mode=int(f[4])&255
+     legacy.observe(frame)
      if mode in (1,3):peer.v1(3|(0x03e40000 if checked_stage in (1,2,4) and not directories.offline and not (images.revoked and not images.restored) else 0x03c00000),b'Independent Windows-like peer')
      elif mode==0x72:
       if checked_stage:

@@ -127,3 +127,8 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 ### B5B2本地附件事件
 
 附件offer/ACK仍走既有FileWire/IPDict和MacFiles密码学。新Facade V2 kind7/file_event的JSON仅为本地元数据（64位整数用十进制字符串），不是网络协议或UI XML；无新增wire字段。本轮附件激活仅测试入口，正式仍chat-only，不把本地路由测试当新产品文件互通验收。
+
+## 13F3-D5 Mac 实际能力发布
+
+Mac presence 的 `FILEATTACHOPT=0x00200000` 和 `CAPFILEENCOPT=0x00040000` 必须随真实文件 listener/key/lane 就绪状态发布，不以已发现或已认证聊天替代。当前每个 runtime 只准备一个选定 peer 的文件 lane；公告不是身份授权，入站仍需同端点、已固定 key、checked context 及单次 offer grant。未准备/失败/撤销后不声称就绪；ENTRY/ANSENTRY/NOTIFY 共用声明，EXIT 不声明文件能力。
+公钥回复复用已有 `0x41d00004`，包含 RSA2048/AES256/SHA256、IPDict CTR、packet-number IV、base64。Windows 原 `recvdlg.cpp` 根据 CAPFILEENC 和公钥 PACKETNO_IV 等能力决定普通文件的加密 GETDIRFILES；缺任一位可能选择当前 Mac 严格解析器不支持的请求。修复声明与已实现能力的一致性，不放宽加密请求/正文门槛。实现与证据边界见 [能力修复审阅](reviews/task-013f3-file-capabilities.md)。

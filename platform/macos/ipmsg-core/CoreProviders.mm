@@ -124,8 +124,10 @@ int32_t LT_ICProvidersTransform(LT_ICProviders *value,uint32_t operation,const u
     } catch(...){clearOutput(out,capacity,length);return LT_IC_ERROR;}
 }
 int32_t LT_ICProvidersPublicAnswer(const LT_ICProviders *value,uint8_t *out,uint32_t cap,uint32_t *n){
+    // Reuse the existing full suite: Windows requires PACKETNO_IV to request
+    // encrypted file bodies; both legacy CBC encodings are already supported.
     if(n)*n=0;if(!value||!n||(!out&&cap))return LT_IC_ARGUMENT;
-    try{auto answer=lt_chat::publicAnswer(value->store->ownKey.get(),0x40500004);*n=(uint32_t)answer.size();if(cap<answer.size())return LT_IC_BUFFER;memcpy(out,answer.data(),answer.size());return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
+    try{auto answer=lt_chat::publicAnswer(value->store->ownKey.get(),0x41d00004);*n=(uint32_t)answer.size();if(cap<answer.size())return LT_IC_BUFFER;memcpy(out,answer.data(),answer.size());return LT_IC_OK;}catch(...){if(n)*n=0;return LT_IC_ERROR;}
 }
 int32_t LT_ICProvidersDecodeAnswer(const uint8_t *p,uint32_t length,uint8_t *out,uint32_t cap,uint32_t *n){
     if(n)*n=0;if(!p||!length||length>1024||!n||(!out&&cap))return LT_IC_ARGUMENT;
