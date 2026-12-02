@@ -1804,3 +1804,13 @@ Issue130为13E2B6。复用原核已有广播/Presence，app onAppear默认browse
 下一：整个联系人增量完成本地验证后同一最终PR/完整SHA集中ci:full双端验证与Windows静态审阅（Issue130/对应PR，汇总116），不为每个子项再跑CI。接收后Mac固定成功同批材料并沿tasks/task-013f2-next-matrix.md先R1.1自动联系人/点选/文字，再R1.2双向五份固定合成文件块，后目录、图片、取消恢复。当前Windows无需新代码/发文件，已同步Issue127/129/116/130，用户不重复当前成功两份。不合并关闭发行。
 
 最终端点重连模型补齐后，production archive链接ModelTests并运行退出0（/tmp/auto-contacts-model-final.log）；bash tools/build-macos-original-core-app.sh default和python3 tests/session/PackageTests.py "$PWD"再次退出0（/tmp/auto-contacts-final-package-build.log、/tmp/auto-contacts-final-package-check.log），含最终NSLocalNetworkUsageDescription/生产包签名、版本/官方图标/依赖/源码notice/测试隔离检查。最终本地无剩余失败，产品版本仍0.3.4；最终集中CI/审阅状态以GitHub回执为准，不借旧CI成功代替本增量。
+
+## 13F2-R1.0 同批新包及自动发现观察（2026-12-02）
+
+用户说Windows已通过回执并要求继续。gh完整分页读130#7344015910、116#7344017904和PR131 review6149888737：完整81fc076141b3cd7d2e81478247ff4f4426dbb38e正式ACCEPTED，无阻塞项。精确CI46869145972 attempt1 completed/success，Windows143418374216全部21步骤/Mac143418373508全部20步骤success，无失败/跳过；初始无标签run46869140104 skipped不混当通过。独立Git API核checkout2683645807b11b033c6a6439969a449bdb266343与已审head同tree22cbe36fb3e8a202d2e1b8ccd08d4ec23a46af81。新资料分支codex/task-013f2-r1-device基于最终已审runtime，3用户tests/files修改保持。
+
+下载artifact15596559327(Mac)/15596858824(Windows GUI)。gh run download连接过慢54秒未完成，正常SIGTERM仅终止本轮两个下载进程；改gh api zip首次45秒超时仅下部分，不使用不完整文件。最后240秒超时预算的非阻塞下载完整完成，逐外层size/SHA256与GitHub digest完全一致，ZIP CRC/安全路径后解包；未重跑CI。Mac内层ZIP4361113/hash e42b72176a3a7f6bd1c093651f41fec701b1d9b9cf980cbc591cb3a53249d1e2，实际EXE3364272/hash904d76b519abf0cf21aebcf5827458f41b718147892a41790be45a38206014ab。Windows EXE4275200/hashcbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b，manifest checkout一致。全部6样本hash/size、Mac codesign --verify --deep --strict、nm生产无LT_ICTest/testRequest/testReplaceEndpoint、version0.3.4均过；matrix/send复制同6份样本，receive新空。清单references/task-013f2-r1-materials.json及卡tasks/task-013f2-r1-materials.md。
+
+旧Mac窗口无草稿/活动传输，经CUA正常CmdQ旧PID4351，ps确认退出/lsof确认2425无owner；CUA启动build/task13f2-r1-ci/mac-extracted/LanTrans.app，新PID9260/固定路径，UDP2425唯一owner。实际没有输入IP，真实GUI自动出现在线Max-Laptop联系人；尚未点选/信任/发送，文件TCP lane未准备不冒称TCP监听。默认数字日志新session5EA3501D-B25D-419F-87DF-BBDA7322CFC5 sequence1，浏览基线及旧session白名单保存在本轮evidence。自动列表出现为已观察，Windows新实例未READY，不能预填本轮双向/文件通过。
+
+Windows唯一R1.0动作已派130#7344261828/131#7344262258/116#7344262717，后以130#7344360958/131#7344361765/116#7344363209补交叉核EXE及Mac自动联系人观察。对象Windows执行端，直接正常换同批新EXE并回当前IPv4/PID/path/hash/唯一2425/新空receive/公开指纹/session/日志，保持能实时配合，不沿用旧D9 READY。Mac收到后点选、正常信任确认、取B并协调R1.1两条固定UTF8送达，再R1.2五固定样本双向块。新文字/文件均NOT_RUN；用户不需现在手填IP或中转Windows。资料only不触发新全量CI，不合并关闭发行。

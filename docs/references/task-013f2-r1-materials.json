@@ -1,0 +1,68 @@
+{
+  "reviewHead": "81fc076141b3cd7d2e81478247ff4f4426dbb38e",
+  "review": 6149888737,
+  "run": 46869145972,
+  "attempt": 1,
+  "ciCheckout": "2683645807b11b033c6a6439969a449bdb266343",
+  "tree": "22cbe36fb3e8a202d2e1b8ccd08d4ec23a46af81",
+  "version": "0.3.4",
+  "macArtifact": {
+    "id": 15596559327,
+    "path": "build/task13f2-r1-ci/mac-artifact.zip",
+    "bytes": 4331633,
+    "sha256": "0ff277c12b3338040c53e13a8f64ac8c0d4b418f8e071d041284fa5c54b2c5a5"
+  },
+  "windowsGuiArtifact": {
+    "id": 15596858824,
+    "path": "build/task13f2-r1-ci/windows-artifact.zip",
+    "bytes": 4131230,
+    "sha256": "2abe9b3340e2adc198fdf71e1c84ee945a5dbca091f84fe00ce0e0931002fbc2"
+  },
+  "macZip": {
+    "path": "build/task13f2-r1-ci/mac-artifact/LanTrans-macOS.zip",
+    "bytes": 4361113,
+    "sha256": "e42b72176a3a7f6bd1c093651f41fec701b1d9b9cf980cbc591cb3a53249d1e2"
+  },
+  "macExecutable": {
+    "path": "build/task13f2-r1-ci/mac-extracted/LanTrans.app/Contents/MacOS/LanTrans",
+    "bytes": 3364272,
+    "sha256": "904d76b519abf0cf21aebcf5827458f41b718147892a41790be45a38206014ab"
+  },
+  "windowsExecutable": {
+    "path": "build/task13f2-r1-ci/windows-artifact/LanTrans-0.3.4.exe",
+    "bytes": 4275200,
+    "sha256": "cbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b"
+  },
+  "samples": [
+    {
+      "name": "empty.bin",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "boundary-17.bin",
+      "bytes": 17,
+      "sha256": "3e5718fea51a8f3f5baca61c77afab473c1810f8b9db330273b4011ce92c787e"
+    },
+    {
+      "name": "pixel.png",
+      "bytes": 68,
+      "sha256": "8f29409fc59d5aa3875fa873fe01e91b046fe75638723c00774559491174f778"
+    },
+    {
+      "name": "sample-1MiB.bin",
+      "bytes": 1048576,
+      "sha256": "fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83"
+    },
+    {
+      "name": "中文资料.txt",
+      "bytes": 41,
+      "sha256": "ad688569aba52e07a022bc0c34dc6aacb1805f6de78edf478ae094508bab490d"
+    },
+    {
+      "name": "gui-900.json",
+      "bytes": 900,
+      "sha256": "c031d3cbdc37699d7c6765bd4bba658b3b41611b5681243b9e742a67123a2508"
+    }
+  ]
+}
