@@ -21,3 +21,9 @@ PresenceTests 使用真实 listener/key/checked lane，核未就绪无能力、�
 新增 `OriginalCoreWindowsFileOracle.py` 观察实际 Mac UDP presence/公钥回复，按 Windows 原 recvdlg/MakeEncryptMsg 能力谓词选择普通请求，生成 CBC 请求后交真实 Mac parser/grant/CTR sender，校验文件 bytes/header/一次性与拒绝矩阵。保留旧 40500004 与无文件位两个反例。它是独立 Python oracle，不能称执行了 Windows 二进制或完成实体互通；最终由 Windows 审阅实际原源码分支并核云端 Windows baseline。
 
 本地实际命令及结果见 handoff 最末节。只有最终修复集中 `ci:full`，不按子项重复云端编译。Windows 审阅接收后再固定新材料与单次合成实体复测；现有现场失败保持 FAIL，其余文件/目录/图片矩阵 NOT_RUN，ZIP 选择问题另列。不合并、关闭或发行。
+
+## Windows P2 复审修正
+
+Windows 对 7ba05938eaa38cbaa0a6d0b7c65184e556bd3bcf 提出 CHANGES_REQUIRED：控制队列满时刷新 action 会被消费却未排队，首 offer 屏障可能为空。采用审阅允许的原子准备失败方案：announcing runtime 在创建文件 lane 前逐项核算已有控制/聊天输出，预留完整公告目标所需的队列条目及字节，并要求已有租约释放；广播目标数+发现 contact 数不超过64；否则 LT_IC_LIMIT，不创建文件context、不发布就绪。此时完整刷新最多64条，每条<=4096，连同文件固定64 slots/1MiB保留仍在128 slots/4MiB预算内；actor串行执行准备/刷新，中间无其他输出插入。公告批次优先于首文件offer，真实pump遇EAGAIN保留相同lease，因此不能跨越未完成发送；硬发送错误仍终止原transport。
+
+此策略刻意用明确背压换取原子性；已有聊天/控制输出只要仍有完整预留空间就可保留；容量不足时先继续正常发送，后续Prepare重试。超过64目标的runtime暂不能准备文件，明确返回LIMIT，不能称支持该规模。新增测试填64条非presence公钥回复、取一个lease，断言准备LIMIT且无context；清队列但保留lease仍LIMIT；释放lease后准备成功，带能力公告先于后续offer，原撤销旧ready lease/降级回归保留。旧SHA CI46775770907双端成功不替代新SHA验证。

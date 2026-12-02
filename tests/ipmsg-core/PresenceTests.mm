@@ -25,6 +25,9 @@ static LT_WirePacket frame(NSData *data){LT_WirePacket f{};assert(!LT_WireParseV
 - (void)coreReport:(NSString *)code text:(NSString *)text{(void)text;if([code isEqual:@"file_context_presence_expired"])self.expiredReasons++;if([code isEqual:@"presence_changed"])self.changes++;else self.diagnostics++;}
 - (void)coreReceivedMessage:(RecvMessage *)message{(void)message;abort();}
 @end
+@interface LTIPPeerDirectory (QueueProbe)
+- (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint;
+@end
 @interface TimedDirectory : LTIPPeerDirectory
 @property(assign) uint64_t time;
 @end
@@ -68,6 +71,19 @@ int main(){@autoreleasepool {
  UDP capUDP;int capTCP=socket(AF_INET,SOCK_STREAM,0);assert(capTCP>=0);sockaddr_in capBind{};capBind.sin_family=AF_INET;capBind.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
  assert(!bind(capTCP,(sockaddr*)&capBind,sizeof(capBind))&&!listen(capTCP,1));
  assert(!fcntl(capTCP,F_SETFL,fcntl(capTCP,F_GETFL,0)|O_NONBLOCK));
+ // Fill all 64 slots with non-presence replies, plus a leased reply.
+ clear(capDirectory);[capDirectory finishOutbound:beforeReady];
+ LT_DEndpoint pressureTarget{};memcpy(pressureTarget.address,&capIP,4);pressureTarget.port=43999;
+ for(unsigned i=0;i<63;i++)assert([capDirectory queueControl:0x73 body:@"fixture" peer:[NSData data] endpoint:pressureTarget]);
+ assert([capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1]==LT_IC_LIMIT); // only one free slot, full transition needs two
+ assert(![capDirectory fileContext:capPeer]);
+ assert([capDirectory queueControl:0x73 body:@"fixture" peer:[NSData data] endpoint:pressureTarget]);
+ NSDictionary *pressureLease=[capDirectory peekOutbound];assert(pressureLease);
+ assert([capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1]==LT_IC_LIMIT);
+ assert(![capDirectory fileContext:capPeer]);
+ clear(capDirectory);
+ assert([capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1]==LT_IC_LIMIT); // lease still owns capacity
+ assert(![capDirectory finishOutbound:pressureLease]);
  int32_t contextResult=[capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1];assert(!contextResult);
  NSDictionary *onlineContext=[capDirectory fileContext:capPeer];assert([onlineContext[@"context"]unsignedLongLongValue]);
  __block BOOL stalePresenceSent=NO;assert(![capDirectory sendOutbound:beforeReady perform:^{stalePresenceSent=YES;}]);assert(!stalePresenceSent);

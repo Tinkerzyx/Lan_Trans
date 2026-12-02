@@ -399,7 +399,18 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (int32_t)enableFiles:(NSData *)peer udp:(int)udp listener:(int)listener generation:(uint64_t)generation {
  NSData *copy=[peer copy];return [self run:^int32_t{
-  if(self->_closed)return LT_IC_NOT_READY;if(self->_files)return LT_IC_BUSY;if(![self room:64])return LT_IC_LIMIT;NSDictionary *r=self->_records[copy];if(!r[@"lane"])return LT_IC_NOT_READY;
+  if(self->_closed)return LT_IC_NOT_READY;if(self->_files)return LT_IC_BUSY;
+  if(![self room:64])return LT_IC_LIMIT;
+  // Reserve the complete transition atomically, alongside file capacity.
+  // Existing chat/control output keeps its bounded queue; a leased output
+  // must finish before preparation can invalidate any prior presence lease.
+  NSUInteger pending=self->_control.count,bytes=0;
+  for(NSDictionary *wire in self->_control)bytes+=[wire[@"packet"]length];
+  for(NSDictionary *record in self->_records.allValues){LTIPChatLane *lane=record[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];pending+=n;bytes+=b;}}
+  LT_DStats presenceStats{};LT_DStatus(self->_presence,&presenceStats);
+  NSUInteger targets=self->_broadcasts.count+presenceStats.contacts;
+  if(self->_announcing&&(self->_leased||targets>64||self->_control.count+targets>64||pending+64+targets>128||bytes+1024*1024+targets*4096+60000>4*1024*1024))return LT_IC_LIMIT;
+  NSDictionary *r=self->_records[copy];if(!r[@"lane"])return LT_IC_NOT_READY;
   uint64_t context=allocateFileContext();if(!context)return LT_IC_LIMIT;
   uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);
   self->_files=[[LTIPFileLane alloc]initWithProviders:self->_providers peer:copy key:r[@"key"] address:address port:[r[@"port"]unsignedShortValue] udp:udp listener:listener generation:generation host:self->_host];
