@@ -45,6 +45,44 @@ static void capabilityReference(const Fields &keys, const char *path) {
         UINT capa=0,log=0;require(b.DecryptMsg(&decoded,&capa,&log)&&(log&LOG_SIGN2_OK),"Production request signature/decrypt");
         require(capa==(base64?0x41900004u:0x40900004u)&&std::string(decoded.msgBuf.s())==body,"Request suite/body");
     }
+    // Public TEST-only branch audit: exercise the production encoder with
+    // fresh/stale peer capabilities. These are not captured user requests.
+    *MsgMng::GetLocalHostA()=*MsgMng::GetLocalHost();
+    struct AuditCase {const char *name;ULONG options,crypto,offer;};
+    const AuditCase cases[]={
+        {"fresh",0x03e40000,0x41d00004,0x00e00120},
+        {"stale-key",0x03e40000,0x40500004,0x00e00120},
+        {"stale-presence",0x03c00000,0x41d00004,0x00e00120},
+        {"no-utf8",0x03e40000,0x41d00004,0x00600120},
+        {"fresh-hex",0x03e40000,0x40d00004,0x00e00120}
+    };
+    for(const auto &test:cases) {
+        peer->pubKey.SetCapa(test.crypto);
+        ULONG command=IPMSG_GETFILEDATA;
+        Host *encryptHost=nullptr;
+        std::string body="34567890:123:";
+        // recvdlg.cpp StartRecvFile predicates for a known LT3 ordinary file.
+        if(test.options&IPMSG_CAPFILEENCOPT) {
+            command=IPMSG_GETDIRFILES|IPMSG_ENCRYPTOPT;encryptHost=peer;
+            const ULONG capa=test.crypto&sender.cfg.GetCapa();
+            if((capa&IPMSG_AES_256)&&(capa&IPMSG_PACKETNO_IV)&&
+                (capa&(IPMSG_SIGN_SHA1|IPMSG_SIGN_SHA256))) {
+                command|=IPMSG_ENCFILEOPT;
+                body+="900000:"+std::string(64,'0')+":12345678";
+            }
+        } else body+="0:";
+        if(test.offer&IPMSG_UTF8OPT)command|=IPMSG_UTF8OPT;
+        Bytes wire(MsgMng::RECV_REQUEST_CAPACITY);int n=0;
+        std::vector<char> input(body.begin(),body.end());input.push_back(0);
+        require(a.MakeRecvPacket(encryptHost,0x12345678,command,input.data(),
+            reinterpret_cast<char*>(wire.data()),wire.size(),&n),"Audit production request");
+        wire.resize(n);const std::string prefix=std::string("audit.")+test.name+".";
+        emit(out,prefix+"wire",wire);text(prefix+"body",body);
+        for(auto pair:{std::make_pair("options",test.options),std::make_pair("crypto",test.crypto),
+            std::make_pair("offer",test.offer),std::make_pair("command",command)}) {
+            char hex[32];sprintf(hex,"%08x",pair.second);text(prefix+pair.first,hex);
+        }
+    }
     out.flush();require(bool(out),"Write vectors");
     std::cout<<"PASS capability EC/EF and four production file request vectors; no packets sent\n";
 }
