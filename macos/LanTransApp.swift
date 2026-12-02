@@ -23,6 +23,7 @@ import UniformTypeIdentifiers
                 .frame(minWidth: 840, minHeight: 560)
                 .onAppear {
                     lifecycle.model = model
+                    model.startDiscovery()
 #if LANTRANS_GUI_TEST
                     if ProcessInfo.processInfo.arguments.contains("--test-light") || Bundle.main.object(forInfoDictionaryKey: "LanTransTestAppearance") as? String == "light" { NSApplication.shared.appearance = NSAppearance(named: .aqua) }
 #endif
@@ -42,6 +43,7 @@ struct ChatWindow: View {
 #endif
     }
     @ObservedObject var model: ChatModel
+    @State private var showManualAddress = false
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
@@ -50,12 +52,24 @@ struct ChatWindow: View {
                     VStack(alignment: .leading) { Text("LanTrans").font(.title2.bold()); Text("局域网加密聊天").font(.caption).foregroundColor(.secondary) }
                 }
                 Divider()
-                Text("连接设备").font(.headline)
-                Text("填写 Windows 的 Wi-Fi 或以太网 IPv4 地址。").font(.callout).foregroundColor(.secondary)
-                TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(model.active).accessibilityIdentifier("target-ip")
-                HStack {
-                    Button("连接") { model.connect() }.disabled(model.active || model.ip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("connect")
-                    Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
+                if model.supportsDiscovery {
+                    Text("局域网联系人").font(.headline)
+                    Text("自动发现同一网络的 LanTrans，点击联系人开始对话。").font(.callout).foregroundColor(.secondary)
+                    HStack {
+                        Button("开始发现") { model.startDiscovery() }.disabled(model.active).accessibilityIdentifier("discover")
+                        Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
+                    }
+                    DisclosureGroup("通过 IP 添加…", isExpanded: $showManualAddress) {
+                        TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(!model.canSelectContact).accessibilityIdentifier("target-ip")
+                        Button("连接此地址") { model.connectManually() }.disabled(!model.canSelectContact || model.ip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("connect")
+                    }.font(.caption)
+                } else {
+                    Text("连接设备").font(.headline)
+                    TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(model.active).accessibilityIdentifier("target-ip")
+                    HStack {
+                        Button("连接") { model.connect() }.disabled(model.active || model.ip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("connect")
+                        Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
+                    }
                 }
                 HStack { Circle().fill(model.ready ? Color.green : model.active ? Color.orange : Color.secondary).frame(width: 7, height: 7); Text(model.status).font(.callout) }
                 Divider()
@@ -65,15 +79,23 @@ struct ChatWindow: View {
                         Image(systemName: "desktopcomputer").font(.title2).foregroundColor(.accentColor)
                         VStack(alignment: .leading, spacing: 4) { Text(contact.name).font(.headline); Text(model.ready ? "已确认聊天身份" : "等待确认或连接中").font(.caption).foregroundColor(.secondary) }
                     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.08)).cornerRadius(10)
-                } else { Text("连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
+                } else { Text(model.supportsDiscovery ? "从下方选择在线联系人" : "连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
 #if LANTRANS_ORIGINAL_CORE
-                Text("已发现设备（未认证）").font(.caption).foregroundColor(.secondary)
+                Text("附近设备 · 首次使用需核对公钥").font(.caption).foregroundColor(.secondary)
+                if model.discoveredContacts.isEmpty { Text("正在寻找同一局域网中的 LanTrans…").font(.caption).foregroundColor(.secondary) }
                 ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(model.discoveredContacts) { row in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(row.name.isEmpty ? "未命名设备" : row.name) · \(row.online ? (row.away ? "离开" : "在线") : "离线")").font(.caption)
-                        Text(row.address).font(.caption2).foregroundColor(.secondary).textSelection(.enabled)
-                    }
-                } } }.frame(maxHeight: 150)
+                    Button { model.selectContact(row) } label: {
+                        HStack(spacing: 8) {
+                            Circle().fill(row.online ? (row.away ? Color.orange : Color.green) : Color.secondary).frame(width: 7, height: 7)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(row.name.isEmpty ? "未命名设备" : row.name).font(.callout)
+                                Text(row.online ? (row.away ? "离开" : "在线") : "离线").font(.caption2).foregroundColor(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            if model.contact?.id == row.id { Image(systemName: "checkmark").foregroundColor(.accentColor) }
+                        }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
+                    }.buttonStyle(.plain).disabled(!row.online || !model.canSelectContact).accessibilityIdentifier("contact-" + row.id)
+                } } }.frame(maxHeight: .infinity)
 #endif
                 Spacer()
                 Button("诊断详情…") { model.loadDiagnostics(); model.showDiagnostics = true }.buttonStyle(.plain).foregroundColor(.secondary)
@@ -81,7 +103,7 @@ struct ChatWindow: View {
             }.padding(22).frame(minWidth: 220, idealWidth: 260, maxWidth: 300).background(Color(nsColor: .windowBackgroundColor))
             VStack(spacing: 0) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧添加设备并核对首次公钥").font(.caption).foregroundColor(.secondary) }
+                    VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人并核对首次公钥").font(.caption).foregroundColor(.secondary) }
                     Spacer()
                     if model.ready { Image(systemName: "lock.shield").foregroundColor(.green) }
                 }.padding(20)

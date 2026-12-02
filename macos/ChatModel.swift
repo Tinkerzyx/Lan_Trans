@@ -65,6 +65,7 @@ struct ImagePreviewItem: Identifiable {
     @Published var messages: [ChatMessage] = []
     @Published var status = "未连接"
     @Published var active = false
+    @Published private(set) var browsing = false
     @Published var ready = false
     @Published var error: String?
     @Published var trustOffer: TrustOffer?
@@ -74,6 +75,9 @@ struct ImagePreviewItem: Identifiable {
     private var disconnecting = false
     private var closed = false
     private var outstandingTrust: TrustOffer?
+    private enum ConnectionTarget { case browse, manual(String), contact(PresenceContact) }
+    private var queuedTarget: ConnectionTarget?
+    private var currentSelection: PresenceContact?
     private var quitCompletion: (() -> Void)?
     private var pendingRequests: [UInt64: String] = [:]
     private var fileSourceBinding: FileSourceBinding?
@@ -85,18 +89,59 @@ struct ImagePreviewItem: Identifiable {
     }
     var draftBytes: Int { draft.utf8.count }
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
+    var supportsDiscovery: Bool { client.supportsDiscovery }
+    var canSelectContact: Bool { !closed && !disconnecting && !fileBusy }
+    func startDiscovery() {
+        guard supportsDiscovery, !active, !closed else { return }
+        start(.browse)
+    }
+    func selectContact(_ row: PresenceContact) {
+        guard supportsDiscovery, row.online, discoveredContacts.contains(row), canSelectContact else { return }
+        if contact?.id == row.id, ready, let selected = currentSelection,
+           selected.address == row.address, selected.port == row.port { return }
+        changeTarget(.contact(row))
+    }
+    func connectManually() {
+        let address = ip.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        changeTarget(.manual(address))
+    }
+    private func changeTarget(_ target: ConnectionTarget) {
+        guard canSelectContact else { return }
+        guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
+        if active { queuedTarget = target; disconnect(preservingTarget: true) }
+        else { start(target) }
+    }
     func connect() {
         guard !active, !closed else { return }
+        start(.manual(ip.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+    private func start(_ target: ConnectionTarget) {
+        guard !active, !closed else { return }
         clearPreviews(); fileSourceBinding = nil; generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
-        let ip = ip.trimmingCharacters(in: .whitespacesAndNewlines)
-        client.connect(ip) { [weak self] gen, result in
+        switch target {
+        case .browse: browsing = true; currentSelection = nil; contact = nil; messages.removeAll(); files.removeAll(); pendingRequests.removeAll()
+        case .contact(let row):
+            browsing = false
+            currentSelection = row
+            messages.removeAll(); files.removeAll(); pendingRequests.removeAll()
+            contact = nil
+        case .manual: browsing = false; currentSelection = nil
+        }
+        let completion: (UInt64, Int32) -> Void = { [weak self] gen, result in
             guard let self, !self.closed else { return }
             if result == 0 { self.generation = gen; if self.disconnecting { self.client.disconnect(gen) } }
-            else { self.active = false; self.status = "连接未开始"; self.error = "无法开始连接，请检查 IPv4 地址及用户缓存目录是否可写。" }
+            else { self.active = false; self.browsing = false; self.status = "连接未开始"; self.error = "无法启动局域网连接，请查看诊断详情。" }
+        }
+        switch target {
+        case .browse: client.browse(completion: completion)
+        case .manual(let address): client.connect(address, completion: completion)
+        case .contact(let row): client.connectContact(row, completion: completion)
         }
     }
-    func disconnect() {
+    func disconnect(preservingTarget: Bool = false) {
         guard active else { return }
+        if !preservingTarget { queuedTarget = nil }
         clearPreviews(); fileSourceBinding = nil; fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
         client.disconnect(generation)
     }
@@ -118,6 +163,7 @@ struct ImagePreviewItem: Identifiable {
         if disconnecting && e.kind != 10 { return }
         switch e.kind {
         case 1:
+            if browsing { status = "正在发现局域网联系人…"; break }
 #if LANTRANS_ORIGINAL_CORE
             if e.phase == 8 { status = "原内核接入候选：已确认，发送接线待完成"; break }
 #endif
@@ -167,18 +213,21 @@ struct ImagePreviewItem: Identifiable {
                 if source.context != 0 { clearPreviews(); files.removeAll() }
             }
             fileSourceBinding = source; fileSupported = true
-        case 12: discoveredContacts = e.contacts
+        case 12:
+            discoveredContacts = e.contacts
+            if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
             clearPreviews()
             fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
-            discoveredContacts = []
-            active = false; ready = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
+            if queuedTarget == nil { discoveredContacts = [] }
+            active = false; ready = false; browsing = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
             for i in messages.indices where messages[i].generation == e.generation && messages[i].delivery == "待发" { messages[i].delivery = "未确认送达" }
             pendingRequests.removeAll()
             if e.exitCode == 1 { status = "连接失败"; error = friendly(e.text) }
             if e.text == "trust_declined" { status = "已拒绝公钥，未建立聊天" }
             if quitCompletion != nil { finishQuit() }
+            else if let target = queuedTarget { queuedTarget = nil; start(target) }
         default: break
         }
     }
@@ -327,7 +376,7 @@ struct ImagePreviewItem: Identifiable {
     func loadDiagnostics() { client.report { [weak self] text in self?.diagnostics = text } }
     func prepareToQuit(_ completion: @escaping () -> Void) {
         guard quitCompletion == nil else { return }
-        quitCompletion = completion
+        quitCompletion = completion; queuedTarget = nil
         if active {
             disconnect()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.finishQuit() }

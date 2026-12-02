@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 final class WindowFixture: SessionClient {
+ var supportsDiscovery: Bool { true }
  var onEvent: ((SessionEvent) -> Void)?
  let reportURL = URL(fileURLWithPath: "/unused-fixture")
  func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void) { completion(1,0) }

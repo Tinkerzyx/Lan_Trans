@@ -1792,3 +1792,15 @@ CUA诊断导出到build/task13f3-d9-ci/single-test/evidence/mac-posttest-report.
 实际1874/1948与原gui900不同，源目标hash尚未对照，固定900用例未覆盖；接受用户成功并保留准确边界，不要求重复当前两份。事前连接后B没有agent采集，不能补写。下一Windows只收现有两次日志/实例存活及已知文件size/hash（不读正文、不重发/重启/清缓存），标识13F3-D9::WINDOWS-POSTTEST-RECEIPT；已派Issue127#7342610932/PR129#7342611382/116#7342611853。Mac收后关联同offer/packet并进入13F2第4项剩余合成文件矩阵准备，再目录、图片、取消恢复；当前不新增发送或CI、不合并关闭发行，3项用户tests/files未stage。此前等待首次信任已由现场操作者完成，不再重复询问接受。
 
 结果manifest与提交的数字日志已脚本核sequence1..32、两offer阶段序列、实际command/packet/done==total/error0及丢弃0、证据SHA256一致。另从本轮已核Windows artifact复制现有五份合成样本至build/task13f2-files/send（900、空、17字节、中文名、1MiB），逐份size/hash通过，receive为空，清单expected-files.json已生成；只是后续矩阵准备，没有传输。diff --check通过；本轮无生产代码修改，不重跑CI。
+
+## D9 Windows收尾接收及13E2B6自动联系人（2026-12-02）
+
+用户要求继续下一真机且默认自动联系人。已读Issue127#7343118969、PR129#7343170155、116回执，REST取得Windows完整c53173f71a10a026aeac6e646404c993de60856f（parent5b3a38962），仅3文件，逐blob及临时index tree核相等并导入原不可变commit，保留3项用户tests/files修改；新分支codex/task-013e2b6-auto-contacts基于它。独立核21条Windows数字记录digest1b440daf...及两offer/packet/command/done/error与Mac相等；正反body总量1874/1948，complete的done一致。第一次校验误要求反向complete也带非零total而失败，读原记录后改按同offer的body.total加complete.done关联，最终通过。Windows ring覆盖336/连续native1..464/无gap如实记录，不称Windows dropped0。正向目标hash已核40b188...；反向fc68b9...仍仅候选源，Mac不掌握原源/保存目标完整路径，不搜私人目录；严格hash对照待补，不阻断用户及双端native基本PASS。D9结果JSON/说明已更新，无重传。
+
+Issue130为13E2B6。复用原核已有广播/Presence，app onAppear默认browse，无目标IP时不选首响应/不产生信任；联系人按钮按当前行在线状态接完整identity/IPv4/port，沿原ticket/fingerprint确认。切换正常Free旧core后新UI generation，清旧文件/预览/选择票据/会话记录；旧回调/面板/信任不得作用新联系人，附件忙和非空草稿阻止切换，同端点重复点选不重启，身份不变但端点变化可重连。当前仍单个活动会话，无并发或磁盘多会话历史；手动IP折叠备用，诊断和原聊天/文件/目录/图片入口保持。Windows生产源、原核C ABI/网络协议/版本/图标不改；本功能未编号发布，不自动升版。原D9运行实例未替换，未发送新文件。
+
+本地检查：按check-original-core-integration.sh原swiftc命令链接现有test archive后，LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/auto-contacts-integration.log），含真实browse发现→点选→原信任及全部8组Windows请求/聊天/checked文件/目录/四格式图片/取消恢复。模型测试使用production archive构建ModelTests.swift，覆盖同名/离线/过期行、忙/草稿阻止切换、旧generation/退出取消排队和同端点/改端点分支；最终结果见发布回执。工具入口已将本模型测试加入集中CI。bash tools/check-original-core-window.sh退出0（/tmp/auto-contacts-window.log），离线渲染已实际看图，联系人在线/离开/离线、选择标记及折叠IP可见；该fixture图不是真机互通。生产swiftc单编退出0，bash tools/build-macos-original-core-app.sh default及PackageTests均先前通过；补端点重连模型后最终包正在重核，结果见发布回执。仅build产物，未启动替换用户程序。diff --check无错误，三项tests/files不stage。
+
+下一：整个联系人增量完成本地验证后同一最终PR/完整SHA集中ci:full双端验证与Windows静态审阅（Issue130/对应PR，汇总116），不为每个子项再跑CI。接收后Mac固定成功同批材料并沿tasks/task-013f2-next-matrix.md先R1.1自动联系人/点选/文字，再R1.2双向五份固定合成文件块，后目录、图片、取消恢复。当前Windows无需新代码/发文件，已同步Issue127/129/116/130，用户不重复当前成功两份。不合并关闭发行。
+
+最终端点重连模型补齐后，production archive链接ModelTests并运行退出0（/tmp/auto-contacts-model-final.log）；bash tools/build-macos-original-core-app.sh default和python3 tests/session/PackageTests.py "$PWD"再次退出0（/tmp/auto-contacts-final-package-build.log、/tmp/auto-contacts-final-package-check.log），含最终NSLocalNetworkUsageDescription/生产包签名、版本/官方图标/依赖/源码notice/测试隔离检查。最终本地无剩余失败，产品版本仍0.3.4；最终集中CI/审阅状态以GitHub回执为准，不借旧CI成功代替本增量。

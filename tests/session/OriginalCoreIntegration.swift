@@ -119,7 +119,14 @@ final class BoundFileClient: SessionClient {
    spin { model.trustOffer?.binding?.ticket == replacement }
    precondition(!model.ready);model.confirm(model.trustOffer!,accept:false);spin { !model.active }
   }
-  model.connect();spin {model.trustOffer != nil};let stale=model.trustOffer!
+  model.startDiscovery()
+  spin { model.discoveredContacts.contains { $0.online } }
+  precondition(model.ip == "127.0.0.1" && model.trustOffer == nil && !model.ready && model.browsing)
+  let discovered=model.discoveredContacts.first { $0.online }!
+  model.selectContact(discovered)
+  spin {model.trustOffer != nil};let stale=model.trustOffer!
+  precondition(stale.binding?.peer == discovered.id && stale.binding?.port == discovered.port)
+  print("PASS real core broadcast discovery without target; clicked identity/endpoint reaches explicit trust")
   precondition(!model.ready); model.confirm(stale, accept: true); spin { model.ready }
   spin { model.discoveredContacts.contains { $0.online } }
   model.draft = "Swift 界面模型 👋\n第二行"; model.send()

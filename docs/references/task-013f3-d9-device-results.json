@@ -4,7 +4,7 @@
   "ci_run": 46846280269,
   "ci_attempt": 2,
   "version": "0.3.4",
-  "status": "BIDIRECTIONAL_BASIC_SUCCESS_USER_CONFIRMED_AND_MAC_OBSERVED",
+  "status": "BIDIRECTIONAL_BASIC_PASS_USER_CONFIRMED_AND_BOTH_NATIVE_CORRELATED",
   "mac": {
     "pid": 4351,
     "sha256": "ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9",
@@ -20,7 +20,7 @@
     "pid": 14632,
     "sha256": "67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62",
     "session": "6535b08b-fdbe-4846-bab9-2ff563fa299b",
-    "posttest_receipt": "PENDING"
+    "posttest_receipt": "https://github.com/Tinkerzyx/Lan_Trans/issues/127#issuecomment-7343118969"
   },
   "transfers": [
     {
@@ -50,7 +50,7 @@
       "native_dropped": 0,
       "facade_dropped": 0,
       "source_sha256": null,
-      "destination_sha256": null,
+      "destination_sha256": "40b188cff003e8852975e8206b1f71a1486cc74904d5a1552628494b485cc044",
       "status": "USER_CONFIRMED_SUCCESS_AND_MAC_SENT"
     },
     {
@@ -77,7 +77,9 @@
       "facade_dropped": 0,
       "source_sha256": null,
       "destination_sha256": null,
-      "status": "USER_CONFIRMED_SUCCESS_AND_MAC_SAVED"
+      "status": "USER_CONFIRMED_SUCCESS_AND_MAC_SAVED",
+      "candidate_source_sha256": "fc68b95f92e897f87ea9c77e1afb6029ae0709762d44c54c9eed3efe2a9a66cc",
+      "candidate_source_status": "CANDIDATE_ONLY_ORIGINAL_PATH_NOT_RETAINED"
     }
   ],
   "export": {
@@ -100,6 +102,13 @@
   },
   "gui900": "NOT_RUN_AS_SPECIFIED: actual transfers were 1874 and 1948 bytes",
   "hash_integrity": "PENDING_SOURCE_DESTINATION_COMPARISON",
-  "next": "Windows export existing posttest logs and stat/hash known test files; Mac correlate receipts before scheduling remaining synthetic matrix",
-  "historical_failures": "PRESERVED; no claim of sole historical cause or full matrix acceptance"
+  "next": "Basic transfer closeout accepted. Known local counterpart hashes remain pending without private folder search; implement automatic contacts then coordinate uncovered synthetic matrix.",
+  "historical_failures": "PRESERVED; no claim of sole historical cause or full matrix acceptance",
+  "windows_closeout": {
+    "materials_head": "c53173f71a10a026aeac6e646404c993de60856f",
+    "result": "docs/references/task-013f3-d9-windows-results.json",
+    "native_ring_overwrite": 336,
+    "native_sequence_gaps": 0,
+    "posttest_gui_export": "NOT_CAPTURED_WINDOW_NOT_EXPOSED"
+  }
 }

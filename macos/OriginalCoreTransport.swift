@@ -144,6 +144,8 @@ final class SessionTransport: SessionClient {
     private var timer: DispatchSourceTimer?
     private var generation: UInt64 = 0
     private var target: [UInt8] = []
+    private var selectedPresence: PresenceContact?
+    var supportsDiscovery: Bool { true }
     private var proposal: LT_ICPeerOffer?
     private var peer = ""
     private var fileEvents: [UInt64: SessionEvent] = [:]
@@ -189,13 +191,29 @@ final class SessionTransport: SessionClient {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void) {
+        start(ip, selection: nil, completion: completion)
+    }
+    func browse(completion: @escaping (UInt64, Int32) -> Void) {
+        start(nil, selection: nil, completion: completion)
+    }
+    func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) {
+        guard contact.online, contact.port != 0, contact.id.hasPrefix("LT3-"), contact.id.utf8.count == 68,
+              contact.id.dropFirst(4).allSatisfy({ $0.isHexDigit }) else { completion(0, 1); return }
+        start(contact.address, selection: contact, completion: completion)
+    }
+    private func start(_ ip: String?, selection: PresenceContact?, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
-            var address = in_addr()
-            guard handle == nil, inet_pton(AF_INET, ip, &address) == 1 else {
+            guard handle == nil else {
                 DispatchQueue.main.async { completion(0, 1) }; return
             }
-            target = withUnsafeBytes(of: address.s_addr) { Array($0) }
-            guard target[0] > 0, target[0] < 224 else { DispatchQueue.main.async { completion(0, 1) }; return }
+            target = []
+            if let ip {
+                var address = in_addr()
+                guard inet_pton(AF_INET, ip, &address) == 1 else { DispatchQueue.main.async { completion(0, 1) }; return }
+                target = withUnsafeBytes(of: address.s_addr) { Array($0) }
+                guard target[0] > 0, target[0] < 224 else { DispatchQueue.main.async { completion(0, 1) }; return }
+            }
+            selectedPresence = selection
             guard generation < UInt64.max else { DispatchQueue.main.async { completion(0, 2) }; return }
             generation += 1
 #if LANTRANS_ORIGINAL_CORE_TEST
@@ -220,7 +238,7 @@ final class SessionTransport: SessionClient {
             let gen = generation, code = result
             DispatchQueue.main.async { completion(gen, code) }
             guard result == 0 else { if let h = handle { LT_ICFree(h) }; handle = nil; return }
-            proposal = nil; peer = ""; ready = false; previousContacts = []
+            proposal = nil; peer = ""; ready = false; previousContacts = []; lastPrepareLog = []
             emit(SessionEvent(generation: gen, kind: 1, phase: 3))
             let source = DispatchSource.makeTimerSource(queue: io)
             source.schedule(deadline: .now(), repeating: .milliseconds(100))
@@ -278,7 +296,7 @@ final class SessionTransport: SessionClient {
             let id = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
             let name = withUnsafeBytes(of: row.name) { String(decoding: $0.prefix(Int(row.name_length)), as: UTF8.self) }
             let address = withUnsafeBytes(of: row.ipv4) { $0.map { String($0) }.joined(separator: ".") }
-            contacts.append(PresenceContact(id: id, name: name, online: row.flags & 1 != 0, away: row.flags & 2 != 0, address: address))
+            contacts.append(PresenceContact(id: id, name: name, online: row.flags & 1 != 0, away: row.flags & 2 != 0, address: address, port: row.port))
         }
         if contacts != previousContacts { previousContacts = contacts; emit(SessionEvent(contacts: contacts, generation: generation, kind: 12)) }
         // Every poll is bounded; only the explicitly selected IPv4 can become this UI's peer.
@@ -286,7 +304,15 @@ final class SessionTransport: SessionClient {
             var row = LT_ICPeerOffer()
             guard LT_ICPeerAt(h, UInt32(index), &row) == 0 else { break }
             let ip = withUnsafeBytes(of: row.ipv4) { Array($0) }
-            if ip == target, proposal?.ticket != row.ticket, !ready {
+            let identity = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
+            // Browsing never selects the first response. A clicked row binds both
+            // identity and endpoint; the existing explicit trust check follows.
+            let selected = selectedPresence.map { chosen in
+                chosen.id == identity && chosen.port == row.port && contacts.contains {
+                    $0.id == chosen.id && $0.online && $0.address == chosen.address && $0.port == chosen.port
+                }
+            } ?? true
+            if !target.isEmpty, ip == target, selected, proposal?.ticket != row.ticket, !ready {
                 proposal = row
                 peer = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
                 let fp = withUnsafeBytes(of: row.fingerprint) { String(decoding: $0, as: UTF8.self) }
@@ -541,7 +567,7 @@ final class SessionTransport: SessionClient {
         filesGeneration = 0
 #endif
         fileEvents.removeAll(); fileOrder.removeAll()
-        ready = false; proposal = nil
+        ready = false; proposal = nil; selectedPresence = nil; target = []
         emit(SessionEvent(generation: generation, kind: 10, exitCode: failed ? 1 : 0, text: reason))
     }
     func report(_ completion: @escaping (String) -> Void) {

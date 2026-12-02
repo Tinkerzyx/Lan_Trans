@@ -17,6 +17,12 @@ Mac PID4351、运行EXE hash ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37
 
 ## 验收边界和下一接手方
 
+Windows后续收尾已接收，完整 `c53173f71a10a026aeac6e646404c993de60856f`：[Windows结果](task-013f3-d9-windows-results.md)和21条数字记录的digest已独立核对，两个offer/requestpacket、实际command、完成字节与Mac一致。基本链路结论更新为用户确认且两端原生完成记录关联的PASS。Windows持久记录native1..464连续，但ring累计覆盖336（两次complete时11/28），不能称Windows dropped0；这不影响已落盘的正向完成证据。反向complete记录total0，1948总量来自同offer的body记录，不能要求每个阶段都重复总量。
+
+Windows已核正向接收目标1874bytes/hash40b188cff003e8852975e8206b1f71a1486cc74904d5a1552628494b485cc044。反向已知1948字节候选源hashfc68b95f92e897f87ea9c77e1afb6029ae0709762d44c54c9eed3efe2a9a66cc，原始完整源路径未保留，因此仍仅是候选。Mac未掌握本次源/保存目标的完整路径，不搜索私人目录，源目标严格hash对照继续单列待补，不阻断本次基本PASS或要求重发。
+
+用户接着要求默认自动发现联系人；已进入Issue130的13E2B6实现。下一轮真机先验自动联系人/选择/聊天，再继续[剩余矩阵卡](../tasks/task-013f2-next-matrix.md)。下文原Windows收尾派发文字仅保留为过程记录。
+
 本次是双向基本文件链路成功，现场样本实际1874及1948bytes，与原计划900bytes不同。因此gui900固定样本的源目标哈希验收仍为未覆盖，不预填900/hash相同。用户成功反馈已接收，不要求重复当前两份文件。传输前B未由Mac agent在信任后采集；已有连接前sequence1及连续session日志可定位本次实际阶段，不能补写为事前现场观察。
 
 下一唯一执行对象为Windows agent，按 `Tinkerzyx/Lan_Trans::13F3-D9::WINDOWS-POSTTEST-RECEIPT` 收尾：只读取现有两次操作，正常导出诊断；核当前实例、同offer/requestpacket、实际cached/advertised/selected与request/body/complete阶段、已知接收目标及发送源size/hash；未知路径或另一端hash如实标待补。不要发文件、重启、清缓存或读取/上传用户文件内容。反馈Issue127和PR129，汇总Issue116；Mac收回执后交叉归档。

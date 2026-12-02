@@ -6,6 +6,11 @@ final class FakeClient: SessionClient {
  var disconnected: [UInt64] = [], trusted: [UInt64] = []
  var sendResult: Int32 = 0
  var fileCalls: [UInt32] = []
+ var supportsDiscovery: Bool { true }
+ var browseCalls = 0
+ var selectedContacts: [PresenceContact] = []
+ func browse(completion: @escaping (UInt64, Int32) -> Void) { browseCalls += 1; self.completion = completion }
+ func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) { selectedContacts.append(contact); self.completion = completion }
  func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) {fileCalls.append(operation);completion(77,0)}
  func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void) { self.completion = completion }
  func disconnect(_ generation: UInt64) { disconnected.append(generation) }
@@ -49,5 +54,45 @@ final class FakeClient: SessionClient {
   var completed=false;model.prepareToQuit {completed=true};precondition(!completed);model.apply(SessionEvent(generation:3,kind:10));precondition(completed && !model.active)
   c.completion?(9,0);model.apply(SessionEvent(generation:9,kind:4));precondition(!model.active && !model.ready)
   print("PASS Swift model main-thread stages, drafts, identity/name distinction, bounded messages and stale generation/trust isolation")
+  let discovery=FakeClient(), contacts=ChatModel(client:FakeClient())
+  _=contacts
+  let browser=ChatModel(client:discovery)
+  browser.startDiscovery();browser.startDiscovery();precondition(discovery.browseCalls==1)
+  discovery.completion?(20,0)
+  let a=PresenceContact(id:"LT3-"+String(repeating:"a",count:64),name:"same name",online:true,away:false,address:"192.0.2.1")
+  let b=PresenceContact(id:"LT3-"+String(repeating:"b",count:64),name:"same name",online:true,away:false,address:"192.0.2.2")
+  let offline=PresenceContact(id:"offline",name:"offline",online:false,away:false,address:"192.0.2.3")
+  browser.apply(SessionEvent(contacts:[a,b,offline],generation:20,kind:12))
+  precondition(browser.browsing && !browser.ready && browser.trustOffer==nil && discovery.selectedContacts.isEmpty)
+  browser.selectContact(offline)
+  var changed=b;changed.address="192.0.2.99";browser.selectContact(changed)
+  precondition(discovery.disconnected.isEmpty)
+  browser.selectContact(b);precondition(discovery.disconnected==[20])
+  browser.apply(SessionEvent(generation:20,kind:10));precondition(discovery.selectedContacts==[b])
+  discovery.completion?(21,0)
+  browser.apply(SessionEvent(generation:20,kind:3,text:String(repeating:"a",count:64)))
+  precondition(browser.trustOffer==nil)
+  browser.apply(SessionEvent(generation:21,kind:2,peerID:b.id,name:b.name))
+  browser.apply(SessionEvent(generation:21,kind:4,exitCode:1))
+  browser.apply(SessionEvent(contacts:[a,b],generation:21,kind:12))
+  browser.selectContact(b);precondition(discovery.disconnected==[20],"Selecting the current endpoint must be a no-op")
+  browser.apply(SessionEvent(generation:21,kind:11,text:"pending",transfer:90,total:17,fileState:2))
+  browser.selectContact(a);precondition(discovery.disconnected==[20],"Active transfer must not switch recipients")
+  browser.apply(SessionEvent(generation:21,kind:11,transfer:90,fileState:6))
+  browser.draft="keep this draft";browser.selectContact(a)
+  precondition(discovery.disconnected==[20] && browser.draft=="keep this draft")
+  browser.draft="";browser.selectContact(a);browser.apply(SessionEvent(generation:21,kind:10))
+  precondition(discovery.selectedContacts==[b,a] && browser.files.isEmpty)
+  discovery.completion?(22,0)
+  browser.apply(SessionEvent(generation:21,kind:11,transfer:90,fileState:5));precondition(browser.files.isEmpty)
+  browser.apply(SessionEvent(generation:22,kind:2,peerID:a.id,name:a.name))
+  browser.apply(SessionEvent(generation:22,kind:4))
+  var moved=a;moved.address="192.0.2.9"
+  browser.apply(SessionEvent(contacts:[moved,b],generation:22,kind:12))
+  browser.selectContact(moved)
+  precondition(discovery.disconnected.last==22,"Same identity at a changed endpoint must reconnect")
+  var quit=false;browser.prepareToQuit {quit=true};browser.apply(SessionEvent(generation:22,kind:10))
+  precondition(quit && discovery.selectedContacts==[b,a],"Quitting must cancel a queued contact switch")
+  print("PASS discovery requires selection; exact rows/offline, busy/draft guards, old-generation isolation and queued-switch quit")
  }
 }

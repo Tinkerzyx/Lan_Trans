@@ -14,7 +14,7 @@ swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library -D LANT
 version="$(tr -d '\r\n' < "$root/VERSION.txt")"
 python3 - "$app/Contents/Info.plist" "$version" "$identifier" <<'PY'
 import plistlib,sys
-p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans connects to the local network device you select for encrypted chat and file transfer.'}
+p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans discovers nearby LanTrans devices on your local network so you can select a contact for encrypted chat and file transfer.'}
 with open(sys.argv[1],'wb') as f:plistlib.dump(p,f)
 PY
 swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans.ico" "$output/LanTrans.iconset"

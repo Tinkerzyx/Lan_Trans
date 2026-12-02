@@ -20,6 +20,7 @@ struct PresenceContact: Identifiable, Equatable {
     let online: Bool
     let away: Bool
     var address: String = ""
+    var port: UInt16 = 2425
 }
 // Local UI action identity, distinct from the on-wire protocol.
 struct FileBinding: Equatable {
@@ -63,6 +64,9 @@ protocol SessionClient: AnyObject {
     var supportsImageSend: Bool { get }
     var supportsDirectorySend: Bool { get }
     var requiresBoundFileSource: Bool { get }
+    var supportsDiscovery: Bool { get }
+    func browse(completion: @escaping (UInt64, Int32) -> Void)
+    func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void)
     func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
@@ -76,6 +80,9 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    var supportsDiscovery: Bool { false }
+    func browse(completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     var requiresBoundFileSource: Bool { false }
     func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
