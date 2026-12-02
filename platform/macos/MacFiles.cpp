@@ -76,7 +76,8 @@ LT_FRequest parseModernRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
     return result;
 }
 LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
-                              const LT_CKey *trusted,const std::string &peer) {
+                              const LT_CKey *trusted,const std::string &peer,uint32_t &stage) {
+    stage=RequestOuterRejected;
     LT_WirePacket wire={};
     ok(LT_WireParseV1(bytes,length,&wire));
     need(!wire.extension.length&&wire.sequence&&wire.sequence<=INT32_MAX);
@@ -84,13 +85,16 @@ LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
     need(std::string(reinterpret_cast<const char *>(bytes+wire.sequence_text.offset),wire.sequence_text.length)==packetText);
     need(wire.user.length==peer.size()&&!std::memcmp(bytes+wire.user.offset,peer.data(),peer.size()));
     need((wire.command&0xc00800)==0xc00800&&!(wire.command&0x4000000));
+    stage=RequestEncodingRejected;
     const auto fields=split(std::string(reinterpret_cast<const char *>(bytes+wire.body.offset),wire.body.length));
     need(fields.size()==4);const auto suite=number(fields[0],16);need(suite==0x41900004||suite==0x40900004);
     const auto decode=suite==0x41900004?base64:hexBytes;
     const auto wrapped=decode(fields[1]),ciphertext=decode(fields[2]),signature=decode(fields[3]);
     need(wrapped.size()==256&&signature.size()==256&&!ciphertext.empty()&&ciphertext.size()%16==0&&ciphertext.size()<=1024);
     RequestKey session;
+    stage=RequestRSARejected;
     need(lt_crypto::backend::unwrap(own,wrapped.data(),session.bytes.data()));
+    stage=RequestCBCRejected;
     std::array<uint8_t,16> iv={};
     std::memcpy(iv.data(),packetText.data(),packetText.size());
     Secret body;
@@ -100,15 +104,18 @@ LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
         session.bytes.data(),32,iv.data(),ciphertext.data(),ciphertext.size(),body.b.data(),body.b.size(),&used);
     need(status==kCCSuccess&&used&&used<=257);
     body.b.resize(used);
+    stage=RequestSignatureRejected;
     need(body.b.back()==0&&lt_crypto::backend::verify(trusted,body.b.data(),static_cast<uint32_t>(used),signature.data()));
     LT_FRequest result={};
+    stage=RequestFieldsRejected;
     ok(LT_FRequestParse(body.b.data(),static_cast<uint32_t>(used-1),wire.command&255,wire.sequence,&result));
     return result;
 }
 LT_FRequest request(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
-                    const LT_CKey *trusted,const std::string &peer) {
+                    const LT_CKey *trusted,const std::string &peer,uint32_t &stage) {
+    stage=RequestOuterRejected;
     if(length>=4&&!std::memcmp(bytes,"IP2:",4))return parseModernRequest(bytes,length,own,trusted,peer);
-    return parseLegacyRequest(bytes,length,own,trusted,peer);
+    return parseLegacyRequest(bytes,length,own,trusted,peer,stage);
 }
 }
 struct Engine::State {
@@ -297,10 +304,15 @@ struct Engine::State {
  void ack(uint32_t pkt){auto s="1:"+std::to_string(randomPacket())+":"+local+":LanTrans-Mac:33:"+std::to_string(pkt);Bytes b(s.begin(),s.end());b.push_back(0);sendUDP(b);}
  void authorize(uint64_t now) {
     host.diagnostic(RequestComplete);
-    auto authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer);
-    need(id&&!receiving&&file>=0&&!streaming);
-    need(!isDirectory()||authenticated.mode==0x62,3);
-    ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation(),id,now));
+    uint32_t stage=RequestOuterRejected;
+    LT_FRequest authenticated{};
+    try { authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer,stage); }
+    catch(...) {host.diagnostic(stage);throw;}
+    try {
+        need(id&&!receiving&&file>=0&&!streaming);
+        need(!isDirectory()||authenticated.mode==0x62,3);
+        ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation(),id,now));
+    } catch(...) {host.diagnostic(RequestGrantRejected);throw;}
     host.diagnostic(RequestAuthorized);
     cipher(authenticated.key,authenticated.packet);
     lt_crypto::wipe(authenticated.key,32);

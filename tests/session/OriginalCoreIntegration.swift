@@ -478,6 +478,9 @@ final class BoundFileClient: SessionClient {
   print("PASS checked real PNG/JPEG/GIF/BMP encrypted receive exact bytes/explicit Save/bounded preview and base64+hex sender bytes/replay refusal")
   var diagnosticReport:String?=nil;client.report {diagnosticReport=$0};spin {diagnosticReport != nil}
   precondition(diagnosticReport!.contains("file_request_authorized=") && diagnosticReport!.contains("file_request_rejected=") && diagnosticReport!.contains("file_body_started="))
+  for reason in ["file_request_outer_rejected=", "file_request_encoding_rejected=", "file_request_signature_rejected="] {
+   precondition(diagnosticReport!.contains(reason), "missing classified real request rejection: " + reason)
+  }
   precondition(!diagnosticReport!.contains("image-out-") && !diagnosticReport!.contains(fileRoot.path))
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }

@@ -66,7 +66,7 @@ final class SessionTransport: SessionClient {
     private var lastDiagnostic = ""
     // Fixed local categories only; no endpoints, paths, file bodies or key data.
     private var fileContextReasons: [String: UInt32] = [:]
-    private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed", "file_request_accepted", "file_request_complete", "file_request_authorized", "file_request_rejected", "file_body_started", "file_transfer_failed", "file_transfer_sent", "file_transfer_saved"]
+    private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed", "file_request_accepted", "file_request_complete", "file_request_authorized", "file_request_rejected", "file_body_started", "file_transfer_failed", "file_transfer_sent", "file_transfer_saved", "file_request_outer_rejected", "file_request_encoding_rejected", "file_request_rsa_rejected", "file_request_cbc_rejected", "file_request_signature_rejected", "file_request_fields_rejected", "file_request_grant_rejected"]
     private func emit(_ event: SessionEvent) {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
     }

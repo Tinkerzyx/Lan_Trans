@@ -43,7 +43,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
 - (void)reportDiagnostics {
  if(!_bridge)return;
  auto counts=_bridge->takeDiagnostics();
- static NSString *const codes[]={@"file_request_accepted",@"file_request_complete",@"file_request_authorized",@"file_request_rejected",@"file_body_started",@"file_transfer_failed",@"file_transfer_sent",@"file_transfer_saved"};
+ static NSString *const codes[]={@"file_request_accepted",@"file_request_complete",@"file_request_authorized",@"file_request_rejected",@"file_body_started",@"file_transfer_failed",@"file_transfer_sent",@"file_transfer_saved",@"file_request_outer_rejected",@"file_request_encoding_rejected",@"file_request_rsa_rejected",@"file_request_cbc_rejected",@"file_request_signature_rejected",@"file_request_fields_rejected",@"file_request_grant_rejected"};
  for(unsigned i=0;i<lt_files::DiagnosticCount;i++)if(counts[i])[_host coreReport:codes[i] text:[NSString stringWithFormat:@"%u",counts[i]]];
 }
 - (int32_t)tick {
