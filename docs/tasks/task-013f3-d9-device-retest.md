@@ -31,3 +31,11 @@ Windows核最终文件实际size/hash，记录UI终态和进程存活，不把�
 Mac 已正常退出旧 PID83854，确认端口释放后启动上述固定新包；当前实际 PID4351，运行路径及 EXE SHA256 与本卡一致。通过真实窗口“诊断详情”读取：状态未启动，准入0、丢弃0、文件请求暂无记录；日志状态ok，session `930A4814-BCA0-4821-9CE4-8A0229916DA9`，sequence1，仅有session_start。本地脱敏基线在 `build/task13f3-d9-ci/single-test/evidence/mac-preconnect.jsonl`。这只是连接前基线，不能代替连接后的B，也不是传输通过。
 
 截至本次核对，Issue127/116、PR128/129 尚无 Windows 本轮新实例 READY；上一轮 PID50144/旧包回执不适用。本轮一次 gui900 发送、Windows 保存及两端传输日志均为 NOT_RUN。下一执行者为 Windows agent：按 Issue127 的 `13F3-D9::WINDOWS-MATERIALS-AND-INSTANCE` 完成换包核验并反馈当前IPv4/实例/端口/空receive/指纹。收到后由 Mac 连接、取B，再协调双方即时配合的 SEND-ONCE；用户现在无需重复发送文件。
+
+## D9.1 Windows就绪及首次信任待确认（2026-12-02）
+
+已接收[Windows本轮准备回执](https://github.com/Tinkerzyx/Lan_Trans/issues/127#issuecomment-7342323354)：当前IPv4 192.168.1.3、PID14632，固定新EXE4275200bytes/hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62，唯一TCP/UDP2425，本轮receive-once为空。Windows已实际核材料、六样本和UI导出；session6535b08b-fdbe-4846-bab9-2ff563fa299b、sequence1..3、日志ok、三项丢弃/写盘失败均0。公钥探针记录不算文件阶段。Windows回执尚不是即时保存ACK。
+
+Mac再次核PID4351、EXE和gui900哈希/900bytes后，通过真实GUI连接该IP。已出现Max-Laptop首次公钥提示，完整指纹与Windows回执一致：53953f6fd5ecfbc55733f0009abbbea6a59bb731e91df3045176df26443170d1。根据桌面操作规则，已向用户请求当次接受；尚未点击接受。未清pin/cache，未重启，尚无发送后文件请求。连接前session仍只有sequence1。
+
+下一步：用户完成当次首次信任确认 → Mac正常接受并读取连接后B → 派SEND-ONCE并收Windows即时保存ACK → 仅一份gui900。当前文件发送/保存仍NOT_RUN，不将等待信任记作传输失败。

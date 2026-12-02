@@ -1776,3 +1776,9 @@ Windows本轮D9材料/正常换新实例任务已派Issue116/127/PR128，要求�
 CUA正常退出旧PID83854并确认2425释放，启动build/task13f3-d9-ci/mac-extracted/LanTrans.app；ps -p 4351 -o pid=,etime=,command=及shasum -a 256实际EXE再次确认当前PID4351/固定D9路径/hash ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9。真实窗口诊断显示未启动、准入0/丢弃0/文件请求暂无记录、日志ok；session930A4814-BCA0-4821-9CE4-8A0229916DA9/sequence1仅session_start。读取默认脱敏日志并保存build/task13f3-d9-ci/single-test/evidence/mac-preconnect.jsonl；这仅连接前基线，连接后B仍待取。
 
 通过gh api --paginate --slurp核Issue127/129/116完整评论页及PR128审阅/head，10:02 UTC尚无Windows本轮新实例READY；PR128 head仍为完整a0704c63a078da9caefbca19bb38cf3174d801b4。Mac换包/日志可读完成，当前未连接、一次gui900未发送，Windows保存/跨端同offer日志为NOT_RUN。下一owner Windows agent直接执行Issue127已派准备（非新审阅/非等用户转述），回当前IPv4/PID/path/hash/唯一2425/空receive/指纹；Mac收回执后正常连接/取B/即时SEND-ONCE并汇总。当前不盲重发，不新增编译或CI，不改用户三项tests/files。
+
+### D9.1 Windows本轮就绪、Mac连接待首次信任（2026-12-02）
+
+gh完整分页已取得Issue127#7342323354、PR129#7342324579和116#7342326146。本轮Windows实际PID14632/192.168.1.3/固定EXE hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62，唯一TCP UDP2425、新receive空；6样本和GUI日志导出已核，session6535b08b-fdbe-4846-bab9-2ff563fa299b sequence1..3/日志ok/丢弃和写盘失败0。其READY_PREPARED不等于即时保存ACK。
+Mac ps/shasum/wc再次核4351/固定runtime/gui900 hash及900bytes；CUA真实输入当前IP并连接，出现首次信任，公开完整指纹53953f6fd5ecfbc55733f0009abbbea6a59bb731e91df3045176df26443170d1与Windows回执一致。已在当前提示处通过request_user_input_async向用户请求当次接受，尚未点击；当前默认日志仅session_start(sequence1)，await-trust快照及Windows回执保存在build/task13f3-d9-ci/single-test/evidence。lsof可见本实例UDP2425，尚未准备文件lane不冒称TCP listener就绪。
+当前发送/保存/最终传输日志仍NOT_RUN，未构建或重跑CI，未清pin/cache或重启。下一owner用户完成当次首次信任确认后Mac正常接受/读连接后B，再给Windows SEND-ONCE并收即时保存ACK，单次gui900/120秒内保存/核900及hash、两端同offer/requestpacket日志。已在Issue127#7342443018及PR129#7342443425同步等待信任，不要求用户中转Windows。三项tests/files未改未stage。
