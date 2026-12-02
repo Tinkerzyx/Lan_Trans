@@ -1,5 +1,7 @@
 # 13F3-D9 同批日志与能力修复单文件实测
 
+当前：用户已现场完成双向基本文件传输，Mac真实界面及日志确认发送1874bytes、保存1948bytes，均error0；不再等待首次信任或重复发送。Windows收尾日志及两端文件hash对照待补。实际样本与原gui900不同；详见[结果回执](../reviews/task-013f3-d9-device-results.md)，下文早期READY/信任等待状态仅为过程记录。
+
 标识 `Tinkerzyx/Lan_Trans::13F3-D9::ONE-FILE-RETEST`，Issue116/127，代码PR128。运行完整a0704c63a078da9caefbca19bb38cf3174d801b4已Mac正式接收review6148403677。成功CI46846280269 attempt2 Windows143351622022/Mac143351619861全steps success；attempt1 Windows成功/Mac取消历史保留。checkout dd4826e905f455a9bfaee6dde56b47dc8bb8506c与已审head同tree99f7f6f082eea12f8fd076e5d3d3eea2d08c8d5e。不可使用旧候选/旧实例READY；版本仍0.3.4，只看版本不够。
 
 材料bytes/hash/artifact见../references/task-013f3-d9-retest.json。Mac新app `build/task13f3-d9-ci/mac-extracted/LanTrans.app`，实际exe3177920/hash ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9；Windows GUI artifact15587766665，EXE4275200/hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62；Mac artifact15588911930。

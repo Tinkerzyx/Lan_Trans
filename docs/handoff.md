@@ -1782,3 +1782,13 @@ CUA正常退出旧PID83854并确认2425释放，启动build/task13f3-d9-ci/mac-e
 gh完整分页已取得Issue127#7342323354、PR129#7342324579和116#7342326146。本轮Windows实际PID14632/192.168.1.3/固定EXE hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62，唯一TCP UDP2425、新receive空；6样本和GUI日志导出已核，session6535b08b-fdbe-4846-bab9-2ff563fa299b sequence1..3/日志ok/丢弃和写盘失败0。其READY_PREPARED不等于即时保存ACK。
 Mac ps/shasum/wc再次核4351/固定runtime/gui900 hash及900bytes；CUA真实输入当前IP并连接，出现首次信任，公开完整指纹53953f6fd5ecfbc55733f0009abbbea6a59bb731e91df3045176df26443170d1与Windows回执一致。已在当前提示处通过request_user_input_async向用户请求当次接受，尚未点击；当前默认日志仅session_start(sequence1)，await-trust快照及Windows回执保存在build/task13f3-d9-ci/single-test/evidence。lsof可见本实例UDP2425，尚未准备文件lane不冒称TCP listener就绪。
 当前发送/保存/最终传输日志仍NOT_RUN，未构建或重跑CI，未清pin/cache或重启。下一owner用户完成当次首次信任确认后Mac正常接受/读连接后B，再给Windows SEND-ONCE并收即时保存ACK，单次gui900/120秒内保存/核900及hash、两端同offer/requestpacket日志。已在Issue127#7342443018及PR129#7342443425同步等待信任，不要求用户中转Windows。三项tests/files未改未stage。
+
+### D9 双向基本文件链路成功，收尾证据待Windows（2026-12-02）
+
+用户明确反馈本次双向文件均顺利完成，已接收为现场成功。Mac agent CUA只读核当前固定app PID4351：已连接/已确认聊天身份，发送1874bytes已发送、接收1948bytes已保存；不重发、不代点首次信任。默认日志同session930A4814-BCA0-4821-9CE4-8A0229916DA9：Mac→Win offer300913195/packet1796207910/command00c00862/suite41900004/format1，native完整→authorized→body→sent done1874/error0；Win→Mac offer1796207926/packet133367118/command00c00860/format2 saved done1948/error0。native/facade dropped0；GUI诊断state3/admitted344/dropped0，六类阶段各1、无请求拒绝，日志ok/memory_evicted0。ps确认进程持续运行。
+
+CUA诊断导出到build/task13f3-d9-ci/single-test/evidence/mac-posttest-report.txt，文件回读21279bytes/hash c299b1699f1bdca1a4a35798c8ac7a06d76df5f89f2f32fa00829fd151463a29，sequence1..48；前32条固定白名单数字日志及结构化结果保存docs/references/task-013f3-d9-*，说明reviews/task-013f3-d9-device-results.md。仅记录传输元数据，不读取/上传实际文件内容或文件名。首次写入脚本stdin编码失败，未修改文件；改用ASCII脚本及apply_patch后重新完成字段白名单核验和文档写入。
+
+实际1874/1948与原gui900不同，源目标hash尚未对照，固定900用例未覆盖；接受用户成功并保留准确边界，不要求重复当前两份。事前连接后B没有agent采集，不能补写。下一Windows只收现有两次日志/实例存活及已知文件size/hash（不读正文、不重发/重启/清缓存），标识13F3-D9::WINDOWS-POSTTEST-RECEIPT；已派Issue127#7342610932/PR129#7342611382/116#7342611853。Mac收后关联同offer/packet并进入13F2第4项剩余合成文件矩阵准备，再目录、图片、取消恢复；当前不新增发送或CI、不合并关闭发行，3项用户tests/files未stage。此前等待首次信任已由现场操作者完成，不再重复询问接受。
+
+结果manifest与提交的数字日志已脚本核sequence1..32、两offer阶段序列、实际command/packet/done==total/error0及丢弃0、证据SHA256一致。另从本轮已核Windows artifact复制现有五份合成样本至build/task13f2-files/send（900、空、17字节、中文名、1MiB），逐份size/hash通过，receive为空，清单expected-files.json已生成；只是后续矩阵准备，没有传输。diff --check通过；本轮无生产代码修改，不重跑CI。
