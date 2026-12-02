@@ -1824,3 +1824,9 @@ Mac真实GUI点在线自动联系人（从未输入IP），正常关闭浏览cor
 先派R1.1 TEXT-ACK-REQUEST 130#7345491180/132#7345491800；等待观察ACK期间实际未收到。因固定文字不受附件120秒保存限制，用户已授权继续测试，协调顺序调整为先完成单方向文字；CUA仅发送一次“R1.1 Mac → Windows 中文 👋”，真实卡片显示送达/草稿清空，不重复发送。随后派MAC-TEXT-DELIVERED 130#7345598648/132#7345600278/116#7345600768：Windows核现有收件1次、只回固定R1.1反向文字一次，同时回R1.2-MAC-GUI900-RECEIVE-ACK，准备新work/receive-files/mac-to-windows/gui-900.json且目标不存在。文件仍等明确即时ACK才发一次，120秒内保存；不提前offer或沿旧卡。最新核GitHub仍本方交接，MacUI尚未观察固定回信。
 
 五份固定样本重新核size/hash通过，本轮receive仍空，无文件发送。docs/references/task-013f2-r1-progress.json记录准确局部结果，connected-baseline.jsonl仅本session16条数字记录；自动发现/点选/连接与Mac单向送达已观察，双向文字Windows独立观察和文件/目标hash仍待。下一owner Windows执行端完成现有一条收件/一条固定回信及即时保存ACK，Mac收到后继续文件，不需用户重复填IP或传旧文件。无runtime改动/构建/CI/合并关闭发行；3用户tests/files未stage。
+
+### R1 用户双向成功反馈与联系人栏精简（2026-12-02）
+
+用户自行测试后明确双方文字/文件仍成功，已更新progress.json为用户现场成功；具体固定样本/源目标hash覆盖未由此推断，不再要求重复旧固定文字或旧两份文件。用户要求左栏以联系人为主、手动IP改小加号弹窗。新分支codex/task-013e2b6-contact-sidebar基于资料15ed9bbcb1ef913595e6354970e7430842f52621；仅改SwiftUI：联系人标题右侧＋打开独立IP弹窗，取消不改model.ip，提交才沿原connectManually；附件忙/非空草稿继续阻止连接并在弹窗提示。去掉发现模式重复“当前设备”卡片，选中标记留在联系人行，自动发现仍默认。未改原核/网络/身份/传输逻辑，版本不变。
+
+本地bash tools/check-original-core-window.sh退出0（/tmp/contact-sidebar-window.log），实际看离线渲染图确认联系人/小加号/列表布局；bash tools/build-macos-original-core-app.sh default及PackageTests执行结果见提交回执（/tmp/contact-sidebar-build.log、/tmp/contact-sidebar-package.log）。未替换当前用户运行实例，不称新弹窗真机已测；新本地包build/macos-app/LanTrans.app。UI小改不为此逐项重跑双端CI；交Windows定向审阅后随下一集中包现场看加号/取消/添加及自动列表。3用户tests/files不stage，不合并关闭发行。

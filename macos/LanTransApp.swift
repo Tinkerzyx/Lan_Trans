@@ -44,6 +44,7 @@ struct ChatWindow: View {
     }
     @ObservedObject var model: ChatModel
     @State private var showManualAddress = false
+    @State private var manualAddress = ""
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
@@ -53,16 +54,18 @@ struct ChatWindow: View {
                 }
                 Divider()
                 if model.supportsDiscovery {
-                    Text("局域网联系人").font(.headline)
-                    Text("自动发现同一网络的 LanTrans，点击联系人开始对话。").font(.callout).foregroundColor(.secondary)
+                    HStack {
+                        Text("联系人").font(.headline)
+                        Spacer()
+                        Button { manualAddress = ""; showManualAddress = true } label: { Image(systemName: "plus") }
+                            .buttonStyle(.borderless).help("通过 IP 手动添加联系人")
+                            .accessibilityLabel("手动添加联系人").accessibilityIdentifier("add-contact")
+                    }
+                    Text("自动发现同一局域网的 LanTrans").font(.caption).foregroundColor(.secondary)
                     HStack {
                         Button("开始发现") { model.startDiscovery() }.disabled(model.active).accessibilityIdentifier("discover")
                         Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
-                    }
-                    DisclosureGroup("通过 IP 添加…", isExpanded: $showManualAddress) {
-                        TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(!model.canSelectContact).accessibilityIdentifier("target-ip")
-                        Button("连接此地址") { model.connectManually() }.disabled(!model.canSelectContact || model.ip.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).accessibilityIdentifier("connect")
-                    }.font(.caption)
+                    }.controlSize(.small)
                 } else {
                     Text("连接设备").font(.headline)
                     TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(model.active).accessibilityIdentifier("target-ip")
@@ -73,6 +76,7 @@ struct ChatWindow: View {
                 }
                 HStack { Circle().fill(model.ready ? Color.green : model.active ? Color.orange : Color.secondary).frame(width: 7, height: 7); Text(model.status).font(.callout) }
                 Divider()
+                if !model.supportsDiscovery {
                 Text("当前设备").font(.caption).foregroundColor(.secondary)
                 if let contact = model.contact {
                     HStack(alignment: .top, spacing: 10) {
@@ -80,6 +84,7 @@ struct ChatWindow: View {
                         VStack(alignment: .leading, spacing: 4) { Text(contact.name).font(.headline); Text(model.ready ? "已确认聊天身份" : "等待确认或连接中").font(.caption).foregroundColor(.secondary) }
                     }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.08)).cornerRadius(10)
                 } else { Text(model.supportsDiscovery ? "从下方选择在线联系人" : "连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
+                }
 #if LANTRANS_ORIGINAL_CORE
                 Text("附近设备 · 首次使用需核对公钥").font(.caption).foregroundColor(.secondary)
                 if model.discoveredContacts.isEmpty { Text("正在寻找同一局域网中的 LanTrans…").font(.caption).foregroundColor(.secondary) }
@@ -153,6 +158,25 @@ struct ChatWindow: View {
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
         }
         .sheet(item: $model.trustOffer) { offer in TrustDialog(offer: offer) { accept in model.confirm(offer, accept: accept) }.onDisappear { model.confirm(offer, accept: false) } }
+        .sheet(isPresented: $showManualAddress) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("手动添加联系人").font(.title2.bold())
+                Text("通常会自动发现附近设备。未找到时，可填写对方的局域网 IPv4 地址。").foregroundColor(.secondary)
+                TextField("例如 192.168.1.10", text: $manualAddress).textFieldStyle(.roundedBorder).accessibilityIdentifier("target-ip")
+                if !model.canSelectContact { Text("请先完成或取消当前文件传输。").font(.caption).foregroundColor(.secondary) }
+                if !model.draft.isEmpty { Text("请先发送或清空当前草稿，再连接其他联系人。").font(.caption).foregroundColor(.secondary) }
+                HStack {
+                    Button("取消") { showManualAddress = false }.keyboardShortcut(.cancelAction)
+                    Spacer()
+                    Button("添加并连接") {
+                        model.ip = manualAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+                        showManualAddress = false
+                        DispatchQueue.main.async { model.connectManually() }
+                    }.disabled(!model.canSelectContact || !model.draft.isEmpty || manualAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .keyboardShortcut(.defaultAction).accessibilityIdentifier("connect")
+                }
+            }.padding(24).frame(width: 380)
+        }
         .sheet(item: $model.expandedPreview) { preview in
             VStack(spacing: 16) {
                 Text("图片预览（GIF 为首帧）").font(.headline)

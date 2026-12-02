@@ -2,7 +2,7 @@
   "runtimeHead": "81fc076141b3cd7d2e81478247ff4f4426dbb38e",
   "ciRun": 46869145972,
   "ciAttempt": 1,
-  "status": "CONTACT_SELECTED_CONNECTED_MAC_TEXT_DELIVERED_WAIT_WINDOWS_REPLY",
+  "status": "BIDIRECTIONAL_CHAT_AND_FILES_USER_REPORTED_SUCCESS",
   "mac": {
     "pid": 9260,
     "runtimeSha256": "904d76b519abf0cf21aebcf5827458f41b718147892a41790be45a38206014ab",
@@ -48,5 +48,12 @@
     "Only current-session baseline log published; cross-start old session ignored.",
     "Text delivered was directly observed in Mac GUI, not yet independently observed in Windows GUI.",
     "No file offer or strict hash result in this R1 iteration yet."
-  ]
+  ],
+  "userFollowup": {
+    "date": "2026-12-02",
+    "chatBothDirections": "SUCCESS_USER_REPORTED",
+    "filesBothDirections": "SUCCESS_USER_REPORTED",
+    "fixedSampleHashes": "NOT_ESTABLISHED_BY_USER_REPORT",
+    "next": "Contact-first sidebar with small plus opening manual IPv4 dialog; no repeat of successful user transfers requested"
+  }
 }
