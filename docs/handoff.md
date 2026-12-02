@@ -1858,3 +1858,17 @@ CUA旧9260窗口草稿空、旧传输均终态，实际已见固定文字送达/
 本改动与在线/隐身同批更新PR135（非另开小步CI）；提交前暂移ci:full避免中间提交全量跑，最终SHA发布后集中加回。Windows需重新审最终完整SHA的自动首次缓存/已有冲突拒绝、仅所选peer、ticket/端点与旧回调隔离及生产无test开关，不能沿旧eeae51b6审阅/CI接收新SHA。接收后新包实体应无需人工核指纹，在线/隐身与自动连接一起验证。3用户tests/files不stage、不合并关闭发行。
 
 最终无不可达分支版本按原swiftc命令重新编译ui-integration，独立OriginalCorePeerTests.py退出0（/tmp/automatic-trust-final-integration.log），再次包含首次自动缓存、同key自动重连及所有原回归；最终正常生产build/PackageTests/window-render均退出0（/tmp/automatic-trust-final-build.log、final-package.log、final-window.log），生产无testAutomaticTrust符号，无不可达分支警告。最后仅修正测试打印文本中的旧“重连需人工”描述，无断言或行为变更。最终diff --check通过，本地无残留失败。
+
+### PR136 Windows 状态菜单接收与合并判断（2026-12-03，Asia/Shanghai）
+
+已拉取 Windows PR135 review6152753583（完整5c3bf35536ba04825c3cbee334f9f1173dbe48cd、COMMENTED/正文ACCEPTED）及新增PR136完整7a727034510a17a96d191617d87a757ad87f5a1d、base5c3bf355...、16文件回执。Mac独立静态审阅固定uint32 ABI/串行切换、清延迟presence/两类发送层抑制、EXIT/公钥聊天不复活、文件lane不重置、UI确认后提交及错误回退/草稿和底部设置，结论ACCEPTED，无已发现阻塞项。实际菜单图已查看。详细命令、证据与下一owner见 [审阅记录](reviews/pr136-mac-merge-readiness.md)。
+
+首次隔离Git补丁恢复未应用成功，后用patch恢复并逐16文件Git blob核对全相同；直连fetch无响应后终止本次进程，按既有代理单命令git -c http.proxy=http://127.0.0.1:7890 -c http.lowSpeedLimit=1 -c http.lowSpeedTime=20 fetch --no-tags origin refs/pull/136/head:refs/remotes/origin/pr136-review成功，未改全局设置。实际两提交git diff --check及merge-base --is-ancestor均退出0；Python AST和XAML解析/重复Name检查通过。隔离no-index检查返回1表示目录差异且无whitespace错误，不冒称该命令exit0。未在Mac执行Windows DLL/WPF，WPF本地PASS来自Windows回执。
+
+精确CI46924381847 attempt1/workflow_dispatch/head7a727034... completed success，Win143614867173共21步/Mac143614866249共20步全部success。已下载日志核visibility.py确实执行、隐身双向聊天与公钥、心跳抑制、恢复以及加密文件分段请求/接收流中切隐身PASS；不是只看绿色摘要。未新增CI。新同批artifact IDs15632700218/15631132524/15630129138未过期，但未下载启动或核包内hash，不能记READY/实体PASS。
+
+GitHub PR135/136当前mergeable=true/clean，PR136可合入其目标PR135开发分支；main仍d89c3a2824d8a9f00173cb8895675e103559862b，PR136相对main104提交，76个open PR中沿本base链69个，不能把合并这一层称为整批落main。无required status checks不等于验收完成。建议本次在线/隐身及自动密钥的同批实体通过后集中收口main，不逐小PR重跑CI。当前用户询问可否合并，本轮只审阅判断，不执行合并关闭发行。
+
+下一owner Mac固定同次成功CI双方实际包/hash/单次状态测试卡，再交Windows换新实例READY；双机在线→隐身→在线、绿点/历史、隐身继续发现、公钥/已有消息不复活及Mac自动密钥/同key重连仍NOT_RUN。反馈Issue134/PR136并汇总116，不沿旧READY、不重复成功用户文件、不清缓存或身份。本地独立资料分支codex/review-pr136-merge-readiness基于已审Windows head，三项用户tests/files修改保留未stage，PR135/136原head均不移动，无版本增加。
+
+Mac PR136正式回执 review6155474978（https://github.com/Tinkerzyx/Lan_Trans/pull/136#pullrequestreview-6155474978）已发布，COMMENTED/正文ACCEPTED，绑定最终完整7a727034510a17a96d191617d87a757ad87f5a1d。资料提交与Issue134/116同步位置见GitHub随后回执。
