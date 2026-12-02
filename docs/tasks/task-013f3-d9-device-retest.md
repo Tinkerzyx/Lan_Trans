@@ -25,3 +25,9 @@ Windows核最终文件实际size/hash，记录UI终态和进程存活，不把�
 - 失败立即回Issue116/127和本材料PR，携带本轮runtime/资料完整SHA、实际两端路径/hash/PID/IPv4、B/A/session/offer/packet、最终bytes/hash或未落盘、PASS/FAIL/NOT_RUN、下一owner。Mac汇总并派具体修复；成功则推进原13F剩余双向文件/目录/图片矩阵，不能把单例PASS当整体通过。
 
 不合并关闭发行，不改变严格身份/加密/grant。旧实体FAIL历史与未测矩阵保留。
+
+## D9.1 当前执行回执（2026-12-02 10:02 UTC）
+
+Mac 已正常退出旧 PID83854，确认端口释放后启动上述固定新包；当前实际 PID4351，运行路径及 EXE SHA256 与本卡一致。通过真实窗口“诊断详情”读取：状态未启动，准入0、丢弃0、文件请求暂无记录；日志状态ok，session `930A4814-BCA0-4821-9CE4-8A0229916DA9`，sequence1，仅有session_start。本地脱敏基线在 `build/task13f3-d9-ci/single-test/evidence/mac-preconnect.jsonl`。这只是连接前基线，不能代替连接后的B，也不是传输通过。
+
+截至本次核对，Issue127/116、PR128/129 尚无 Windows 本轮新实例 READY；上一轮 PID50144/旧包回执不适用。本轮一次 gui900 发送、Windows 保存及两端传输日志均为 NOT_RUN。下一执行者为 Windows agent：按 Issue127 的 `13F3-D9::WINDOWS-MATERIALS-AND-INSTANCE` 完成换包核验并反馈当前IPv4/实例/端口/空receive/指纹。收到后由 Mac 连接、取B，再协调双方即时配合的 SEND-ONCE；用户现在无需重复发送文件。
