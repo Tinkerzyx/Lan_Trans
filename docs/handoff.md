@@ -1838,3 +1838,13 @@ Mac真实GUI点在线自动联系人（从未输入IP），正常关闭浏览cor
 CUA旧9260窗口草稿空、旧传输均终态，实际已见固定文字送达/反向文字及2664发送/258005保存，未读文件内容。正常CmdQ并核进程退出/2425无owner，启动新固定app PID13381。真机已观察自动发现Max-Laptop、联系人栏小＋打开弹窗、空地址提交禁用；输入文档测试地址192.0.2.10后取消，回自动列表未连接该地址，重新打开为空；构造未发送合成草稿后输入地址，显示草稿提示且提交仍禁用，取消保留草稿，随后仅清理本次合成草稿。没有发送或接受新公钥；手动提交/活动附件忙保护现场仍NOT_RUN。已按每段CUA结果发完成标记。
 
 目录合成样本build/task13f2-r2-ui/send/目录 资料包含zero.bin、嵌套/中文17.bin、嵌套/empty空目录，文件hash复用原fixture；四格式图片复制tests/fixtures/task13f/source.*，逐实际hash记录，receive新空。材料及UI检查见docs/references/task-013f2-r2-ui.json。不重复已成功用户文件；下一Windows核当前实例/hash/IP/公开指纹及空目录，保持现有已审Windows引擎包，无需为Mac纯UI重编Windows；回目录单次接收即时ACK，Mac先手动添加实际对端核流程，再一棵目录/落盘树hash；随后反向目录、四图片和取消恢复。未发新目录/图片、未重跑CI、不合并关闭发行，3项用户tests/files未stage。
+
+## 13E2B7 在线／隐身（2026-12-02）
+
+用户确认当前样本目录/图片均双向成功，接收为USER_REPORTED_SUCCESS，不扩大为所有树hash/格式/取消恢复已通过。新增要求默认启动持续发现、顶部右侧在线/隐身、移除发现/断开；分支codex/task-013e2b7-visibility，说明tasks/task-013e2b7-visibility.md。生产SwiftUI已移除两按钮，原非原核备用路径不变；状态默认每次启动在线，运行中保存于transport，重建core在Start前应用，失败不改UI状态，切换期间防重复。
+
+原核串行目录setVisible复用ENTRY/EXIT：清旧queued和leased presence、隐身向广播/已知端点最多48目标尽力EXIT，阻止后续ENTRY/ANS/NOTIFY，仍接收他人presence；上线重新ENTRY。文件能力刷新遵循隐身，文件/聊天既有context保留，公钥协商保留（不是网络匿名）。新增固定宽度本地C ABI LT_ICSetVisible，旧接口/Windows生产源/网络字段未变，wire-protocol已说明；Windows需特别核公钥/已有消息不能使隐身host重置在线。UDP EXIT丢包时沿既有45秒expiry，不承诺瞬间全网一致。
+
+真实PresenceTests新增leased旧在线不可发、EXIT、隐身收对方ENTRY更新联系人但不回在线ANS、profile/away/tick抑制、恢复ENTRY；初编新变量exit与原用例同名失败，改visibilityExit后最终完整LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/visibility-integration.log），含新presence/模型切换成功失败及原全部聊天/Windows请求/文件目录图片取消恢复。bash tools/build-macos-original-core-app.sh default、PackageTests、check-original-core-window.sh均退出0（/tmp/visibility-package-build.log、package.log、window.log）；实际看渲染图，品牌右侧状态/联系人/加号、无发现断开按钮。diff --check通过；新包未运行，当前用户仍PID13381旧R2界面，无新状态实机PASS。版本0.3.4不变，未编号发布。
+
+下一Windows审完整最终SHA/真实EXIT与Host在线历史更新、公钥协商不复活、队列/lease/重连状态；同最终PR整批ci:full一次双端CI，接收后Mac固定新材料单次在线→隐身→在线真机（包含等待广播周期、他人列表离线/历史、Mac持续发现、重连不意外上线）。当前不需要重传目录图片用户文件；不合并关闭发行，3项tests/files未stage。

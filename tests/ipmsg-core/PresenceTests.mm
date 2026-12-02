@@ -57,6 +57,23 @@ int main(){@autoreleasepool {
  PresenceHost *capHost=[PresenceHost new];TimedDirectory *capDirectory=[[TimedDirectory alloc]initWithProviders:capProviders host:capHost];capDirectory.time=1;
  uint32_t capIP=htonl(INADDR_LOOPBACK);
  NSArray *capTargets=@[@{@"address":[NSData dataWithBytes:&capIP length:4],@"port":@43999}];
+ // Visibility is independent of receiving contacts and invalidates a leased
+ // online announcement, including replies queued by a new peer ENTRY.
+ std::string visPath=root+"/visibility";LT_ICProviders *visProviders=nullptr;
+ assert(!LT_ICProvidersCreateTest((const uint8_t*)visPath.data(),uint32_t(visPath.size()),&visProviders,&reason));
+ PresenceHost *visHost=[PresenceHost new];TimedDirectory *vis=[[TimedDirectory alloc]initWithProviders:visProviders host:visHost];vis.time=1;
+ assert(![vis startAnnouncements:capTargets refreshInterfaces:NO]);
+ NSDictionary *leasedOnline=[vis peekOutbound];assert(leasedOnline&&(frame(leasedOnline[@"packet"]).command&255)==1);
+ assert(![vis setVisible:NO]);__block BOOL leaked=NO;
+ assert(![vis sendOutbound:leasedOnline perform:^{leaked=YES;}]);assert(!leaked);
+ NSDictionary *visibilityExit=[vis takeOutbound];assert(visibilityExit&&(frame(visibilityExit[@"packet"]).command&255)==2);
+ assert([vis routePacket:packet(0x03c00001) address:capIP port:43999]);
+ assert([vis presenceSnapshots].count==1&&[[vis presenceSnapshots][0][@"online"]boolValue]);
+ [vis setDisplayName:@"hidden profile"];assert(![vis setAway:YES]);vis.time=20001;assert(![vis tick]);
+ for(unsigned i=0;i<128;i++){NSDictionary *wire=[vis takeOutbound];if(!wire)break;uint32_t mode=frame(wire[@"packet"]).command&255;assert(mode!=1&&mode!=3&&mode!=4);}
+ assert(![vis setVisible:YES]);NSDictionary *resumed=[vis takeOutbound];assert(resumed&&(frame(resumed[@"packet"]).command&255)==1);
+ [vis stop];LT_ICProvidersFree(visProviders);
+ puts("PASS hidden EXIT, stale leased presence refusal, no online replies/ticks, passive contact receive and online restoration");
  assert(![capDirectory startAnnouncements:capTargets refreshInterfaces:NO]);
  NSDictionary *beforeReady=[capDirectory peekOutbound];assert(beforeReady&&!(frame(beforeReady[@"packet"]).command&0x00240000));
  NSData *capPeer=[[@"LT3-" stringByAppendingString:[@"" stringByPaddingToLength:64 withString:@"b" startingAtIndex:0]]dataUsingEncoding:NSASCIIStringEncoding];

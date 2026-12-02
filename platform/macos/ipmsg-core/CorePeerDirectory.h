@@ -11,6 +11,7 @@
 - (NSDictionary *)takeOutbound; // packet + peer + address + port, round robin.
 - (int32_t)copyPublicKey:(uint8_t *)output capacity:(uint32_t)capacity length:(uint32_t *)length;
 - (int32_t)setAway:(BOOL)away;
+- (int32_t)setVisible:(BOOL)visible;
 - (void)setDisplayName:(NSString *)name;
 // Lifecycle only; broadcast endpoints copied, at most16. Test callers use loopback.
 - (int32_t)startAnnouncements:(NSArray<NSDictionary *> *)targets refreshInterfaces:(BOOL)refresh;

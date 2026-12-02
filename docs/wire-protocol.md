@@ -132,3 +132,6 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 
 Mac presence 的 `FILEATTACHOPT=0x00200000` 和 `CAPFILEENCOPT=0x00040000` 必须随真实文件 listener/key/lane 就绪状态发布，不以已发现或已认证聊天替代。当前每个 runtime 只准备一个选定 peer 的文件 lane；公告不是身份授权，入站仍需同端点、已固定 key、checked context 及单次 offer grant。未准备/失败/撤销后不声称就绪；ENTRY/ANSENTRY/NOTIFY 共用声明，EXIT 不声明文件能力。
 公钥回复复用已有 `0x41d00004`，包含 RSA2048/AES256/SHA256、IPDict CTR、packet-number IV、base64。Windows 原 `recvdlg.cpp` 根据 CAPFILEENC 和公钥 PACKETNO_IV 等能力决定普通文件的加密 GETDIRFILES；缺任一位可能选择当前 Mac 严格解析器不支持的请求。修复声明与已实现能力的一致性，不放宽加密请求/正文门槛。实现与证据边界见 [能力修复审阅](reviews/task-013f3-file-capabilities.md)。
+# 在线可见性（13E2B7）
+
+在线／隐身复用已有v1 ENTRY(1)、EXIT(2)、ANSENTRY(3)、NOTIFY(4)，不增加网络字段。隐身发best-effort EXIT并停止本地在线presence及回复，仍接收其他端presence；恢复在线重新ENTRY。该状态与away(0x100)不同，不用“离开”模拟隐身。本地LT_ICSetVisible不是网络协议。已有历史保留与在线绿点刷新由接收端原EXIT/离线策略实现，须Windows审阅和实体核验；公钥/已有认证业务不等于网络匿名。

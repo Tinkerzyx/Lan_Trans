@@ -41,6 +41,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     BOOL _preferControl;
     LT_Discovery *_presence;
     BOOL _away;
+    BOOL _hidden;
     BOOL _announcing,_refreshInterfaces,_noticeSent,_presenceDirty,_rxWindowActive;
     NSArray<NSDictionary *> *_broadcasts;
     uint64_t _lastInterfaceRefresh,_lastPresenceNotice,_rxWindow,_rxAdmitted,_rxDropped;
@@ -75,7 +76,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     [_control removeObjectsAtIndexes:stale];
     if(_leased&&![_leased[@"file"]boolValue]){NSData *data=_leased[@"packet"];LT_WirePacket f{};
         if(LT_WireParseV1((const uint8_t *)data.bytes,(uint32_t)data.length,&f)==0&&(f.command&255)>=1&&(f.command&255)<=4)_leased=nil;}
-    if(_announcing&&_presence&&LT_DRefresh(_presence,[self clock])==LT_D_OK){
+    if(!_hidden&&_announcing&&_presence&&LT_DRefresh(_presence,[self clock])==LT_D_OK){
         NSUInteger prior=_control.count;[self drainPresenceActions];_filePresenceBudget=_control.count-prior;
     }
 }
@@ -117,6 +118,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (void)drainPresenceActionsWithMode:(uint32_t)overrideMode {
     LT_DAction action{};uint32_t n=0;
     while(LT_DDrain(_presence,&action,1,&n)==LT_D_OK&&n){
+        if(_hidden)continue;
         NSArray *targets=action.broadcast?_broadcasts:@[@{@"address":addressBytes(action.endpoint),@"port":@(action.endpoint.port)}];
         for(NSDictionary *r in targets){LT_DEndpoint endpoint{};memcpy(endpoint.address,[r[@"address"]bytes],4);endpoint.port=[r[@"port"]unsignedShortValue];
             if(![self queueControl:0x03c00000|((overrideMode&&action.mode==1)?overrideMode:action.mode) body:_displayName peer:[NSData data] endpoint:endpoint]){[self report:@"discovery_output_backpressure" text:@""];break;}
@@ -238,6 +240,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;LTIPChatLane *lane=self->_records[p][@"lane"];if(!lane)return LT_IC_NOT_READY;if(![self room:2])return LT_IC_LIMIT;return [lane sendText:body packet:packet];}];
 }
 - (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint {
+    if(_hidden&&((command&255)==1||(command&255)==3||(command&255)==4))return YES;
     if(_control.count>=64||((command&255)!=2&&![self room:1]))return NO;
     if((command&255)>=1&&(command&255)<=4){
         command|=_away?0x100:0;
@@ -389,6 +392,29 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
  }];return sent;
 }
 - (int32_t)finishOutbound:(NSDictionary *)packet {return [self run:^int32_t{if(!packet||packet!=self->_leased)return LT_IC_ARGUMENT;self->_leased=nil;return LT_IC_OK;}];}
+- (int32_t)setVisible:(BOOL)visible {
+    return [self run:^int32_t{
+        if(self->_closed)return LT_IC_NOT_READY;
+        if(self->_hidden==!visible)return LT_IC_OK;
+        self->_hidden=!visible;
+        // Invalidate already queued and leased presence before allowing another
+        // pump send. File/chat leases remain owned by their existing context.
+        [self refreshFileAnnouncement];
+        if(!visible&&self->_announcing){
+            NSMutableArray *targets=[self->_broadcasts mutableCopy];
+            LT_DStats stats{};LT_DStatus(self->_presence,&stats);
+            for(uint32_t i=0;i<stats.contacts&&targets.count<48;i++){
+                LT_DContact c{};LT_DGet(self->_presence,i,&c);
+                NSDictionary *r=@{@"address":addressBytes(c.profile.source),@"port":@(c.profile.source.port)};
+                if(![targets containsObject:r])[targets addObject:r];
+            }
+            for(NSDictionary *r in targets){LT_DEndpoint endpoint{};memcpy(endpoint.address,[r[@"address"]bytes],4);endpoint.port=[r[@"port"]unsignedShortValue];
+                if(![self queueControl:0x03c00002 body:@"" peer:[NSData data] endpoint:endpoint])[self report:@"visibility_exit_backpressure" text:@""];
+            }
+        }
+        return LT_IC_OK;
+    }];
+}
 - (void)setDisplayName:(NSString *)name {NSString *copy=[name copy];(void)[self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;self->_displayName=copy;if(self->_announcing){LT_DRefresh(self->_presence,[self clock]);[self drainPresenceActionsWithMode:4];}return LT_IC_OK;}];}
 - (int32_t)setAway:(BOOL)away {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;if(self->_away==away)return LT_IC_OK;self->_away=away;

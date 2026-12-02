@@ -51,6 +51,13 @@ struct ChatWindow: View {
                 HStack(spacing: 10) {
                     Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage()).resizable().frame(width: 38, height: 38)
                     VStack(alignment: .leading) { Text("LanTrans").font(.title2.bold()); Text("局域网加密聊天").font(.caption).foregroundColor(.secondary) }
+                    Spacer(minLength: 0)
+                    if model.supportsDiscovery {
+                        Picker("状态", selection: Binding(get: { model.visible }, set: { model.setVisible($0) })) {
+                            Text("在线").tag(true)
+                            Text("隐身").tag(false)
+                        }.labelsHidden().frame(width: 72).disabled(model.changingVisibility).accessibilityIdentifier("visibility")
+                    }
                 }
                 Divider()
                 if model.supportsDiscovery {
@@ -62,10 +69,6 @@ struct ChatWindow: View {
                             .accessibilityLabel("手动添加联系人").accessibilityIdentifier("add-contact")
                     }
                     Text("自动发现同一局域网的 LanTrans").font(.caption).foregroundColor(.secondary)
-                    HStack {
-                        Button("开始发现") { model.startDiscovery() }.disabled(model.active).accessibilityIdentifier("discover")
-                        Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
-                    }.controlSize(.small)
                 } else {
                     Text("连接设备").font(.headline)
                     TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(model.active).accessibilityIdentifier("target-ip")
@@ -74,7 +77,9 @@ struct ChatWindow: View {
                         Button("断开") { model.disconnect() }.disabled(!model.active).accessibilityIdentifier("disconnect")
                     }
                 }
-                HStack { Circle().fill(model.ready ? Color.green : model.active ? Color.orange : Color.secondary).frame(width: 7, height: 7); Text(model.status).font(.callout) }
+                if !model.supportsDiscovery {
+                    HStack { Circle().fill(model.ready ? Color.green : model.active ? Color.orange : Color.secondary).frame(width: 7, height: 7); Text(model.status).font(.callout) }
+                } else if !model.visible { Text("隐身中 · 仍可发现局域网联系人").font(.caption).foregroundColor(.secondary) }
                 Divider()
                 if !model.supportsDiscovery {
                 Text("当前设备").font(.caption).foregroundColor(.secondary)

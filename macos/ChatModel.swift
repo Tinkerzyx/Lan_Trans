@@ -66,6 +66,18 @@ struct ImagePreviewItem: Identifiable {
     @Published var status = "未连接"
     @Published var active = false
     @Published private(set) var browsing = false
+    @Published private(set) var visible = true
+    @Published private(set) var changingVisibility = false
+    func setVisible(_ value: Bool) {
+        guard !closed, !changingVisibility, visible != value else { return }
+        changingVisibility = true
+        client.setVisible(value) { [weak self] code in
+            guard let self, !self.closed else { return }
+            self.changingVisibility = false
+            if code == 0 { self.visible = value }
+            else { self.error = "在线状态未能切换，请查看诊断详情。" }
+        }
+    }
     @Published var ready = false
     @Published var error: String?
     @Published var trustOffer: TrustOffer?

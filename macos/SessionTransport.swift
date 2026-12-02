@@ -65,6 +65,7 @@ protocol SessionClient: AnyObject {
     var supportsDirectorySend: Bool { get }
     var requiresBoundFileSource: Bool { get }
     var supportsDiscovery: Bool { get }
+    func setVisible(_ visible: Bool, completion: @escaping (Int32) -> Void)
     func browse(completion: @escaping (UInt64, Int32) -> Void)
     func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void)
     func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
@@ -80,6 +81,7 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    func setVisible(_ visible: Bool, completion: @escaping (Int32) -> Void) { completion(5) }
     var supportsDiscovery: Bool { false }
     func browse(completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
     func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }

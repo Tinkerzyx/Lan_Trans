@@ -145,6 +145,14 @@ final class SessionTransport: SessionClient {
     private var generation: UInt64 = 0
     private var target: [UInt8] = []
     private var selectedPresence: PresenceContact?
+    private var visible = true
+    func setVisible(_ value: Bool, completion: @escaping (Int32) -> Void) {
+        io.async { [self] in
+            let code = handle.map { LT_ICSetVisible($0, value ? 1 : 0) } ?? 0
+            if code == 0 { visible = value }
+            DispatchQueue.main.async { completion(code) }
+        }
+    }
     var supportsDiscovery: Bool { true }
     private var proposal: LT_ICPeerOffer?
     private var peer = ""
@@ -234,6 +242,7 @@ final class SessionTransport: SessionClient {
 #endif
             let name = Array("LanTrans Mac".utf8)
             if result == 0 { result = name.withUnsafeBufferPointer { LT_ICSetProfile(handle, $0.baseAddress, UInt32($0.count)) } }
+            if result == 0 { result = LT_ICSetVisible(handle, visible ? 1 : 0) }
             if result == 0 { result = LT_ICStart(handle) }
             let gen = generation, code = result
             DispatchQueue.main.async { completion(gen, code) }

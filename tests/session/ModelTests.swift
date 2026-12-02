@@ -9,6 +9,8 @@ final class FakeClient: SessionClient {
  var supportsDiscovery: Bool { true }
  var browseCalls = 0
  var selectedContacts: [PresenceContact] = []
+ var visibilityResult: Int32 = 0
+ func setVisible(_ visible: Bool, completion: @escaping (Int32) -> Void) { completion(visibilityResult) }
  func browse(completion: @escaping (UInt64, Int32) -> Void) { browseCalls += 1; self.completion = completion }
  func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) { selectedContacts.append(contact); self.completion = completion }
  func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) {fileCalls.append(operation);completion(77,0)}
@@ -57,6 +59,10 @@ final class FakeClient: SessionClient {
   let discovery=FakeClient(), contacts=ChatModel(client:FakeClient())
   _=contacts
   let browser=ChatModel(client:discovery)
+  precondition(browser.visible)
+  browser.setVisible(false);precondition(!browser.visible && !browser.changingVisibility)
+  discovery.visibilityResult=5;browser.setVisible(true);precondition(!browser.visible && browser.error != nil)
+  discovery.visibilityResult=0;browser.setVisible(true);precondition(browser.visible)
   browser.startDiscovery();browser.startDiscovery();precondition(discovery.browseCalls==1)
   discovery.completion?(20,0)
   let a=PresenceContact(id:"LT3-"+String(repeating:"a",count:64),name:"same name",online:true,away:false,address:"192.0.2.1")

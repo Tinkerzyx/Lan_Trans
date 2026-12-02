@@ -498,6 +498,11 @@ int32_t LT_ICSetAway(LT_IPCore *core,uint32_t away){
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed)return LT_IC_NOT_READY;host.away=away!=0;
         return host.chatLane?[host.chatLane setAway:host.away]:LT_IC_OK;});
 }
+int32_t LT_ICSetVisible(LT_IPCore *core,uint32_t visible){
+    if(!core||visible>1)return LT_IC_ARGUMENT;
+    return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.chatLane)return LT_IC_NOT_READY;
+        return [host.chatLane setVisible:visible!=0];});
+}
 int32_t LT_ICPresenceCount(LT_IPCore *core,uint32_t *out){
     if(out)*out=0;if(!core||!out)return LT_IC_ARGUMENT;
     return run(^int32_t{LTIPFacade *host=owner(core);if(host.closed||!host.providers)return LT_IC_NOT_READY;*out=(uint32_t)[host.chatLane presenceSnapshots].count;return LT_IC_OK;});
