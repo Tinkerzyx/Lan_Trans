@@ -15,6 +15,7 @@
 #include <iphlpapi.h>
 #include "../../../core/DeviceIdentity.h"
 #include "../../../core/TransferDiagnostics.h"
+#include "../../../core/EngineService.h"
 
 using namespace std;
 
@@ -308,6 +309,7 @@ bool MsgMng::Send(HostSub *hostSub, ULONG command, const char *message, const ch
 bool MsgMng::Send(Addr host, int port_no, ULONG command, const char *message, const char *exMsg,
 	const IPDict *ipdict)
 {
+	if (!EngineService::CanAnnounce(command)) return true;
 	DynBuf	buf(MAX_UDPBUF);
 	int		trans_len;
 
@@ -324,6 +326,8 @@ bool MsgMng::Send(HostSub *hostSub, IPDict *ipdict)
 
 bool MsgMng::Send(Addr host, int port_no, IPDict *ipdict)
 {
+	int64 command = 0;
+	if (ipdict->get_int(IPMSG_CMD_KEY, &command) && !EngineService::CanAnnounce((ULONG)command)) return true;
 	DynBuf	buf(MAX_UDPBUF);
 
 	if (!MakeMsg(ipdict, &buf)) {

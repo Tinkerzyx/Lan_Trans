@@ -12,6 +12,7 @@ class NativeEngine:
         self.api.LT_Free.restype = None
         signatures = {
             'LT_Start': [ctypes.c_int], 'LT_Stop': [], 'LT_GetSnapshot': [], 'LT_Refresh': [],
+            'LT_SetVisible': [ctypes.c_uint32],
             'LT_Discover': [ctypes.c_wchar_p, ctypes.c_int],
             'LT_SetProfile': [ctypes.c_wchar_p],
             'LT_SetPrintPolicy': [ctypes.c_wchar_p],
@@ -46,6 +47,7 @@ class NativeEngine:
         operations = {
             'STATE': 'LT_GetSnapshot', 'STOP': 'LT_Stop', 'REFRESH': 'LT_Refresh', 'DISCOVER': 'LT_Discover',
             'PROFILE': 'LT_SetProfile',
+            'VISIBLE': 'LT_SetVisible',
             'POLICY': 'LT_SetPrintPolicy', 'CONTROL': 'LT_SendControl', 'RELEASE_CONTROLS': 'LT_ReleaseControls',
             'RECEIVE': 'LT_ReceiveFiles', 'CANCEL': 'LT_CancelTransfer',
             'IMAGE': 'LT_SendImage',
@@ -60,4 +62,6 @@ class NativeEngine:
         values = [str(value) for value in arguments]
         if operation == 'DISCOVER':
             values[1] = int(values[1])
+        if operation == 'VISIBLE':
+            values[0] = int(values[0])
         return self.invoke(operations[operation], *values)

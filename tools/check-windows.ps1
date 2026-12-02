@@ -14,7 +14,7 @@ try {
     & "$root\build\bump-version.ps1" -Check
     & "$root\tests\branding.ps1"
     & "$root\package.ps1"
-    foreach ($test in @('integration.py', 'lifecycle.py', 'instances.py', 'settings_policy.py', 'discovery.py')) {
+    foreach ($test in @('integration.py', 'lifecycle.py', 'instances.py', 'settings_policy.py', 'discovery.py', 'visibility.py')) {
         Write-Host "Running tests/$test"
         & $Python -X faulthandler (Join-Path "$root\tests" $test)
         $testExit = $LASTEXITCODE

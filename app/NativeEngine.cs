@@ -19,6 +19,7 @@ namespace LanTrans {
             private static extern IntPtr GetProcAddress(IntPtr module, string name);
             [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr NoArguments();
             [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr PortArgument(int port);
+            [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate IntPtr VisibilityArgument(uint visible);
             [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)] private delegate IntPtr NameArgument([MarshalAs(UnmanagedType.LPWStr)] string name);
             [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)] private delegate IntPtr DiscoverArguments([MarshalAs(UnmanagedType.LPWStr)] string address, int port);
             [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)] private delegate IntPtr ReceiveArguments([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string directory);
@@ -28,6 +29,7 @@ namespace LanTrans {
             [UnmanagedFunctionPointer(CallingConvention.Cdecl)] private delegate void FreeArgument(IntPtr value);
             private static readonly IntPtr module;
             private static readonly PortArgument start;
+            private static readonly VisibilityArgument visibility;
             private static readonly NoArguments stop, snapshot, refresh;
             private static readonly NameArgument profile, cancel, printPolicy, releaseControls;
             private static readonly ControlArguments control;
@@ -47,6 +49,7 @@ namespace LanTrans {
                 if (module == IntPtr.Zero)
                     throw new IOException("无法加载内置引擎：" + path + "（系统错误 " + Marshal.GetLastWin32Error() + "）");
                 start = Export<PortArgument>("LT_Start"); stop = Export<NoArguments>("LT_Stop");
+                visibility = Export<VisibilityArgument>("LT_SetVisible");
                 snapshot = Export<NoArguments>("LT_GetSnapshot"); refresh = Export<NoArguments>("LT_Refresh");
                 profile = Export<NameArgument>("LT_SetProfile"); cancel = Export<NameArgument>("LT_CancelTransfer");
                 printPolicy = Export<NameArgument>("LT_SetPrintPolicy"); control = Export<ControlArguments>("LT_SendControl");
@@ -59,6 +62,7 @@ namespace LanTrans {
             internal static IntPtr LT_Stop() { return stop(); }
             internal static IntPtr LT_GetSnapshot() { return snapshot(); }
             internal static IntPtr LT_Refresh() { return refresh(); }
+            internal static IntPtr LT_SetVisible(uint value) { return visibility(value); }
             internal static IntPtr LT_Discover(string address, int port) { return discover(address, port); }
             internal static IntPtr LT_SetProfile(string name) { return profile(name); }
             internal static IntPtr LT_SetPrintPolicy(string value) { return printPolicy(value); }
@@ -107,6 +111,7 @@ namespace LanTrans {
         }
         public Task<XElement> Snapshot() { return Execute(Api.LT_GetSnapshot); }
         public Task<XElement> Refresh() { return Execute(Api.LT_Refresh); }
+        public Task<XElement> SetVisible(bool value) { return Execute(() => Api.LT_SetVisible(value ? 1u : 0u)); }
         public Task<XElement> Discover(string address, int port) { return Execute(() => Api.LT_Discover(address, port)); }
         public Task<XElement> SetProfile(string name) { return Execute(() => Api.LT_SetProfile(name)); }
         public Task<XElement> SetPrintPolicy(bool enabled) { return Execute(() => Api.LT_SetPrintPolicy(enabled ? "image" : "off")); }

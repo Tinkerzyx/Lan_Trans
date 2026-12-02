@@ -82,6 +82,8 @@ def windows_to_peer(peer, public, peer_id, root, data, index):
     with socket.create_connection(('127.0.0.1', win.PORT), timeout=5) as connection:
         # Request framing must survive a split TCP write.
         connection.sendall(request[:17])
+        if index == 2:
+            assert win.call('VISIBLE', 0).get('visible') == '0'
         time.sleep(.02)
         connection.sendall(request[17:])
         if mode == 0x62:
@@ -96,6 +98,10 @@ def windows_to_peer(peer, public, peer_id, root, data, index):
     actual = decoder.update(encrypted) + decoder.finalize()
     assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
     assert not data or encrypted != data, 'file body was sent in plaintext'
+    if index == 2:
+        assert win.call('STATE').get('visible') == '0'
+        assert win.call('VISIBLE', 1).get('visible') == '1'
+        print('PASS local hidden transition preserves an offered encrypted file and pending TCP request', flush=True)
     print(f'PASS Windows encrypted IPDict offer -> signed IPDict TCP {mode:#x} -> AES-CTR stream ({len(data)} file bytes)', flush=True)
 
 
@@ -156,6 +162,8 @@ def peer_to_windows(peer, public, root, data, index, mac_style=False):
             assert int(fields[2], 16) == 0x900000 and int(fields[4], 16) == packet
             key = bytes.fromhex(fields[3])
             assert len(key) == 32
+            if index == 2:
+                assert win.call('VISIBLE', 0).get('visible') == '0'
             # 0x62 for an ordinary file has one length-prefixed directory-format
             # header, then exact file bytes. Both consume ONE continuous CTR stream.
             header = (f'0000:{name}:{len(data):x}:1:14=6553f100:' if mac_style else f'0000:{name}:0{len(data):08x}:1:14=6553f100:16=6553f100:').encode()
@@ -167,6 +175,10 @@ def peer_to_windows(peer, public, root, data, index, mac_style=False):
         win.wait_for(lambda: message_state().get('transfer') == 'complete')
         actual = (destination / name).read_bytes()
         assert actual == data and hashlib.sha256(actual).digest() == hashlib.sha256(data).digest()
+        if index == 2:
+            assert win.call('STATE').get('visible') == '0'
+            assert win.call('VISIBLE', 1).get('visible') == '1'
+            print('PASS local hidden transition keeps negotiated encrypted receive/stream and exact bytes', flush=True)
     print(f'PASS {"Mac-style empty BODY/short header" if mac_style else "reference"} encrypted IPDict offer -> Windows signed v1 CBC TCP 0x62 -> continuous CTR header/body ({len(data)} bytes)', flush=True)
 
 

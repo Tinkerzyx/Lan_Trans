@@ -3,7 +3,7 @@
 #include <memory>
 #include <vector>
 
-enum class EngineOperation { Snapshot, Refresh, Discover, Profile, Receive, Cancel, Send, SendImage, PrintPolicy, Control, ReleaseControls };
+enum class EngineOperation { Snapshot, Refresh, Discover, Profile, Receive, Cancel, Send, SendImage, PrintPolicy, Control, ReleaseControls, Visibility };
 
 struct EngineRequest {
     EngineOperation operation;
@@ -19,6 +19,7 @@ class EngineService {
 public:
     static void Start(TMainWin *main);
     static ULONG PrintFlags();
+    static bool CanAnnounce(ULONG command);
     static void Reset();
     static void CancelActive(TRecvDlg *dialog);
     static bool PacketReceived(const MsgBuf *message);
