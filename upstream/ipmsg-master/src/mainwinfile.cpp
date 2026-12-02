@@ -10,6 +10,7 @@ static char *mainwinfile_id =
 	======================================================================== */
 
 #include "ipmsg.h"
+#include "../../../core/TransferDiagnostics.h"
 #include "../../../core/EngineService.h"
 #include "install/instcmn.h"
 #include <process.h>
@@ -57,6 +58,7 @@ BOOL TMainWin::RecvTcpMsg(SOCKET sd)
 	msg.hostSub.portNo = portNo; // TCP用portは使わない
 
 	if (size <= 0 || !msgMng->ResolveMsg(buf, (int)buf.UsedSize(), &msg)) {
+		lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::Rejected,0,0,0,0,0,0,0,0,0,0,size<0?WSAGetLastError():1,0,0,1);
 		goto END;
 	}
 
@@ -64,8 +66,10 @@ BOOL TMainWin::RecvTcpMsg(SOCKET sd)
 		if (msg.command & IPMSG_ENCRYPTOPT) {
 			UINT	cryptCapa = 0;
 			if (!msgMng->DecryptMsg(&msg, &cryptCapa, &fileInfo.logOpt)) {
+				lt_transfer::Record(lt_transfer::Rejected,0,msg.packetNo,msg.command,cryptCapa,0,0,0,0,0,0,2,0,0,1);
 				goto END;
 			}
+			lt_transfer::Record(lt_transfer::RequestBuilt,strtoul(msg.msgBuf.s(),NULL,16),msg.packetNo,msg.command,cryptCapa,0,0,0,0,0,0,0,0,0,1);
 		}
 	}
 	else if (msg.signMode != MsgBuf::SIGN_OK) {
@@ -84,6 +88,7 @@ BOOL TMainWin::RecvTcpMsg(SOCKET sd)
 	case IPMSG_GETFILEDATA:
 	case IPMSG_GETDIRFILES:
 		if (!shareMng->GetAcceptableFileInfo(conInfo, &msg, &fileInfo)) {
+			lt_transfer::Record(lt_transfer::Rejected,0,msg.packetNo,msg.command,0,0,0,0,0,0,0,3,0,0,1);
 			goto END;
 		}
 		StartSendFile(sd, conInfo, &fileInfo);
@@ -126,6 +131,7 @@ BOOL TMainWin::CheckConnectInfo(ConnectInfo *conInfo)
 */
 BOOL TMainWin::StartSendFile(SOCKET sd, ConnectInfo *conInfo, AcceptFileInfo *fileInfo)
 {
+    lt_transfer::Record(lt_transfer::Sending,fileInfo->packetNo,fileInfo->ivPacketNo,fileInfo->command,0,0,0,0,0,0,0,0,0,0,1);
 	SendFileObj	*obj = new SendFileObj;
 	obj->conInfo = conInfo;
 	obj->hFile = INVALID_HANDLE_VALUE;
@@ -185,6 +191,7 @@ BOOL TMainWin::StartSendFile(SOCKET sd, ConnectInfo *conInfo, AcceptFileInfo *fi
 			if ((cfg->fileTransOpt & FT_STRICTDATE) &&
 				FileTime2UnixTime(&obj->fdata.ftLastWriteTime) > obj->attachTime) {
 				ret = FALSE, obj->status = FS_ERROR;
+				lt_transfer::Record(lt_transfer::SourceChanged,obj->packetNo,0,obj->command,0,0,0,0,0,0,0,1,0,0,1);
 			}
 			else if (GET_MODE(obj->command) == IPMSG_GETDIRFILES) {
 				ret = TRUE;
@@ -252,7 +259,8 @@ UINT WINAPI TMainWin::SendFileThread(void *_sendFileObj)
 	FD_ZERO(&fds);
 	FD_SET(obj->conInfo->sd, &fds);
 
-	for (int waitCnt=0; waitCnt < 180 && obj->hThread; waitCnt++) {
+	int waitCnt=0;
+	for (; waitCnt < 180 && obj->hThread; waitCnt++) {
 		if (obj->needStop) {
 			Debug("SendFileThread: stopRequest %d\n", obj->packetNo);
 			break;
@@ -298,6 +306,7 @@ UINT WINAPI TMainWin::SendFileThread(void *_sendFileObj)
 		}
 	}
 
+	if(waitCnt>=180)lt_transfer::Record(lt_transfer::Timeout,obj->packetNo,0,obj->command,0,0,0,0,0,0,0,0,obj->payloadBytes,obj->fileSize,1);
 	if (obj->isDir) {
 		GetMain()->CloseSendFile(obj);
 		while (--obj->dirCnt >= 0)
@@ -480,6 +489,7 @@ BOOL TMainWin::SendFile(SendFileObj *obj)
 	if (remain > 0 && offset == 0) {
 		DWORD	rsize=0;
 		if (!::ReadFile(obj->hFile, obj->vbuf, trans, &rsize, 0)) {
+			lt_transfer::Record(lt_transfer::DiskFailure,obj->packetNo,0,obj->command,0,0,0,0,0,0,0,GetLastError(),0,0,1);
 			return FALSE;
 		}
 		if (obj->aes.IsKeySet()) {
@@ -495,6 +505,7 @@ BOOL TMainWin::SendFile(SendFileObj *obj)
 	}
 
 	obj->offset += size; InterlockedExchangeAdd64(&obj->payloadBytes,size);
+    if(obj->offset==size)lt_transfer::Record(lt_transfer::BodyStarted,obj->packetNo,0,obj->command,0,0,0,0,0,0,0,0,size,obj->fileSize,1);
 
 	if (obj->offset == obj->fileSize) {
 		obj->status = (GET_MODE(obj->command) == IPMSG_GETDIRFILES && obj->isDir)

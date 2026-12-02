@@ -72,11 +72,13 @@ namespace LanTrans {
         private bool historyDirty;
         private bool composingText;
         private string selectedId, contactSignature = "", messageSignature = null, nickname = "", notificationPeer, localDeviceId = "";
+        private readonly TransferJournal fileJournal;
         private DateTime lastSaved = DateTime.MinValue;
         private Contact Selected { get { Contact contact; return selectedId != null && contacts.TryGetValue(selectedId, out contact) ? contact : null; } }
 
         public Shell(int port, bool preview, string renderPath, string startupNotice = null) {
             this.port = port; this.preview = preview; this.renderPath = renderPath;
+            fileJournal = new TransferJournal(preview ? null : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanTrans", port.ToString(), "Diagnostics"));
             core = new NativeEngine();
             storage = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanTrans", port.ToString(), "history.xml");
             settingsPath = Path.Combine(Path.GetDirectoryName(storage), "settings.xml");
@@ -228,6 +230,7 @@ namespace LanTrans {
         }
         private static string Attribute(XElement node, string key) { return (string)node.Attribute(key) ?? ""; }
         private void ApplyState(XElement state) {
+            fileJournal.Observe(state);
             nickname = Attribute(state, "nick");
             localDeviceId = Attribute(state, "deviceId");
             if (!String.IsNullOrEmpty(localDeviceId)) {
@@ -482,6 +485,7 @@ private void UpdateAttachments() {
             return true;
         }
         private async Task Receive(XElement node) {
+            fileJournal.Record("action", new Dictionary<string,ulong>{{"operation",2},{"direction",0}});
             try {
                 string directory = preferences.ReceiveDirectory;
                 if (preferences.AskDirectory) {
@@ -492,7 +496,7 @@ private void UpdateAttachments() {
                 }
                 Directory.CreateDirectory(directory);
                 if (await RunOperation(() => core.ReceiveFiles(Attribute(node, "id"), directory))) { messageSignature = ""; await Poll(); }
-            } catch (Exception error) { Notice("无法接收附件：" + error.Message); }
+            } catch (Exception error) { fileJournal.Record("local_failure",new Dictionary<string,ulong>{{"operation",2},{"direction",0},{"error",1}}); Notice("无法接收附件：" + error.Message); }
         }
         private async Task<bool> RunOperation(Func<Task> operation) {
             if (preview) { Notice("这是界面预览，实际收发请启动 LanTrans.exe。"); return false; }
@@ -597,6 +601,13 @@ private void UpdateAttachments() {
                 CreateAboutWindow(dialog).ShowDialog();
             }));
             panel.Children.Add(Button("退出 LanTrans", async delegate { dialog.Close(); await Quit(); }));
+            panel.Children.Add(Button("导出传输诊断…", async delegate {
+                var journalSave = new Microsoft.Win32.SaveFileDialog { FileName = "LanTrans-transfer-diagnostics.txt", Filter = "文本报告|*.txt" };
+                if (journalSave.ShowDialog(dialog) == true) {
+                    try { string report = await Task.Run(() => fileJournal.Report()); File.WriteAllText(journalSave.FileName,report,new UTF8Encoding(false)); }
+                    catch { Notice("无法导出传输诊断，请选择可写入的位置。"); }
+                }
+            }));
             return dialog;
         }
         private TextBlock Section(string title) { return new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) }; }
@@ -625,9 +636,12 @@ private void UpdateAttachments() {
             if (printingImage || configuringPrint || choosingPrint || requestingPrint > 0 || (remotePrint != null && (remotePrint.IsSubmitting || remotePrint.IsReceiving))) { Notice("图片正在提交打印、补传或配置，请稍候再退出。"); return; }
             quitting = true;
             timer.Stop(); SaveHistory();
+            try { if (!preview && core.IsRunning) fileJournal.Observe(await core.Snapshot()); } catch { }
             try { if (!preview && core.IsRunning) await core.Stop(); }
             catch (Exception error) { quitting = false; Notice("引擎停止失败：" + error.Message); return; }
             core.Dispose();
+            fileJournal.Record("action",new Dictionary<string,ulong>{{"operation",4},{"direction",2}});
+            await Task.Run(() => fileJournal.Flush());
             window.Close(); Application.Current.Shutdown();
         }
         private void LoadHistory() {

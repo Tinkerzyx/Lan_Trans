@@ -1,6 +1,7 @@
 #include "../upstream/ipmsg-master/src/ipmsg.h"
 #include "EngineService.h"
 #include "DeviceIdentity.h"
+#include "TransferDiagnostics.h"
 #include "../build/ProductVersion.h"
 #include <sstream>
 #include <set>
@@ -124,11 +125,15 @@ void EngineService::Tick() {
     for (int index = 0; index < engine->hosts.HostCnt(); index++) {
         Host *host = engine->hosts.GetHost(index);
         auto seen = lastSeen.find(Peer(host->hostSub));
-        if (seen == lastSeen.end() || now - seen->second >= 45000) host->active = false;
+        if (seen == lastSeen.end() || now - seen->second >= 45000) {
+            if(host->active&&host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
+            host->active = false;
+        }
     }
     if (now >= nextDiscovery) DiscoverPeers();
 }
 void EngineService::CancelActive(TRecvDlg *dialog) {
+	lt_transfer::Record(lt_transfer::Cancelled,dialog->msg.packetNo);
     if (dialog->fileObj && dialog->fileObj->conInfo) {
         shutdown(dialog->fileObj->conInfo->sd, SD_BOTH);
         dialog->EndRecvFile(true);
@@ -161,6 +166,7 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     // Recovered send queues retain command flags, but not our process-local index.
     if (message->Size() > 0 && (message->Entry(0)->Command() & ControlOption)) controlPackets.insert(message->PacketNo());
     if (message->shareStr.Len()) {
+        lt_transfer::Record(lt_transfer::Offered,message->PacketNo(),0,0,0,0,0,0,0,0,0,0,0,0,1);
         ShareInfo share(message->shareStr.Buf());
         string names;
         for (int index = 0; index < share.fileCnt; index++) {
@@ -174,6 +180,7 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     outgoing.push_back(message);
 }
 void EngineService::SentFile(ULONG packet, int fileId, bool success, long long bytes) {
+    lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,packet,0,0,0,0,0,0,0,0,0,success?0:1,bytes,0,1);
     if (success) { sentBytes[packet]+=bytes; completedFiles[packet].insert(fileId); failedFiles[packet].erase(fileId); }
     else failedFiles[packet].insert(fileId);
 }
@@ -212,6 +219,9 @@ void EngineService::Received(TRecvDlg *dialog) {
     inbox.push_back(item);
 }
 void EngineService::Completed(TRecvDlg *dialog, bool success) {
+    if(success)dialog->fileOfferCancelled=true;
+	lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,dialog->msg.packetNo,dialog->fileRequestPacket,dialog->fileRequestCommand,dialog->fileRequestSuite,0,0,0,0,0,0,success?0:1,
+		dialog->fileObj->totalTrans,dialog->fileObj->fileInfo?dialog->fileObj->fileInfo->Size():0);
     for (Inbox &entry: inbox) {
         if (entry.dialogId != dialog->twinId) continue;
         entry.transfer = success ? "complete" : "error";
@@ -332,7 +342,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                 + Attr("totalBytes",Number(entry.totalBytes)) + Attr("bytes", Number(entry.bytes)) + Attr("directory", entry.directory) + Attr("transferError", entry.transferError) + "><body>"
                 + Xml(entry.sealed && !entry.opened ? "" : entry.body) + "</body><files>" + Xml(entry.files) + "</files></message>";
         }
-        return output + "</messages></state>";
+        return output + "</messages>" + lt_transfer::SnapshotXml() + "</state>";
     }
     if (operation == EngineOperation::Refresh) { DiscoverPeers(); return Ok(); }
     if (operation == EngineOperation::PrintPolicy) {
@@ -366,6 +376,8 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
         TRecvDlg *dialog = engine->recvList.Search(iterator->dialogId);
         if (!dialog) return Error("附件会话已结束，请让发送方重新发送。");
         if (operation == EngineOperation::Cancel) {
+            dialog->fileOfferCancelled=true;
+            lt_transfer::Record(lt_transfer::Cancelled,dialog->msg.packetNo,dialog->fileRequestPacket,dialog->fileRequestCommand,dialog->fileRequestSuite);
             if (dialog->fileObj && dialog->fileObj->conInfo) dialog->EndRecvFile(true);
             return Ok();
         }

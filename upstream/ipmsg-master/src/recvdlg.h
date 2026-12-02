@@ -80,6 +80,13 @@ public:
 };
 
 class TRecvDlg : public TListDlg {
+    PubKey fileOfferKey;
+    ULONGLONG fileOfferTick = 0;
+    bool fileOfferVerified = false;
+    bool fileOfferCancelled = false;
+    ULONG fileRequestPacket=0,fileRequestCommand=0,fileRequestSuite=0;
+    int fileAttemptId=-1;
+    unsigned fileAttempts=0;
     friend class EngineService;
 public:
 	enum SelfStatus { INIT, SHOW, ERR, REMOTE };

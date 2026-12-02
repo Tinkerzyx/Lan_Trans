@@ -13,7 +13,7 @@ int main(){
  LT_CKey *own=nullptr,*peer=nullptr;auto a=keys.at("recipient.private_der"),b=keys.at("sender.public_der");
  assert(!LT_MacCryptoKeyImport(a.data(),uint32_t(a.size()),1,&own));assert(!LT_MacCryptoKeyImport(b.data(),uint32_t(b.size()),0,&peer));
  std::string identity="LT3-"+std::string(64,'a');
- for(auto name:{"base64.60","base64.62","hex.60","hex.62","audit.fresh","audit.fresh-hex","audit.stale-key","audit.stale-presence","audit.no-utf8"}){
+ for(auto name:{"base64.60","base64.62","hex.60","hex.62","audit.fresh","audit.fresh-hex","audit.repaired","audit.stale-key","audit.stale-presence","audit.no-utf8"}){
   auto wire=vectors.at(std::string(name)+".wire");uint32_t stage=0;LT_FRequest request{};lt_files::Trace observed{};
   auto result=lt_files::testRequest(wire.data(),uint32_t(wire.size()),own,peer,identity,stage,&request,&observed);
   assert(observed.packet==0x12345678);

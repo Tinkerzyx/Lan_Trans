@@ -1291,6 +1291,8 @@ void TMainWin::ActiveChildWindow(BOOL active)
 inline void TMainWin::SetHostData(Host *destHost, HostSub *hostSub,
 	ULONG command, time_t update_time, const char *nickName, const char *groupName, int priority)
 {
+    if((((destHost->hostStatus^(GET_OPT(command)&IPMSG_ALLSTAT))&~IPMSG_UTF8OPT)!=0||
+        (destHost->updateTime&&hostSub&&(destHost->hostSub.addr!=hostSub->addr||destHost->hostSub.portNo!=hostSub->portNo)))&&destHost->fileCapabilityEpoch!=UINT64_MAX)++destHost->fileCapabilityEpoch;
 	destHost->hostStatus = GET_OPT(command) & IPMSG_ALLSTAT;
 	if (hostSub) {
 		destHost->hostSub = *hostSub;
@@ -1377,6 +1379,7 @@ Host *TMainWin::AddHost(HostSub *hostSub, ULONG command, const char *nickName,
 			}
 		}
 		else {
+            if(((host->hostStatus^(GET_OPT(command)&IPMSG_ALLSTAT))&~IPMSG_UTF8OPT)&&host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
 			host->hostStatus = GET_OPT(command) & IPMSG_ALLSTAT;
 			host->updateTime = now_time;
 		}
@@ -1385,7 +1388,8 @@ Host *TMainWin::AddHost(HostSub *hostSub, ULONG command, const char *nickName,
 	}
 
 	if ((host = hosts.GetHostByAddr(hostSub))) {
-		host->active = false;
+	    if(host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
+	host->active = false;
 		for (auto dlg=sendList.TopObj(); dlg; dlg=sendList.NextObj(dlg)) {
 			dlg->ModifyHost(host, FALSE);
 		}
@@ -1503,6 +1507,7 @@ BOOL TMainWin::DelHostSub(Host *host)
 	if (!hosts.DelHost(host)) {
 		return	FALSE;
 	}
+    if(host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
 	host->active = false;
 	for (auto dlg=sendList.TopObj(); dlg; dlg=sendList.NextObj(dlg)) {
 		dlg->ModifyHost(host, FALSE);

@@ -73,5 +73,7 @@ if (!$ExternalVectors) {
     if ($LASTEXITCODE) { throw 'Production file capability generation failed.' }
     & $Python "$PSScriptRoot\protocol\verify_file_capabilities.py" $freshCapabilityFiles
     if ($LASTEXITCODE) { throw 'Independent fresh file capability verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_request_branches.py" $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent Windows request branch/cache verification failed.' }
     & "$PSScriptRoot\export-directory-stream.ps1" -Python $Python
 }

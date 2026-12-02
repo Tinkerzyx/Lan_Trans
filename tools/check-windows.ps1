@@ -9,6 +9,7 @@ if ($LASTEXITCODE) { throw 'Install test dependencies with: python -m pip instal
 Push-Location $root
 try {
     & "$root\tests\windows-sdk.ps1"
+    & "$root\tests\transfer-journal.ps1"
     if (!$SkipBuild) { & "$root\build.ps1" }
     & "$root\build\bump-version.ps1" -Check
     & "$root\tests\branding.ps1"

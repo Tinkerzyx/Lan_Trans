@@ -273,6 +273,7 @@ struct Host {
 	char	alterName[MAX_NAMEBUF];
 	char	verInfoRaw[MAX_VERBUF];
 	ULONG	hostStatus = 0;
+    uint64_t fileCapabilityEpoch = 1; // process-local; never persisted or sent
 	time_t	updateTime = 0;
 	time_t	updateTimeDirect = 0;
 	DWORD	lastList = 0;
@@ -321,6 +322,7 @@ struct Host {
 		strncpyz(alterName, h.alterName, sizeof(alterName));
 		strncpyz(verInfoRaw, h.verInfoRaw, sizeof(verInfoRaw));
 		hostStatus = h.hostStatus;
+        fileCapabilityEpoch = h.fileCapabilityEpoch;
 		updateTime = h.updateTime;
 		updateTimeDirect = h.updateTimeDirect;
 		lastList = h.lastList;

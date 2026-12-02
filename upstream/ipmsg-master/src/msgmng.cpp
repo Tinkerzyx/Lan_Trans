@@ -14,6 +14,7 @@
 #include "blowfish.h"
 #include <iphlpapi.h>
 #include "../../../core/DeviceIdentity.h"
+#include "../../../core/TransferDiagnostics.h"
 
 using namespace std;
 
@@ -878,6 +879,7 @@ bool MsgMng::MakeRecvPacket(Host *host, ULONG packet_no, ULONG command, char *bo
 		size_t(length) > capacity || packet.Buf()[length - 1] != 0) return false;
 	memcpy(out, packet.Buf(), size_t(length));
 	*packet_len = length;
+    lt_transfer::Record(lt_transfer::RequestBuilt,strtoul(body,NULL,16),packet_no,command,host?strtoul(payload,NULL,16):0,host?host->hostStatus:0,host?host->pubKey.Capa():0,0,host?host->pubKey.Capa():0);
 	return true;
 }
 
@@ -1055,11 +1057,13 @@ bool CheckVerifyIPDict(HCRYPTPROV csp, const IPDict *ipdict, PubKey *pub)
 
 bool MsgMng::CheckVerify(MsgBuf *msg, const IPDict *ipdict)
 {
+    msg->knownFileSource=false;msg->fileCapabilityEpoch=0;
 	msg->signMode = MsgBuf::SIGN_INIT;
 
 	Host	*p_host = cfg->priorityHosts.GetHostByName(&msg->hostSub);
 	Host	*host = p_host ? p_host : hosts ? hosts->GetHostByName(&msg->hostSub) : NULL;
 
+    const bool knownSource=host&&host->pubKey.KeyLen()==256&&IsSameHost(&msg->hostSub,&host->hostSub)&&msg->hostSub.addr==host->hostSub.addr&&msg->hostSub.portNo==host->hostSub.portNo;
 	if (!host || !IsSameHost(&msg->hostSub, &host->hostSub) || host->pubKey.KeyLen() != 256) {
 		if (!host) {
 			host = new Host;
@@ -1075,6 +1079,8 @@ bool MsgMng::CheckVerify(MsgBuf *msg, const IPDict *ipdict)
 
 	if (CheckVerifyIPDict(cfg->priv[KEY_2048].hPubCsp, ipdict, &host->pubKey)) {
 		msg->signMode = MsgBuf::SIGN_OK;
+        msg->knownFileSource=knownSource;msg->fileCapabilityEpoch=knownSource?host->fileCapabilityEpoch:0;
+        int64 ec=0;if(ipdict->get_int(IPMSG_ENCCAPA_KEY,&ec)&&ec>=0&&ec<=UINT32_MAX)lt_transfer::Record(lt_transfer::Authenticated,msg->packetNo,0,msg->command,0,host->hostStatus,host->pubKey.Capa(),uint32_t(ec));
 	}
 	else {
 		msg->signMode = MsgBuf::SIGN_NG;
