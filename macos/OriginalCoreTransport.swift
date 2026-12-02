@@ -137,6 +137,8 @@ final class SessionTransport: SessionClient {
     private var handle: OpaquePointer?
 #if LANTRANS_ORIGINAL_CORE_TEST
     private var testHoldDrain = false
+    private var testManualTrust = true
+    func testAutomaticTrust(_ enabled: Bool) { io.sync { testManualTrust = !enabled } }
     private var testPrepareError: Int32 = 0
     private var testHoldCompletions = false
     private var testCompletions: [() -> Void] = []
@@ -315,7 +317,7 @@ final class SessionTransport: SessionClient {
             let ip = withUnsafeBytes(of: row.ipv4) { Array($0) }
             let identity = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
             // Browsing never selects the first response. A clicked row binds both
-            // identity and endpoint; the existing explicit trust check follows.
+            // identity and endpoint; native key/cache consistency checks follow.
             let selected = selectedPresence.map { chosen in
                 chosen.id == identity && chosen.port == row.port && contacts.contains {
                     $0.id == chosen.id && $0.online && $0.address == chosen.address && $0.port == chosen.port
@@ -326,7 +328,16 @@ final class SessionTransport: SessionClient {
                 peer = withUnsafeBytes(of: row.peer) { String(decoding: $0, as: UTF8.self) }
                 let fp = withUnsafeBytes(of: row.fingerprint) { String(decoding: $0, as: UTF8.self) }
                 emit(SessionEvent(generation: generation, kind: 2, peerID: peer, name: contacts.first(where: { $0.id == peer })?.name ?? "所选局域网设备"))
-                emit(SessionEvent(trustBinding: binding(row), generation: generation, kind: 3, text: fp))
+#if LANTRANS_ORIGINAL_CORE_TEST
+                if testManualTrust {
+                    emit(SessionEvent(trustBinding: binding(row), generation: generation, kind: 3, text: fp))
+                    break
+                }
+#endif
+                // Only the explicitly selected, validated key/endpoint is
+                // remembered. Native confirmation rechecks its exact ticket;
+                // Store still rejects an existing identity/key conflict.
+                trust(TrustOffer(generation: generation, fingerprint: fp, peer: peer, binding: binding(row)), accept: true)
                 break
             }
         }

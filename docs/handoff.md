@@ -1848,3 +1848,13 @@ CUA旧9260窗口草稿空、旧传输均终态，实际已见固定文字送达/
 真实PresenceTests新增leased旧在线不可发、EXIT、隐身收对方ENTRY更新联系人但不回在线ANS、profile/away/tick抑制、恢复ENTRY；初编新变量exit与原用例同名失败，改visibilityExit后最终完整LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/visibility-integration.log），含新presence/模型切换成功失败及原全部聊天/Windows请求/文件目录图片取消恢复。bash tools/build-macos-original-core-app.sh default、PackageTests、check-original-core-window.sh均退出0（/tmp/visibility-package-build.log、package.log、window.log）；实际看渲染图，品牌右侧状态/联系人/加号、无发现断开按钮。diff --check通过；新包未运行，当前用户仍PID13381旧R2界面，无新状态实机PASS。版本0.3.4不变，未编号发布。
 
 下一Windows审完整最终SHA/真实EXIT与Host在线历史更新、公钥协商不复活、队列/lease/重连状态；同最终PR整批ci:full一次双端CI，接收后Mac固定新材料单次在线→隐身→在线真机（包含等待广播周期、他人列表离线/历史、Mac持续发现、重连不意外上线）。当前不需要重传目录图片用户文件；不合并关闭发行，3项tests/files未stage。
+
+### 13E2B7 同批取消日常人工指纹确认（2026-12-02）
+
+用户明确认为局域网使用不应人工去对方电脑核密钥，要求Mac自动交换/缓存/校验。已按产品授权改原核Swift transport：只对用户所选identity+IPv4+port且原核已验证的proposal自动调用既有ticket/fingerprint确认与Store首次记录；同key重连直接完成。纯browse不选首响应/不缓存所有人，不自动覆盖已记录身份的冲突key，原Store检查、签名/加解密及文件授权不变。界面移除“首次使用需核对公钥”和抄指纹指引，正常流程不再发kind3人工信任事件；人工票据负例模式仅测试构建，生产nm检查其不出现。此用户新要求覆盖早期每次人工确认的交互约定，不扩展到跳过密码学校验。
+
+真实integration改为无弹窗首次自动记录及同key重连、旧人工答案不影响新连接；原两个替换ticket负例和其他回归用test-only人工路径保留。完整check-original-core-integration.sh退出0（/tmp/automatic-trust-integration.log），首次及缓存重连PASS、原文件目录图片回归通过。初production编译constant自动分支有不可达else警告，改为test-only人工分支加生产单一自动调用后定向重新编译/独立peer执行，最终结果见发布回执。正常生产构建/PackageTests/window-render初轮均过；最终无警告分支再次构建/包/渲染结果见回执。当前用户运行实例未替换，没有新的自动信任实体PASS。
+
+本改动与在线/隐身同批更新PR135（非另开小步CI）；提交前暂移ci:full避免中间提交全量跑，最终SHA发布后集中加回。Windows需重新审最终完整SHA的自动首次缓存/已有冲突拒绝、仅所选peer、ticket/端点与旧回调隔离及生产无test开关，不能沿旧eeae51b6审阅/CI接收新SHA。接收后新包实体应无需人工核指纹，在线/隐身与自动连接一起验证。3用户tests/files不stage、不合并关闭发行。
+
+最终无不可达分支版本按原swiftc命令重新编译ui-integration，独立OriginalCorePeerTests.py退出0（/tmp/automatic-trust-final-integration.log），再次包含首次自动缓存、同key自动重连及所有原回归；最终正常生产build/PackageTests/window-render均退出0（/tmp/automatic-trust-final-build.log、final-package.log、final-window.log），生产无testAutomaticTrust符号，无不可达分支警告。最后仅修正测试打印文本中的旧“重连需人工”描述，无断言或行为变更。最终diff --check通过，本地无残留失败。

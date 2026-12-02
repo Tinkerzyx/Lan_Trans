@@ -119,15 +119,17 @@ final class BoundFileClient: SessionClient {
    spin { model.trustOffer?.binding?.ticket == replacement }
    precondition(!model.ready);model.confirm(model.trustOffer!,accept:false);spin { !model.active }
   }
+  client.testAutomaticTrust(true)
   model.startDiscovery()
   spin { model.discoveredContacts.contains { $0.online } }
   precondition(model.ip == "127.0.0.1" && model.trustOffer == nil && !model.ready && model.browsing)
   let discovered=model.discoveredContacts.first { $0.online }!
   model.selectContact(discovered)
-  spin {model.trustOffer != nil};let stale=model.trustOffer!
-  precondition(stale.binding?.peer == discovered.id && stale.binding?.port == discovered.port)
-  print("PASS real core broadcast discovery without target; clicked identity/endpoint reaches explicit trust")
-  precondition(!model.ready); model.confirm(stale, accept: true); spin { model.ready }
+  spin {model.ready}
+  precondition(model.trustOffer == nil && model.contact?.id == discovered.id)
+  let stale=TrustOffer(generation:model.generation,fingerprint:String(repeating:"0",count:64),peer:discovered.id)
+  client.testAutomaticTrust(false)
+  print("PASS real core discovery and selected first key automatically cached without a fingerprint dialog")
   spin { model.discoveredContacts.contains { $0.online } }
   model.draft = "Swift 界面模型 👋\n第二行"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "送达" } }
@@ -290,10 +292,12 @@ final class BoundFileClient: SessionClient {
   print("PASS independent Python signed offers -> live adapter pending/Reject8/Save5 exact17 bytes/no-overwrite7-error4")
   signal("existing-finished")
   let old = model.generation; model.disconnect(); spin { !model.active }
-  model.connect(); spin { model.trustOffer != nil }
-  precondition(model.generation != old && !model.ready)
+  client.testAutomaticTrust(true)
+  model.connect(); spin { model.ready }
+  precondition(model.generation != old && model.trustOffer == nil)
   model.confirm(stale, accept: false); precondition(model.active)
-  model.confirm(model.trustOffer!, accept: true); spin { model.ready }
+  client.testAutomaticTrust(false)
+  print("PASS cached same-key reconnect automatic, stale manual answer ignored")
   model.draft = "Swift 重连 👋\n第二轮"; model.send()
   spin { model.messages.filter { $0.outgoing && $0.delivery == "送达" }.count == 2 }
   spin { model.messages.contains { !$0.outgoing && $0.text == "独立对端 👋\n第二轮" } }
@@ -519,6 +523,6 @@ final class BoundFileClient: SessionClient {
   model.connect(); spin { model.trustOffer != nil }; model.confirm(model.trustOffer!, accept: false)
   spin { !model.active }; precondition(!model.ready)
   model.shutdown()
-  print("PASS actual Swift original-core model: explicit trust, UTF8/retry/receipt, duplicate receive, pinned reconnect requires consent, stale trust isolation, timeout draft recovery and presence cleanup")
+  print("PASS actual Swift original-core model: automatic first-key cache and pinned reconnect, UTF8/retry/receipt, duplicate receive, stale trust isolation, timeout draft recovery and presence cleanup")
  }
 }

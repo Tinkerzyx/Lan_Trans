@@ -91,7 +91,7 @@ struct ChatWindow: View {
                 } else { Text(model.supportsDiscovery ? "从下方选择在线联系人" : "连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
                 }
 #if LANTRANS_ORIGINAL_CORE
-                Text("附近设备 · 首次使用需核对公钥").font(.caption).foregroundColor(.secondary)
+                Text("附近设备").font(.caption).foregroundColor(.secondary)
                 if model.discoveredContacts.isEmpty { Text("正在寻找同一局域网中的 LanTrans…").font(.caption).foregroundColor(.secondary) }
                 ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(model.discoveredContacts) { row in
                     Button { model.selectContact(row) } label: {
@@ -113,14 +113,14 @@ struct ChatWindow: View {
             }.padding(22).frame(minWidth: 220, idealWidth: 260, maxWidth: 300).background(Color(nsColor: .windowBackgroundColor))
             VStack(spacing: 0) {
                 HStack {
-                    VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人并核对首次公钥").font(.caption).foregroundColor(.secondary) }
+                    VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人开始对话").font(.caption).foregroundColor(.secondary) }
                     Spacer()
                     if model.ready { Image(systemName: "lock.shield").foregroundColor(.green) }
                 }.padding(20)
                 Divider()
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
                 if model.messages.isEmpty && model.files.isEmpty {
-                    VStack(spacing: 14) { Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 42, weight: .light)).foregroundColor(.secondary); Text(model.ready ? "连接已就绪，可以发送消息" : "让两台电脑在同一局域网相遇").font(.headline); Text("首次连接需核对 Windows 显示的完整公钥指纹。\n消息与草稿不会写入诊断报告。").font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 14) { Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 42, weight: .light)).foregroundColor(.secondary); Text(model.ready ? "连接已就绪，可以发送消息" : "让两台电脑在同一局域网相遇").font(.headline); Text("连接时自动交换并校验密钥。\n消息与草稿不会写入诊断报告。").font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {

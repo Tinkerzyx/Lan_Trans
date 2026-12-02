@@ -24,6 +24,7 @@ assert '_LT_ICFilesEnable' in symbols and '_LT_ICFileCommand' in symbols
 assert '_LT_MS' not in symbols and 'LT_ICTest' not in symbols and 'testReplaceEndpoint' not in symbols
 assert 'testCheckedContext' not in symbols and 'testFilePrepareError' not in symbols
 assert all(helper not in symbols for helper in ('testPauseDrain','testPauseCompletions','testPendingCompletions','testQueuedFileContext'))
+assert 'testAutomaticTrust' not in symbols
 assert info['CFBundleIdentifier']=='com.tinkerzyx.lantrans.dev'
 assert (app/'Contents/Resources/IPMessenger-macOS-Source').is_dir()
 assert (app/'Contents/Resources/IPMessenger-macOS-Source/LanTrans-patches/upstream-directory.patch').read_bytes()==(root/'platform/macos/ipmsg-core/upstream-directory.patch').read_bytes()
