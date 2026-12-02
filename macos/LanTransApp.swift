@@ -139,7 +139,7 @@ struct ChatWindow: View {
                 Button("关闭") { model.expandedPreview = nil }
             }.padding(24).frame(width: 560)
         }
-        .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("仅包含阶段和计数，不含身份、公钥或消息正文。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
+        .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("包含传输阶段、错误码和能力编号，不含身份、密钥或文件内容。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
     }
     private func chooseFile() {
         guard let source = model.captureFileSource() else { return }

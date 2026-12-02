@@ -1,6 +1,94 @@
 #if LANTRANS_ORIGINAL_CORE
 import Foundation
 import Darwin
+import CryptoKit
+
+// Numeric-only bounded journal. All calls run on SessionTransport.io.
+// Disk failures affect diagnostics only, never transport authorization.
+final class FileTransferJournal {
+    private(set) var lines: [String] = []
+    private(set) var status = "memory_only"
+    private let directory: URL?
+    private let session = UUID().uuidString
+    private var sequence: UInt64 = 0
+    private var evicted: UInt64 = 0
+    private let limit = 262144
+    private lazy var runtimeHash: String = { guard let path=Bundle.main.executableURL, let data=try? Data(contentsOf:path) else { return "unavailable" }; return SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined() }()
+    init(directory: URL?) { self.directory = directory }
+    func record(_ stage: String, _ fields: [String: UInt64] = [:]) {
+        let allowed: Set<String> = ["session_start", "prepare", "command", "context_revoked", "disconnect", "native", "file_event"]
+        let keys: Set<String> = ["pid", "generation", "context", "transfer", "offer", "packet", "command", "suite", "category", "direction", "elapsed_ms", "done", "total", "dropped", "facade_dropped", "error", "options", "crypto", "flags", "revision", "result", "state", "operation", "format"]
+        guard allowed.contains(stage), fields.keys.allSatisfy({ keys.contains($0) }) else { return }
+        if sequence < UInt64.max { sequence += 1 }
+        var value = fields.mapValues(String.init)
+        value["runtime_sha256"] = runtimeHash; value["schema"] = "1"; value["side"] = "mac"; value["stage"] = stage
+        value["session"] = session; value["sequence"] = String(sequence)
+        value["time_ms"] = String(UInt64(max(0, Date().timeIntervalSince1970 * 1000)))
+        if lines.count == 128 { lines.removeFirst(); if evicted < UInt64.max { evicted += 1 } }
+        value["memory_evicted"] = String(evicted)
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]),
+              let line = String(data: data, encoding: .utf8) else { return }
+        lines.append(line)
+        guard let directory else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            var st = stat()
+            guard lstat(directory.path, &st) == 0, st.st_mode & S_IFMT == S_IFDIR, st.st_uid == getuid() else { status = "directory_unavailable"; return }
+            let path = directory.appendingPathComponent("file-transfer.jsonl").path
+            let fd = open(path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, 0o600)
+            guard fd >= 0 else { status = "open_failed"; return }
+            defer { Darwin.close(fd) }
+            guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG, st.st_uid == getuid(), fchmod(fd, 0o600) == 0 else { status = "file_unavailable"; return }
+            // Rotate before append, keeping only two bounded files.
+            if st.st_size >= limit {
+                let previous = directory.appendingPathComponent("file-transfer.previous.jsonl").path
+                guard rename(path, previous) == 0 else { status = "rotation_failed"; return }
+                let fresh = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+                guard fresh >= 0 else { status = "rotation_open_failed"; return }
+                defer { Darwin.close(fresh) }
+                let bytes = Array((line + "\n").utf8)
+                status = bytes.withUnsafeBytes { Darwin.write(fresh, $0.baseAddress, $0.count) } == bytes.count ? "ok" : "write_failed"
+            } else {
+                let bytes = Array((line + "\n").utf8)
+                status = bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) } == bytes.count ? "ok" : "write_failed"
+            }
+        } catch { status = "directory_unavailable" }
+    }
+    private func persistedTail() -> [String] {
+        guard let directory else { return [] }
+        let numeric: Set<String> = ["pid","generation","context","transfer","offer","packet","command","suite","category","direction","elapsed_ms","done","total","dropped","facade_dropped","error","options","crypto","flags","revision","result","state","operation","format","sequence","time_ms","memory_evicted"]
+        let stages: Set<String> = ["session_start","prepare","command","context_revoked","disconnect","native","file_event"]
+        var rows: [String] = []
+        for name in ["file-transfer.previous.jsonl","file-transfer.jsonl"] {
+            let fd=open(directory.appendingPathComponent(name).path,O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            if fd < 0 { continue }; defer { Darwin.close(fd) }
+            var st=stat();guard fstat(fd,&st)==0,st.st_mode & S_IFMT == S_IFREG,st.st_uid==getuid(),st.st_size<=limit+4096 else { continue }
+            var bytes=[UInt8](repeating:0,count:limit+4096);let count=bytes.withUnsafeMutableBytes { Darwin.read(fd,$0.baseAddress,$0.count) }
+            if count<=0 { continue }
+            for line in String(decoding:bytes.prefix(count),as:UTF8.self).split(separator:"\n") {
+                guard let data=String(line).data(using:.utf8),let value=(try? JSONSerialization.jsonObject(with:data)) as? [String:String],
+                      value["schema"]=="1",value["side"]=="mac",stages.contains(value["stage"] ?? ""),UUID(uuidString:value["session"] ?? "") != nil else { continue }
+                let hash=value["runtime_sha256"] ?? "";guard hash=="unavailable" || (hash.utf8.count==64 && hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })) else { continue }
+                guard value.allSatisfy({ key,v in ["schema","side","stage","session","runtime_sha256"].contains(key) || (numeric.contains(key) && UInt64(v) != nil) }) else { continue }
+                rows.append(String(line));if rows.count>128 {rows.removeFirst()}
+            }
+        }
+        return rows
+    }
+    var report: String {
+        var records=persistedTail()
+        for line in lines { if !records.contains(line) { records.append(line) } }
+        records=Array(records.suffix(128))
+        return "日志：\(status)，导出最近\(records.count)条，当前内存淘汰\(evicted)条\n" + records.joined(separator:"\n")
+    }
+}
+private struct NativeFileTrace: Decodable {
+    let generation, context, transfer, offer, packet, command, suite, category, direction, elapsed_ms, done, total, dropped: UInt64
+    let error: Int32
+    let facade_dropped: UInt64?
+    let format: UInt64
+    var fields: [String: UInt64] { ["generation":generation,"context":context,"transfer":transfer,"offer":offer,"packet":packet,"command":command,"suite":suite,"category":category,"direction":direction,"elapsed_ms":elapsed_ms,"done":done,"total":total,"dropped":dropped,"error":UInt64(UInt32(bitPattern:error)),"facade_dropped":facade_dropped ?? 0,"format":format] }
+}
 
 // Decode the local metadata contract without JSON floating-point conversion of IDs.
 struct OriginalFileMetadata: Decodable {
@@ -66,6 +154,36 @@ final class SessionTransport: SessionClient {
     private var lastDiagnostic = ""
     // Fixed local categories only; no endpoints, paths, file bodies or key data.
     private var fileContextReasons: [String: UInt32] = [:]
+    private let journal: FileTransferJournal = {
+#if LANTRANS_ORIGINAL_CORE_TEST
+        let args = ProcessInfo.processInfo.arguments
+        let root: URL? = args.firstIndex(of: "--test-store").flatMap { $0 + 1 < args.count ? URL(fileURLWithPath: args[$0 + 1]).deletingLastPathComponent().appendingPathComponent("diagnostics") : nil }
+#else
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("LanTrans/Diagnostics", isDirectory: true)
+#endif
+        let journal = FileTransferJournal(directory: root)
+        journal.record("session_start", ["pid": UInt64(ProcessInfo.processInfo.processIdentifier)])
+        return journal
+    }()
+    private var lastPrepareLog: [UInt64] = []
+    private var lastRequestFinding = "尚无请求拒绝记录"
+    private var lastTransferStop = "尚无传输停止记录"
+    private func explain(_ trace: NativeFileTrace) {
+        let side = trace.direction == 1 ? "Mac发送流程" : "Mac接收流程"
+        let parameters = "command=0x" + String(trace.command,radix:16) + " suite=0x" + String(trace.suite,radix:16) + " offer=" + String(trace.offer) + " packet=" + String(trace.packet)
+        let reasons: [UInt64:String] = [8:"请求外层格式、身份或加密标志未满足要求",9:"请求算法、编码或长度不符合要求",10:"请求RSA密钥解封失败",11:"请求CBC解密或填充检查失败",12:"请求签名或末尾NUL检查失败",13:"已解密验证，请求字段不符合要求",14:"请求认证后，文件授权或生命周期不匹配"]
+        if let reason = reasons[trace.category] {
+            lastRequestFinding = side + "：" + reason + "；" + parameters
+            if trace.category == 8 && trace.format == 1 && trace.command != 0 && trace.command & 0xc00800 != 0xc00800 {
+                lastRequestFinding += "。收到的请求缺少所需加密标志"
+                if trace.suite == 0x40100004 { lastRequestFinding += "；与Windows旧公钥能力缓存反例一致，须对照Windows本次缓存日志确认" }
+            }
+        }
+        if [104,105,106,107,108,201,202].contains(trace.category) {
+            lastTransferStop = side + " category=" + String(trace.category) + " error=" + String(trace.error) + "；" + parameters
+        }
+    }
+    private var executableHash: String { guard let path = Bundle.main.executableURL, let data = try? Data(contentsOf: path) else { return "unavailable" }; return SHA256.hash(data: data).map { String(format:"%02x",$0) }.joined() }
     private let contextReasonNames: Set<String> = ["file_context_crypto_rejected", "file_context_crypto_changed", "file_context_endpoint_changed", "file_context_peer_exit", "file_context_presence_expired", "file_context_presence_restored", "file_context_options_changed", "file_context_profile_changed", "file_request_accepted", "file_request_complete", "file_request_authorized", "file_request_rejected", "file_body_started", "file_transfer_failed", "file_transfer_sent", "file_transfer_saved", "file_request_outer_rejected", "file_request_encoding_rejected", "file_request_rsa_rejected", "file_request_cbc_rejected", "file_request_signature_rejected", "file_request_fields_rejected", "file_request_grant_rejected"]
     private func emit(_ event: SessionEvent) {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(event) }
@@ -124,6 +242,13 @@ final class SessionTransport: SessionClient {
         let result = identity.withUnsafeBufferPointer {
             LT_ICFilesPrepare(h, state.generation, $0.baseAddress, UInt32($0.count), &snapshot)
         }
+        var caps = LT_ICPeerFileCapabilities()
+        _ = identity.withUnsafeBufferPointer { LT_ICGetPeerFileCapabilities(h,state.generation,$0.baseAddress,UInt32($0.count),&caps) }
+        let values = [UInt64(snapshot.state), UInt64(UInt32(bitPattern:snapshot.error)), snapshot.context, UInt64(caps.options), UInt64(caps.crypto), UInt64(caps.flags), caps.revision, UInt64(UInt32(bitPattern:result))]
+        if values != lastPrepareLog {
+            lastPrepareLog = values
+            journal.record("prepare", ["generation":state.generation,"context":snapshot.context,"state":UInt64(snapshot.state),"error":UInt64(UInt32(bitPattern:snapshot.error)),"result":UInt64(UInt32(bitPattern:result)),"options":UInt64(caps.options),"crypto":UInt64(caps.crypto),"flags":UInt64(caps.flags),"revision":caps.revision])
+        }
 #if LANTRANS_ORIGINAL_CORE_TEST
         testPrepareError = result == 0 ? snapshot.error : result
 #endif
@@ -181,7 +306,13 @@ final class SessionTransport: SessionClient {
             let text = String(decoding: bytes[Int(meta.code_length)..<end], as: UTF8.self)
             let sourcePeer = String(decoding: bytes[end..<Int(n)], as: UTF8.self)
             guard LT_ICPop2(h, meta.generation, meta.sequence) == 0 else { finish(reason: "core_event_failed", failed: true); return }
-            if code == "file_event", ready, sourcePeer == peer {
+            if code == "file_trace" {
+                if let data = text.data(using:.utf8), let trace = try? JSONDecoder().decode(NativeFileTrace.self,from:data),
+                   trace.direction <= 1, trace.category < 15 || (101...108).contains(trace.category) || (201...202).contains(trace.category) {
+                    explain(trace)
+                    journal.record("native",trace.fields)
+                }
+            } else if code == "file_event", ready, sourcePeer == peer {
                 // Refresh before decoding: a revoked old event must never revive
                 // a card after new Ready, even if already queued in the Facade.
                 refreshFiles()
@@ -202,6 +333,10 @@ final class SessionTransport: SessionClient {
                       let event = OriginalFileMetadata.event(text, generation: generation, nativeGeneration: state.generation, peer: sourcePeer, expectedContext: fileContext?.context) else {
                     finish(reason: "core_file_metadata_failed", failed: true); return
                 }
+                if fileEvents[event.transfer]?.fileState != event.fileState || fileEvents[event.transfer]?.exitCode != event.exitCode {
+                    journal.record("file_event", ["generation":state.generation,"context":fileContext?.context ?? 0,"transfer":event.transfer,"state":UInt64(event.fileState),"category":100+UInt64(event.fileState),"error":UInt64(UInt32(bitPattern:event.exitCode)),"direction":UInt64(event.direction),"done":event.completed,"total":event.total])
+                    if event.fileState >= 4 { lastTransferStop = (event.direction == 1 ? "Mac发送流程" : "Mac接收流程") + " state=" + String(event.fileState) + " error=" + String(event.exitCode) + " transfer=" + String(event.transfer) }
+                }
                 if fileEvents[event.transfer] == nil { fileOrder.append(event.transfer) }
                 fileEvents[event.transfer] = event
                 if fileOrder.count > 100 { fileEvents.removeValue(forKey: fileOrder.removeFirst()) }
@@ -213,6 +348,7 @@ final class SessionTransport: SessionClient {
                 emit(SessionEvent(generation: generation, kind: code == "chat_delivered" ? 7 : 8, packet: packet, peerID: peer))
             } else {
                 lastDiagnostic = code
+                if code.hasPrefix("file_context_"), contextReasonNames.contains(code) { let reasons=["file_context_crypto_rejected","file_context_crypto_changed","file_context_endpoint_changed","file_context_peer_exit","file_context_presence_expired","file_context_presence_restored","file_context_options_changed","file_context_profile_changed"];journal.record("context_revoked", ["generation":generation,"category":UInt64(301+(reasons.firstIndex(of:code) ?? 0))]);lastTransferStop="Mac文件连接撤销："+code }
                 if contextReasonNames.contains(code) { let previous = fileContextReasons[code, default: 0]; fileContextReasons[code] = previous > UInt32.max - (UInt32(text) ?? 1) ? UInt32.max : previous + (UInt32(text) ?? 1) }
             }
         }
@@ -362,6 +498,7 @@ final class SessionTransport: SessionClient {
                     } }
                 } else { result = 1 }
             }
+            journal.record("command", ["generation":generation,"operation":UInt64(operation),"transfer":transfer,"direction":1,"result":UInt64(UInt32(bitPattern:result))])
             let id = transfer, code = result
             deliverFileCompletion { completion(id, code) }
         }
@@ -389,12 +526,14 @@ final class SessionTransport: SessionClient {
                     } }
                 } else { result = 1 }
             }
+            journal.record("command", ["generation":generation,"operation":UInt64(operation),"transfer":shown.transfer,"direction":UInt64(fileEvents[shown.transfer]?.direction ?? 2),"result":UInt64(UInt32(bitPattern:result))])
             let code = result, id = transfer
             deliverFileCompletion { completion(id, code) }
         }
     }
     func disconnect(_ gen: UInt64) { io.async { [self] in if gen == generation { finish(reason: "disconnected") } } }
     private func finish(reason: String, failed: Bool = false) {
+        journal.record("disconnect", ["generation":generation,"error":failed ? 1 : 0])
         timer?.cancel(); timer = nil
         if let h = handle { LT_ICFree(h); handle = nil }
         fileContext = nil; publishedSource = nil
@@ -412,7 +551,8 @@ final class SessionTransport: SessionClient {
             _ = LT_ICGetReceiveStats(handle, &stats)
             let reasons = fileContextReasons.keys.sorted().map { "\($0)=\(fileContextReasons[$0]!)" }.joined(separator: "\n")
             let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件连接与请求分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
-            DispatchQueue.main.async { completion(text) }
+            let details = text + "\n请求定位：" + lastRequestFinding + "\n最近终态：" + lastTransferStop + "\n\n文件传输日志 schema1（side=mac；direction 1发送/0接收）\n运行文件SHA256：" + executableHash + "\n日志保存在 Application Support/LanTrans/Diagnostics/file-transfer.jsonl（滚动保留2份，每份约256KiB）；导出报告含磁盘与内存最近128条（跨启动保留）。\ncategory 0接入/1完整请求/2授权/3拒绝/4正文/5失败/6发送完成/7保存完成/8外层/9编码/10RSA/11CBC/12签名/13字段/14授权条件；101等待发送/102等待保存/103传输中/104发送完成/105保存完成/106取消/107失败/108拒收；201未授权TCP接入（error 1无offer/2正在接收/3端点不符）、202请求未完整时断开（error=errno，0表示对端关闭）。error其他值：1源文件/参数，2本端I/O或连接异常，3请求/协议拒绝，4落盘，5超时，6源改变，7不支持，8忙，9过大，10图片格式；均为观察点，不自动归责另一端。context_revoked类别301密钥拒绝/302密钥能力变化/303端点变化/304退出/305过期/306恢复/307能力变化/308资料变化。format 1=v1/CBC、2=IPDict（suite=0不适用）、0=未取得；command/suite为十进制整数，可转十六进制对照Windows。\n" + journal.report
+            DispatchQueue.main.async { completion(details) }
         }
     }
     func close() { io.async { [self] in finish(reason: "closed") } }

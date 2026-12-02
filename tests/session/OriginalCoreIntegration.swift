@@ -21,6 +21,27 @@ final class BoundFileClient: SessionClient {
   precondition(condition(), "original-core model integration timeout at caller \(line)")
  }
  @MainActor static func main() {
+  let journalRoot=URL(fileURLWithPath:NSTemporaryDirectory()).appendingPathComponent("lantrans-journal-"+UUID().uuidString)
+  let journal=FileTransferJournal(directory:journalRoot)
+  for i in 0..<1600 {journal.record("native",["transfer":UInt64(i),"category":8,"command":0xc00062,"suite":0x40100004])}
+  precondition(journal.status=="ok" && journal.lines.count==128 && journal.report.contains("1472"))
+  for name in ["file-transfer.jsonl","file-transfer.previous.jsonl"] {
+   let attributes=try! FileManager.default.attributesOfItem(atPath:journalRoot.appendingPathComponent(name).path)
+   precondition((attributes[.size] as! NSNumber).intValue<=266240)
+   precondition((attributes[.posixPermissions] as! NSNumber).intValue==0o600)
+  }
+  let reopenedJournal=FileTransferJournal(directory:journalRoot)
+  precondition(reopenedJournal.report.contains("\"transfer\":\"1599\""), "Diagnostic export survives process journal recreation")
+  let diskLog=journalRoot.appendingPathComponent("file-transfer.jsonl")
+  var injected=try! JSONSerialization.jsonObject(with:Data(journal.lines.last!.utf8)) as! [String:String]
+  injected["path"]="never-export-user-path"
+  let writer=try! FileHandle(forWritingTo:diskLog);try! writer.seekToEnd();try! writer.write(contentsOf:JSONSerialization.data(withJSONObject:injected));try! writer.write(contentsOf:Data([10]));try! writer.close()
+  precondition(!reopenedJournal.report.contains("never-export-user-path"), "Persistent export rejects unknown sensitive fields")
+  let previous=journal.lines.count;journal.record("user-file-name",["path":1]);precondition(journal.lines.count==previous)
+  let badRoot=journalRoot.appendingPathComponent("not-directory");try! Data([0]).write(to:badRoot)
+  let badJournal=FileTransferJournal(directory:badRoot);badJournal.record("native",["category":8]);precondition(badJournal.status=="directory_unavailable" && badJournal.lines.count==1)
+  try! FileManager.default.removeItem(at:journalRoot)
+
   let fixtureClient=BoundFileClient(), fixtureModel=ChatModel(client:BoundFileClient())
   _=fixtureModel
   let boundModel=ChatModel(client:fixtureClient);boundModel.connect()
@@ -481,6 +502,7 @@ final class BoundFileClient: SessionClient {
   for reason in ["file_request_outer_rejected=", "file_request_encoding_rejected=", "file_request_signature_rejected="] {
    precondition(diagnosticReport!.contains(reason), "missing classified real request rejection: " + reason)
   }
+  precondition(diagnosticReport!.contains("file_request_outer_rejected=") && diagnosticReport!.contains("\"side\":\"mac\"") && diagnosticReport!.contains("运行文件SHA256"))
   precondition(!diagnosticReport!.contains("image-out-") && !diagnosticReport!.contains(fileRoot.path))
   model.draft = "timeout draft"; model.send()
   spin { model.messages.contains { $0.outgoing && $0.delivery == "超时未送达" } }

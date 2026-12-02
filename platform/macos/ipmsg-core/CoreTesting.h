@@ -10,6 +10,7 @@ extern "C" {
 int32_t LT_ICTestPrepare(LT_IPCore *,const uint8_t *,uint32_t);
 int32_t LT_ICTestCallback(LT_IPCore *,uint32_t delay_ms,uint64_t generation,
                         const uint8_t *text,uint32_t length);
+int32_t LT_ICTestTrace(LT_IPCore *);
 int32_t LT_ICTestMessage(LT_IPCore *,const uint8_t *text,uint32_t length);
 void LT_ICTestPause(void);
 void LT_ICTestResume(void);

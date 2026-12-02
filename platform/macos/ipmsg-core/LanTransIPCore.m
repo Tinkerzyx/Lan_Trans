@@ -116,6 +116,7 @@ int32_t LT_ICDirectoryHeaderRead(const uint8_t *bytes,uint32_t length,LT_ICDirec
 @property(assign) LT_ICProviders *providers;
 @property(strong) NSMutableArray<NSDictionary *> *events;
 @property(assign) NSUInteger eventBytes;
+@property(assign) uint64_t traceDiscarded;
 - (BOOL)append:(uint32_t)kind code:(NSString *)code text:(NSString *)text peer:(NSString *)peer status:(int32_t)status metadata:(NSDictionary *)metadata;
 - (void)receiveCode:(NSString *)code text:(NSString *)text peer:(NSString *)peer kind:(uint32_t)kind status:(int32_t)status generation:(uint64_t)generation;
 - (void)close;
@@ -156,9 +157,12 @@ static __weak LTIPFacade *preparedOwner;
     const NSUInteger cBytes=[code lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     const NSUInteger tBytes=[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
     const NSUInteger pBytes=[peer lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+    BOOL trace=[code isEqualToString:@"file_trace"];
     BOOL overflow=NO;
     [self.admission lock];
     if(self.admissionClosed||generation!=self.subscription.generation){[self.admission unlock];return;}
+    if(trace&&(cBytes+tBytes+pBytes>4096)){if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];return;}
+    if(trace&&(self.pendingCount>=32||self.pendingBytes+cBytes+tBytes>262144)){if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];return;}
     if(cBytes>65536||tBytes>65536||pBytes>65536||cBytes+tBytes+pBytes>65536||self.pendingCount>=128||self.pendingBytes+cBytes+tBytes+pBytes>1024*1024){
         self.admissionClosed=YES;overflow=YES;
     } else {++self.pendingCount;self.pendingBytes+=cBytes+tBytes+pBytes;}
@@ -177,15 +181,24 @@ static __weak LTIPFacade *preparedOwner;
         NSString *c=[code copy],*t=[text copy],*p=[peer copy];
         void (^deliver)(void)=^{ @autoreleasepool { @try {
             if(self.closed||self.generation!=generation)return;
-            if(![self append:kind code:c text:t peer:p status:status metadata:nil]) {
+            NSString *payload=t;
+            if(trace){
+                [self.admission lock];uint64_t lost=self.traceDiscarded;[self.admission unlock];
+                if(self.events.count>=64||self.eventBytes+tBytes>1024*1024){[self.admission lock];if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];return;}
+                NSMutableDictionary *value=[[NSJSONSerialization JSONObjectWithData:[t dataUsingEncoding:NSUTF8StringEncoding] options:NSJSONReadingMutableContainers error:NULL]mutableCopy];
+                if(!value)return;value[@"facade_dropped"]=@(lost);NSData *json=[NSJSONSerialization dataWithJSONObject:value options:NSJSONWritingSortedKeys error:NULL];if(!json)return;payload=[[NSString alloc]initWithData:json encoding:NSUTF8StringEncoding];
+            }
+            if(![self append:kind code:c text:payload peer:p status:status metadata:nil]) {
+                if(trace){[self.admission lock];if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];return;}
                 [self close];self.terminal=LT_IC_LIMIT;
                 [self append:LT_IC_DIAGNOSTIC code:@"event_overflow" text:@"" peer:@"" status:LT_IC_LIMIT metadata:nil];
             }
-        } @catch(NSException *error){(void)error;[self close];self.terminal=LT_IC_ERROR;}
+        } @catch(NSException *error){(void)error;if(trace){[self.admission lock];if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];}else {[self close];self.terminal=LT_IC_ERROR;}}
         @finally {[self.admission lock];--self.pendingCount;self.pendingBytes-=reserved;[self.admission unlock];} } };
         if(dispatch_get_specific(queueKey))deliver();else dispatch_async(coreQueue(),deliver);
     } @catch(NSException *error){
         (void)error;[self.admission lock];--self.pendingCount;self.pendingBytes-=reserved;[self.admission unlock];
+        if(trace){[self.admission lock];if(self.traceDiscarded!=UINT64_MAX)++self.traceDiscarded;[self.admission unlock];return;}
         // One bounded terminal notification; never recurse on allocation failure.
         [self.admission lock];BOOL notify=!self.admissionClosed;self.admissionClosed=YES;[self.admission unlock];
         if(notify)dispatch_async(coreQueue(),^{ @autoreleasepool { @try {
@@ -596,6 +609,10 @@ int32_t LT_ICTestCallback(LT_IPCore *core,uint32_t delay,uint64_t generation,con
     void (^callback)(void)=^{[host receiveCode:@"provider_notice" text:value peer:@"" kind:LT_IC_DIAGNOSTIC status:0 generation:generation];atomic_fetch_add(&completedTestCallbacks,1);};
     if(delay)dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)delay*NSEC_PER_MSEC),dispatch_get_global_queue(QOS_CLASS_DEFAULT,0),callback);else callback();
     return LT_IC_OK;
+}
+int32_t LT_ICTestTrace(LT_IPCore *core){
+ if(!core)return LT_IC_ARGUMENT;
+ LTIPFacade *host=owner(core);[host receiveCode:@"file_trace" text:@"{\"category\":8}" peer:@"" kind:LT_IC_DIAGNOSTIC status:0 generation:host.generation];return LT_IC_OK;
 }
 int32_t LT_ICTestMessage(LT_IPCore *core,const uint8_t *text,uint32_t length) {
     if(!core||!text||length>65536)return LT_IC_ARGUMENT;

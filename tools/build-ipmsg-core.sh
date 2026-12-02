@@ -31,6 +31,7 @@ for name in "${sources[@]}"; do
 done
 provider_sources=(shared/engine/FileWire.cpp platform/macos/MacFiles.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/ChatStore.cpp platform/macos/MacCrypto.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/Chat.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp)
 for source in "${provider_sources[@]}"; do
+    [[ "$source" != platform/macos/MacFiles.cpp ]] || continue
     object="$stage/$(basename "$source" .cpp)-provider.o"
     xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -DLANTRANS_ORIGINAL_DIRECTORY -c "$source" -o "$object"
     objects+=("$object")
@@ -52,11 +53,14 @@ for mode in production test; do
     xcrun clang "${mode_flags[@]}" -Wall -Wextra -Werror -c platform/macos/ipmsg-core/LanTransIPCore.m -o "$stage/bridge-$mode.o"
     xcrun clang++ "${mode_flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreProviders.mm -o "$stage/providers-$mode.o"
     xcrun clang++ "${mode_flags[@]}" -std=c++17 -Wall -Wextra -Werror -c platform/macos/ipmsg-core/CoreDirectoryProducer.mm -o "$stage/directory-producer-$mode.o"
+    file_flags=(-arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror -DLANTRANS_ORIGINAL_DIRECTORY)
+    [[ "$mode" != test ]] || file_flags+=(-DLANTRANS_IPCORE_TESTING)
+    xcrun clang++ "${file_flags[@]}" -c platform/macos/MacFiles.cpp -o "$stage/mac-files-$mode.o"
     suffix=""; [[ "$mode" != test ]] || suffix="-test"
-    xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/directory-producer-$mode.o" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
+    xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/mac-files-$mode.o" "$stage/directory-producer-$mode.o" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
 done
 nm -g "$output/libLanTransIPCore.a" > "$output/production-symbols.txt" 2>/dev/null
-if rg 'LT_ICTest|ProducerTestHooks' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
+if rg 'LT_ICTest|ProducerTestHooks|testRequest' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
 printf '%s\n' "$stage" > "$output/latest-stage.txt"
 # AppKit data types (NSImage/NSFont) remain; original windows/updater must not.
 nm -u "$output/libLanTransIPCore.a" > "$output/undefined-symbols.txt" 2>/dev/null

@@ -8,9 +8,14 @@ namespace lt_session {struct Worker;}
 namespace lt_files {
 // Internal C++ host seam, never a public C ABI. Host and keys outlive Engine.
 enum Diagnostic : uint32_t { RequestAccepted, RequestComplete, RequestAuthorized, RequestRejected, BodyStarted, TransferFailed, TransferSent, TransferSaved, RequestOuterRejected, RequestEncodingRejected, RequestRSARejected, RequestCBCRejected, RequestSignatureRejected, RequestFieldsRejected, RequestGrantRejected, DiagnosticCount };
+struct Trace {
+ uint64_t generation=0,transfer=0,elapsed=0,done=0,total=0;
+ uint32_t offer=0,packet=0,command=0,suite=0,category=0,direction=0,format=0;int32_t error=0;
+};
 struct Host {
  virtual ~Host()=default;
  virtual void diagnostic(uint32_t) {}
+ virtual void trace(const Trace &) {}
  virtual bool stopping() const=0;
  virtual void fail()=0;
  virtual uint64_t generation() const=0;
@@ -20,6 +25,10 @@ struct Host {
  virtual bool sendDatagram(int,const uint8_t *,uint32_t,uint32_t,uint16_t)=0;
  virtual bool fileEvent(uint64_t,uint32_t,uint32_t,uint64_t,uint64_t,const uint8_t *,uint32_t,int32_t,uint32_t=0)=0;
 };
+#ifdef LANTRANS_IPCORE_TESTING
+// Offline public TEST vectors enter the exact production parser.
+int testRequest(const uint8_t *,uint32_t,const LT_CKey *,const LT_CKey *,const std::string &,uint32_t &,LT_FRequest *,Trace * = nullptr);
+#endif
 struct Engine {
  std::unique_ptr<Host> ownedHost;
  struct State;struct Runner;std::unique_ptr<State> state;std::unique_ptr<Runner> runner;

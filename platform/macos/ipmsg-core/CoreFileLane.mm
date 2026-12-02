@@ -45,6 +45,12 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  auto counts=_bridge->takeDiagnostics();
  static NSString *const codes[]={@"file_request_accepted",@"file_request_complete",@"file_request_authorized",@"file_request_rejected",@"file_body_started",@"file_transfer_failed",@"file_transfer_sent",@"file_transfer_saved",@"file_request_outer_rejected",@"file_request_encoding_rejected",@"file_request_rsa_rejected",@"file_request_cbc_rejected",@"file_request_signature_rejected",@"file_request_fields_rejected",@"file_request_grant_rejected"};
  for(unsigned i=0;i<lt_files::DiagnosticCount;i++)if(counts[i])[_host coreReport:codes[i] text:[NSString stringWithFormat:@"%u",counts[i]]];
+ lt_files::Trace trace{};uint64_t dropped=0;unsigned budget=0;
+ while(budget++<128&&_bridge->takeTrace(trace,dropped)){
+  NSDictionary *record=@{@"generation":@(trace.generation),@"context":@(self.context),@"transfer":@(trace.transfer),@"offer":@(trace.offer),@"packet":@(trace.packet),@"command":@(trace.command),@"suite":@(trace.suite),@"category":@(trace.category),@"direction":@(trace.direction),@"elapsed_ms":@(trace.elapsed),@"done":@(trace.done),@"total":@(trace.total),@"dropped":@(dropped),@"error":@(trace.error),@"format":@(trace.format)};
+  NSData *json=[NSJSONSerialization dataWithJSONObject:record options:NSJSONWritingSortedKeys error:NULL];
+  if(json)[_host coreReport:@"file_trace" text:[[NSString alloc]initWithData:json encoding:NSUTF8StringEncoding]];
+ }
 }
 - (int32_t)tick {
  if(!_engine)return LT_IC_NOT_READY;

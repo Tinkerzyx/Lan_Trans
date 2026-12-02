@@ -61,12 +61,13 @@ struct RequestKey {
     ~RequestKey(){lt_crypto::wipe(bytes.data(),32);}
 };
 LT_FRequest parseModernRequest(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
-                              const LT_CKey *trusted,const std::string &peer) {
+                              const LT_CKey *trusted,const std::string &peer,uint32_t &observedCommand) {
     auto plain=open(own,trusted,bytes,length);
     auto message=parse(plain.b.data(),static_cast<uint32_t>(plain.b.size()));
     identity(message.get(),peer);
     const auto flags=integer(message.get(),"FLG");
     const auto command=integer(message.get(),"CMD");
+    if(flags<=UINT32_MAX&&command<=UINT32_MAX)observedCommand=static_cast<uint32_t>(flags|command);
     need(flags<=UINT32_MAX&&(flags&0xc00800)==0xc00800&&!(flags&0x4000000));
     need(command==0x60||command==0x62);
     const auto body=field(message.get(),"BODY");
@@ -76,14 +77,20 @@ LT_FRequest parseModernRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
     return result;
 }
 LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
-                              const LT_CKey *trusted,const std::string &peer,uint32_t &stage) {
+                              const LT_CKey *trusted,const std::string &peer,uint32_t &stage,uint32_t &observedCommand,uint32_t &observedSuite,uint32_t &observedPacket) {
     stage=RequestOuterRejected;
     LT_WirePacket wire={};
     ok(LT_WireParseV1(bytes,length,&wire));
+    observedCommand=wire.command;observedPacket=wire.sequence;
     need(!wire.extension.length&&wire.sequence&&wire.sequence<=INT32_MAX);
     const auto packetText=std::to_string(wire.sequence);
     need(std::string(reinterpret_cast<const char *>(bytes+wire.sequence_text.offset),wire.sequence_text.length)==packetText);
     need(wire.user.length==peer.size()&&!std::memcmp(bytes+wire.user.offset,peer.data(),peer.size()));
+    // Record only a bounded numeric suite, even when command flags reject.
+    if(wire.body.length>=8){uint32_t suite=0;bool valid=true;for(unsigned i=0;i<8;i++){
+        uint8_t c=bytes[wire.body.offset+i];unsigned n=c>='0'&&c<='9'?c-'0':c>='a'&&c<='f'?c-'a'+10:c>='A'&&c<='F'?c-'A'+10:99;
+        if(n>=16){valid=false;break;}suite=(suite<<4)|n;
+    }if(valid&&wire.body.length>8&&bytes[wire.body.offset+8]==':')observedSuite=suite;}
     need((wire.command&0xc00800)==0xc00800&&!(wire.command&0x4000000));
     stage=RequestEncodingRejected;
     const auto fields=split(std::string(reinterpret_cast<const char *>(bytes+wire.body.offset),wire.body.length));
@@ -112,13 +119,21 @@ LT_FRequest parseLegacyRequest(const uint8_t *bytes,uint32_t length,const LT_CKe
     return result;
 }
 LT_FRequest request(const uint8_t *bytes,uint32_t length,const LT_CKey *own,
-                    const LT_CKey *trusted,const std::string &peer,uint32_t &stage) {
+                    const LT_CKey *trusted,const std::string &peer,uint32_t &stage,uint32_t &observedCommand,uint32_t &observedSuite,uint32_t &observedPacket) {
     stage=RequestOuterRejected;
-    if(length>=4&&!std::memcmp(bytes,"IP2:",4))return parseModernRequest(bytes,length,own,trusted,peer);
-    return parseLegacyRequest(bytes,length,own,trusted,peer,stage);
+    if(length>=4&&!std::memcmp(bytes,"IP2:",4))return parseModernRequest(bytes,length,own,trusted,peer,observedCommand);
+    return parseLegacyRequest(bytes,length,own,trusted,peer,stage,observedCommand,observedSuite,observedPacket);
 }
 }
+#ifdef LANTRANS_IPCORE_TESTING
+int testRequest(const uint8_t *p,uint32_t n,const LT_CKey *own,const LT_CKey *peerKey,const std::string &peer,uint32_t &stage,LT_FRequest *out,Trace *observed){
+ *out={};uint32_t command=0,suite=0,packet=0;
+ int result=0;try{*out=request(p,n,own,peerKey,peer,stage,command,suite,packet);}catch(...){result=3;}
+ if(observed){*observed={};observed->command=command;observed->suite=suite;observed->packet=packet;observed->category=stage;}return result;
+}
+#endif
 struct Engine::State {
+ uint32_t observedCommand=0,observedSuite=0,lastTraceState=0,requestFormat=0;
  Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool bodyStarted=false,ownsListener=true,supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  std::unique_ptr<lt_directory::Sink> directorySink;
@@ -134,15 +149,18 @@ struct Engine::State {
  if(bind(listener,reinterpret_cast<sockaddr *>(&localAddress),sizeof(localAddress))||listen(listener,4)){closeFD(listener);supported=false;return;}try{nonblock(listener);}catch(...){closeFD(listener);throw;}
  }
  ~State(){try{if(id)event(6,0);}catch(...){host.fail();}reset();if(ownsListener)closeFD(listener);}
- void event(uint32_t status,int code){if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.fail();}
+ void trace(uint32_t category,int32_t error=0){Trace t{};t.error=error;t.generation=host.generation();t.transfer=id;t.offer=offer;t.packet=requestPacket;t.command=observedCommand;t.suite=observedSuite;t.format=requestFormat;t.category=category;t.direction=receiving?0:1;t.done=done;t.total=meta.size;
+ auto now=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());t.elapsed=created&&now>=created?now-created:0;try{host.trace(t);}catch(...){/* Diagnostic allocation failure must not change transfer state. */}}
+ void diagnostic(uint32_t category){host.diagnostic(category);trace(category);}
+ void event(uint32_t status,int code){if(status!=3||lastTraceState!=3)trace(100+status,code);lastTraceState=status;if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.fail();}
  void cleanupPart(){if(dir>=0&&!tempName.empty()){struct stat a={},b={};if(file>=0&&!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino)unlinkat(dir,tempName.c_str(),0);}tempName.clear();}
  void closeConnection(){closeFD(tcp);connecting=streaming=false;input.clear();output.clear();outputAt=0;outputPayload=0;header.clear();headerLength=0;if(ctr){LT_MacCtrFree(ctr);ctr=nullptr;}}
  void reset(){
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  directorySink.reset();directoryProducer.reset();directoryStream.reset();directorySource.clear();
 #endif
- LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;}
- void terminal(uint32_t status,int code=0){if(status==7)host.diagnostic(TransferFailed);else if(status==4)host.diagnostic(TransferSent);else if(status==5)host.diagnostic(TransferSaved);event(status,code);reset();}
+ LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
+ void terminal(uint32_t status,int code=0){if(status==7)diagnostic(TransferFailed);else if(status==4)diagnostic(TransferSent);else if(status==5)diagnostic(TransferSaved);event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
  bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
  void cipher(const uint8_t key[32],uint32_t packet){uint8_t iv[16]={};auto text=std::to_string(packet);std::memcpy(iv,text.data(),text.size());ok(LT_MacFileCtrCreate(key,iv,&ctr));}
@@ -234,6 +252,7 @@ struct Engine::State {
         for(const auto byte:key.bytes){keyText+="0123456789abcdef"[byte>>4];keyText+="0123456789abcdef"[byte&15];}
         const uint32_t mode=(!isDirectory()&&meta.size)?0x60:0x62;
         auto body=hex(offer)+":"+hex(meta.file_id)+":"+(mode==0x60?"0:":"")+"900000:"+keyText+":"+hex(requestPacket);
+        requestFormat=2;observedCommand=mode|0xc00800;observedSuite=0;
         auto message=inner(local,requestPacket,mode,0xc00800,body);
         output=seal(own,trusted,pack(message.get()));
         cipher(key.bytes.data(),requestPacket);
@@ -303,17 +322,19 @@ struct Engine::State {
  std::vector<uint32_t> recent;
  void ack(uint32_t pkt){auto s="1:"+std::to_string(randomPacket())+":"+local+":LanTrans-Mac:33:"+std::to_string(pkt);Bytes b(s.begin(),s.end());b.push_back(0);sendUDP(b);}
  void authorize(uint64_t now) {
-    host.diagnostic(RequestComplete);
+    observedCommand=observedSuite=0;requestFormat=input.size()>=4&&!memcmp(input.data(),"IP2:",4)?2:1;
+    diagnostic(RequestComplete);
     uint32_t stage=RequestOuterRejected;
     LT_FRequest authenticated{};
-    try { authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer,stage); }
-    catch(...) {host.diagnostic(stage);throw;}
+    try { authenticated=request(input.data(),static_cast<uint32_t>(input.size()),own,trusted,peer,stage,observedCommand,observedSuite,requestPacket); }
+    catch(...) {diagnostic(stage);throw;}
+    requestPacket=authenticated.packet;
     try {
         need(id&&!receiving&&file>=0&&!streaming);
         need(!isDirectory()||authenticated.mode==0x62,3);
         ok(LT_FGrantAuthorize(&grant,&authenticated,host.generation(),id,now));
-    } catch(...) {host.diagnostic(RequestGrantRejected);throw;}
-    host.diagnostic(RequestAuthorized);
+    } catch(...) {diagnostic(RequestGrantRejected);throw;}
+    diagnostic(RequestAuthorized);
     cipher(authenticated.key,authenticated.packet);
     lt_crypto::wipe(authenticated.key,32);
     input.clear();
@@ -341,7 +362,7 @@ struct Engine::State {
  void progress(uint64_t now){if(now>=lastProgress+100){event(3,0);lastProgress=now;}}
  void commit(){need(fsync(file)==0,4);struct stat a={},b={};need(!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&S_ISREG(b.st_mode)&&a.st_ino==b.st_ino&&a.st_dev==b.st_dev,4);need(!linkat(dir,tempName.c_str(),dir,finalName.c_str(),0),4);cleanupPart();terminal(5);}
  void tick(uint64_t now){
-  if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr)close(accepted);else{host.diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
+  if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr){trace(201,!id?1:receiving?2:3);close(accepted);}else{requestPacket=observedCommand=observedSuite=0;diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
   if(!id)return;
   try{
    if(now-created>=120000||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
@@ -350,8 +371,8 @@ struct Engine::State {
    if(streaming)progress(now);
    fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);need(selected>=0||errno==EINTR,2);if(selected<=0)return;
    if(connecting){if(!FD_ISSET(tcp,&wr))return;int error=0;socklen_t size=sizeof(error);need(!getsockopt(tcp,SOL_SOCKET,SO_ERROR,&error,&size)&&!error,2);connecting=false;lastIO=now;}
-   if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){host.diagnostic(RequestRejected);if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
-   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;host.diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
+   if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;trace(202,n==0?0:errno);closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){diagnostic(RequestRejected);if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
+   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
    if(!output.empty())return;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    if(receiving&&directorySink){

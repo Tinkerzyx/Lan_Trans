@@ -25,6 +25,7 @@ class CoreFileHost final:public Host {
  std::mutex mutex;
  std::deque<CoreFileEvent> events;
  std::array<uint32_t,DiagnosticCount> diagnosticCounts{};
+ std::deque<Trace> traces;uint64_t traceDropped=0;
  uint64_t activeTransfer=0,offerEpoch=0;uint32_t activeOffer=0;bool offerValid=false;
  size_t bytes=0,wireBytes=0;
  std::deque<CoreFileDatagram> wires;
@@ -60,6 +61,8 @@ public:
  // published between lease validation and that send. Never calls back to actor.
  template<class Send> bool sendCurrent(uint64_t transfer,uint32_t offer,uint64_t epoch,Send send){std::lock_guard<std::mutex> lock(mutex);if(!current(transfer,offer,epoch))return false;send();return true;}
  void diagnostic(uint32_t category)override{std::lock_guard<std::mutex> lock(mutex);if(!closed&&category<DiagnosticCount&&diagnosticCounts[category]!=UINT32_MAX)++diagnosticCounts[category];}
+ void trace(const Trace &t)override{std::lock_guard<std::mutex> lock(mutex);if(t.category>=DiagnosticCount&&(t.category<101||t.category>108)&&t.category!=201&&t.category!=202)return;if(traces.size()==128){traces.pop_front();if(traceDropped!=UINT64_MAX)++traceDropped;}traces.push_back(t);}
+ bool takeTrace(Trace &t,uint64_t &dropped){std::lock_guard<std::mutex> lock(mutex);dropped=traceDropped;if(traces.empty())return false;t=traces.front();traces.pop_front();return true;}
  std::array<uint32_t,DiagnosticCount> takeDiagnostics(){std::lock_guard<std::mutex> lock(mutex);auto out=diagnosticCounts;diagnosticCounts.fill(0);return out;}
  bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t n,int32_t code,uint32_t attr)override{
   std::lock_guard<std::mutex> lock(mutex);

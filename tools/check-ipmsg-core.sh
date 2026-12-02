@@ -135,3 +135,10 @@ build/ipmsg-core/directory-producer-test
 # Both captures are actual original producers; Python verifies full tree hashes.
 python3 tests/protocol/verify_directory_stream.py windows tests/protocol/windows-directory-stream-reference.txt
 python3 tests/protocol/verify_directory_stream.py mac tests/protocol/macos-directory-stream-reference.txt
+
+# Real Windows production encoder fixtures (PR125), not a Python mirror.
+xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -Wall -Wextra -Werror \
+    -DLANTRANS_IPCORE_TESTING -I . tests/ipmsg-core/WindowsRequestTests.cpp \
+    build/ipmsg-core/libLanTransIPCore-test.a -framework Cocoa -framework Security \
+    -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/windows-request-test
+build/ipmsg-core/windows-request-test

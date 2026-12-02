@@ -48,6 +48,21 @@ defer { try? FileManager.default.removeItem(at:root) }
 let resolved=realpath(root.path,nil)!
 let canonicalRoot=String(cString:resolved);free(resolved)
 let store=canonicalRoot+"/same-store"
+// Optional trace pressure must never trip the business overflow/close policy.
+let traceCore=make()
+LT_ICTestPause()
+for _ in 0..<1000 {check(LT_ICTestTrace(traceCore)==0,"Trace injection")}
+var traceCount:UInt32=0,traceBytes:UInt32=0
+LT_ICTestPending(traceCore,&traceCount,&traceBytes);check(traceCount==32,"Trace has smaller independent admission budget")
+callback(traceCore,"business-survives-trace-pressure")
+LT_ICTestResume();LT_ICTestDrain()
+var businessSeen=false
+while true {let row=read(traceCore);if row.0==4 {break};check(row.0==0,"Trace pressure cannot close runtime");if row.2=="provider_notice" {businessSeen=true};check(LT_ICPop2(traceCore,row.1.generation,row.1.sequence)==0,"Trace drain")}
+check(businessSeen,"Business notification survives trace pressure")
+check(LT_ICTestTrace(traceCore)==0,"Report lost traces");LT_ICTestDrain()
+let traceRecord=take(traceCore);let traceJSON=try! JSONSerialization.jsonObject(with:Data(traceRecord.2.utf8)) as! [String:Any]
+check((traceJSON["facade_dropped"] as! NSNumber).uint64Value==968,"Trace loss explicitly reported")
+LT_ICFree(traceCore)
 let first=make(),second=make()
 check(LT_ICPrepare(first) == 5,"Test library cannot open production providers")
 check(prepare(first,"relative") == 6,"Provider failure rolls back lease")

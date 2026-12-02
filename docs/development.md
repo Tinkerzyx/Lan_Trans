@@ -528,3 +528,7 @@ Mac实际审阅：fetch pull/93/head到独立remote ref，不覆盖工作区；g
 下一Windows审本新head媒体门控与六文件已审依赖的集成、精确CI，在本Issue及对应PR双处回执；无需启动生产客户端或用户配合。接收后owner=Mac做B3B2真就绪与撤销，不再要求Windows重新从零生成已完成W1。不合并关闭发行。
 
 最终 `bash tools/check-original-core-window.sh` 退出0（/tmp/b3b1-window.log，含有界runner测试、实际SwiftUI/PNG渲染）；`python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b3b1-package.log）；`git diff --check`通过。新head CI待结果，不借W1/H1父提交成功替代组合head验证，未实际启用生产附件。
+
+## 13F3-D8 传输日志与能力缓存定位
+
+PR125公开Windows原编码器向量及真实缓存接收复现已由Mac离线核对：fresh请求通过同生产解析/一次grant，旧keyCapa40500004生成的00c00062/40100004在outer拒绝。用户实际失败仍需本次两端参数对应，不能以测试证明唯一现场原因。当前开发[有界传输日志](reviews/task-013f3-transfer-journal.md)：Mac默认本地滚动保存，诊断导出跨启动最近记录、运行hash、方向/offer/packet、能力及原错误阶段；Windows配套记录本端实际cached/advertised/selected值并安全修协商。保持原trust/checked/grant，不清cache/pin或接受明文。大分支完成后一次集中CI，不逐小项等待；当前不派重复用户试传。

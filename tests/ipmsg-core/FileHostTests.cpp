@@ -6,6 +6,12 @@
 #include <future>
 using namespace lt_files;
 int main(){
+ lt_files::CoreFileHost traceHost(19);lt_files::Trace trace{};trace.category=lt_files::RequestOuterRejected;
+ for(uint64_t i=0;i<200;i++){trace.transfer=i;traceHost.trace(trace);}
+ uint64_t lost=0;assert(traceHost.takeTrace(trace,lost)&&trace.transfer==72&&lost==72);unsigned kept=1;
+ while(traceHost.takeTrace(trace,lost))++kept;assert(kept==128&&!traceHost.stopping());
+ traceHost.cancel();traceHost.trace(trace);assert(traceHost.takeTrace(trace,lost)); // stop/join tail remains inspectable
+
  bool invalid=false;try{CoreFileHost bad(0);}catch(const std::invalid_argument&){invalid=true;}assert(invalid);
  CoreFileHost diagnostics(10);
  diagnostics.diagnostic(RequestAccepted);diagnostics.diagnostic(RequestAccepted);diagnostics.diagnostic(DiagnosticCount);diagnostics.diagnostic(UINT32_MAX);
