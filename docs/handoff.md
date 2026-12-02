@@ -1814,3 +1814,13 @@ Issue130为13E2B6。复用原核已有广播/Presence，app onAppear默认browse
 旧Mac窗口无草稿/活动传输，经CUA正常CmdQ旧PID4351，ps确认退出/lsof确认2425无owner；CUA启动build/task13f2-r1-ci/mac-extracted/LanTrans.app，新PID9260/固定路径，UDP2425唯一owner。实际没有输入IP，真实GUI自动出现在线Max-Laptop联系人；尚未点选/信任/发送，文件TCP lane未准备不冒称TCP监听。默认数字日志新session5EA3501D-B25D-419F-87DF-BBDA7322CFC5 sequence1，浏览基线及旧session白名单保存在本轮evidence。自动列表出现为已观察，Windows新实例未READY，不能预填本轮双向/文件通过。
 
 Windows唯一R1.0动作已派130#7344261828/131#7344262258/116#7344262717，后以130#7344360958/131#7344361765/116#7344363209补交叉核EXE及Mac自动联系人观察。对象Windows执行端，直接正常换同批新EXE并回当前IPv4/PID/path/hash/唯一2425/新空receive/公开指纹/session/日志，保持能实时配合，不沿用旧D9 READY。Mac收到后点选、正常信任确认、取B并协调R1.1两条固定UTF8送达，再R1.2五固定样本双向块。新文字/文件均NOT_RUN；用户不需现在手填IP或中转Windows。资料only不触发新全量CI，不合并关闭发行。
+
+### R1.1 自动点选连接、Mac文字送达（2026-12-02）
+
+已拉取Windows本轮新实例READY 130#7344892799/132#7344894414/116#7344896240：PID19416/IP192.168.1.3/新EXE4275200 hashcbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b/sessiona5aa9726-60bf-4809-81e2-91a52694bcef、唯一TCP/UDP2425、receive空。旧14632已正常退出；材料及当前公开fingerprint与固定本轮一致。Mac首次CUA调用因闲置reset未执行，下一调用正常重初始化取得固定app；没有用其他脚本替代GUI。
+
+Mac真实GUI点在线自动联系人（从未输入IP），正常关闭浏览core后等待原公钥确认。显示完整fingerprint53953f6f...43170d1与Windows及此前用户已确认同key相等；点击接受前工具提示用户已更改app，重新读窗口已经连接/已确认，未重复点击。取连接后B：state3/admitted40/dropped0、文件暂无请求、日志ok/当前memoryevicted0；已读默认文件保存本session sequence1..16基线并提交数字日志，不将导出里的旧D9 session混当本轮。ps/hash确认9260及固定EXE一致，lsof确认本实例唯一UDP和TCP2425，文件入口已可用。
+
+先派R1.1 TEXT-ACK-REQUEST 130#7345491180/132#7345491800；等待观察ACK期间实际未收到。因固定文字不受附件120秒保存限制，用户已授权继续测试，协调顺序调整为先完成单方向文字；CUA仅发送一次“R1.1 Mac → Windows 中文 👋”，真实卡片显示送达/草稿清空，不重复发送。随后派MAC-TEXT-DELIVERED 130#7345598648/132#7345600278/116#7345600768：Windows核现有收件1次、只回固定R1.1反向文字一次，同时回R1.2-MAC-GUI900-RECEIVE-ACK，准备新work/receive-files/mac-to-windows/gui-900.json且目标不存在。文件仍等明确即时ACK才发一次，120秒内保存；不提前offer或沿旧卡。最新核GitHub仍本方交接，MacUI尚未观察固定回信。
+
+五份固定样本重新核size/hash通过，本轮receive仍空，无文件发送。docs/references/task-013f2-r1-progress.json记录准确局部结果，connected-baseline.jsonl仅本session16条数字记录；自动发现/点选/连接与Mac单向送达已观察，双向文字Windows独立观察和文件/目标hash仍待。下一owner Windows执行端完成现有一条收件/一条固定回信及即时保存ACK，Mac收到后继续文件，不需用户重复填IP或传旧文件。无runtime改动/构建/CI/合并关闭发行；3用户tests/files未stage。

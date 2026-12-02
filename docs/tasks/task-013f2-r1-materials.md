@@ -25,3 +25,13 @@ Mac agent已独立下载成功CI两份artifact，核外层ZIP size/digest与GitH
 旧Mac PID4351已从GUI正常退出，核进程消失且2425无owner；新固定app经CUA启动，实际PID9260/path与清单一致、UDP2425唯一owner，尚未选择目标所以未建立文件TCP lane。真实窗口未输入IP，已自动出现在线Max-Laptop联系人，未自动产生信任/发送。session5EA3501D-B25D-419F-87DF-BBDA7322CFC5、sequence1仅session_start，连接前数字基线存build/task13f2-r1-ci/evidence/mac-browse-baseline.jsonl。
 
 Windows R1.0换包任务已派Issue130/PR131/116，Mac发出本轮EXE交叉核值后尚待新实例READY。上面自动出现联系人的观察不能代替双方新包R1.1文字/文件通过；当前点选、连接后B、双向文字及五份文件均NOT_RUN。下一owner Windows执行端直接完成本轮固定包核验/正常换包并回当前IPv4/PID/path/hash/唯一端口/新空receive/公开指纹/session及日志；Mac收后继续点选联系人、原信任流程及即时用例ACK。用户现在不用手填IP或重传D9文件。
+
+## R1.1 点选连接后基线（2026-12-02）
+
+Windows新实例READY已收[Issue130回执](https://github.com/Tinkerzyx/Lan_Trans/issues/130#issuecomment-7344892799)：PID19416、192.168.1.3、固定新EXE hashcbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b、唯一TCP/UDP2425、新receive空、sessiona5aa9726-60bf-4809-81e2-91a52694bcef。Mac从自动列表点选Max-Laptop，没有手填IP；公开指纹与本轮Windows回执及此前已确认的key相同。工具在接受动作前提示用户更改了窗口，重新读取时已连接/身份确认；未重复点击。
+
+Mac实际读取连接后B：原核state3、admitted40/dropped0、文件请求暂无、日志ok/当前memory_evicted0；UI文件入口可用。UI generation2，原核新core generation1，两者不同不混写；进程9260/session5EA3501D-B25D-419F-87DF-BBDA7322CFC5不变。脱敏本轮B存build/task13f2-r1-ci/evidence/mac-connected-B.jsonl（首次保存sequence1..16）；导出混有跨启动旧session，不把旧记录或旧累计当本轮。
+
+已派 `Tinkerzyx/Lan_Trans::13F2-R1.1::TEXT-ACK-REQUEST` 至[Issue130](https://github.com/Tinkerzyx/Lan_Trans/issues/130#issuecomment-7345491180)及[PR132](https://github.com/Tinkerzyx/Lan_Trans/pull/132#issuecomment-7345491800)，等待Windows本用例即时观察ACK后一次固定文字往返。当前双向文字及固定文件尚未由agent执行，不能预填通过；自动发现→点选→正常连接为已观察。
+
+后续执行调整：文字没有附件的120秒保存限制，且本轮收发已经用户授权；等待观察ACK后仍未收到时，Mac通过真实GUI仅发送一次固定测试文字，界面已显示“送达”并清空草稿。此为Mac→Windows单方向送达观察；Windows固定回信及完整双向核验待补。已明确交Windows核现有收件一次、不要求重发，并只回固定文字一次。文件仍严格待即时保存ACK后再发；未发送任何文件。
