@@ -1,0 +1,62 @@
+{
+  "runtimeHead": "3f903932ddbcabd0eec210516004dea10f5c78d7",
+  "buildOrigin": "local reviewed UI incremental package; not a new CI artifact",
+  "executableBytes": 3502144,
+  "executableSha256": "3d524be76d6091d1e2dcadf6bc524660d2a3ebe63631c2a8e47a761d8b5dbdbe",
+  "directory": [
+    {
+      "path": "zero.bin",
+      "type": "file",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "嵌套",
+      "type": "directory"
+    },
+    {
+      "path": "嵌套/empty",
+      "type": "directory"
+    },
+    {
+      "path": "嵌套/中文17.bin",
+      "type": "file",
+      "bytes": 17,
+      "sha256": "3e5718fea51a8f3f5baca61c77afab473c1810f8b9db330273b4011ce92c787e"
+    }
+  ],
+  "images": [
+    {
+      "name": "source.bmp",
+      "bytes": 24714,
+      "sha256": "ea71c9e916f1377cf2820ae027975503d5ebc705adba3abea09c6ee199685849"
+    },
+    {
+      "name": "source.gif",
+      "bytes": 250,
+      "sha256": "7cb1fb884953654c011a7c362000443471f75b8526002c3a2d0699e394cf11f8"
+    },
+    {
+      "name": "source.jpg",
+      "bytes": 1756,
+      "sha256": "399153c2f54721acf4e1d7edbb4732c99d9afd3f46a0a67740b64b130bfad736"
+    },
+    {
+      "name": "source.png",
+      "bytes": 478,
+      "sha256": "70784cec87a89e1977746ba3223ed52442446a717bbca1ceb6b0844bce8b8f96"
+    }
+  ],
+  "macPID": 13381,
+  "uiChecks": {
+    "automaticContact": "PASS_OBSERVED",
+    "plusOpensDialog": "PASS_OBSERVED",
+    "emptySubmitDisabled": "PASS_OBSERVED",
+    "editThenCancel": "PASS_OBSERVED",
+    "reopenEmpty": "PASS_OBSERVED",
+    "draftBlocksSubmitWithAddress": "PASS_OBSERVED",
+    "cancelPreservesDraft": "PASS_OBSERVED",
+    "manualSubmit": "NOT_RUN_WAIT_CURRENT_WINDOWS_READY",
+    "busyTransferGuard": "NOT_RUN"
+  }
+}

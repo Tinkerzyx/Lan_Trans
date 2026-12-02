@@ -1830,3 +1830,11 @@ Mac真实GUI点在线自动联系人（从未输入IP），正常关闭浏览cor
 用户自行测试后明确双方文字/文件仍成功，已更新progress.json为用户现场成功；具体固定样本/源目标hash覆盖未由此推断，不再要求重复旧固定文字或旧两份文件。用户要求左栏以联系人为主、手动IP改小加号弹窗。新分支codex/task-013e2b6-contact-sidebar基于资料15ed9bbcb1ef913595e6354970e7430842f52621；仅改SwiftUI：联系人标题右侧＋打开独立IP弹窗，取消不改model.ip，提交才沿原connectManually；附件忙/非空草稿继续阻止连接并在弹窗提示。去掉发现模式重复“当前设备”卡片，选中标记留在联系人行，自动发现仍默认。未改原核/网络/身份/传输逻辑，版本不变。
 
 本地bash tools/check-original-core-window.sh退出0（/tmp/contact-sidebar-window.log），实际看离线渲染图确认联系人/小加号/列表布局；bash tools/build-macos-original-core-app.sh default及PackageTests执行结果见提交回执（/tmp/contact-sidebar-build.log、/tmp/contact-sidebar-package.log）。未替换当前用户运行实例，不称新弹窗真机已测；新本地包build/macos-app/LanTrans.app。UI小改不为此逐项重跑双端CI；交Windows定向审阅后随下一集中包现场看加号/取消/添加及自动列表。3用户tests/files不stage，不合并关闭发行。
+
+### R2 新侧栏真机与目录/图片准备（2026-12-02）
+
+用户说审阅已过继续测试。已读Windows review6151424667/130#7346535823/116#7346538573，完整3f903932ddbcabd0eec210516004dea10f5c78d7定向ACCEPTED，无阻塞项；本小UI增量不要求另跑双端CI，不能借PR131云端结果称新UI SHA已云端通过。生产源码相对HEAD无差异，已核本地正常包签名及此前PackageTests通过，复制到固定build/task13f2-r2-ui/LanTrans.app，EXE3502144/hash3d524be76d6091d1e2dcadf6bc524660d2a3ebe63631c2a8e47a761d8b5dbdbe。这是本地已审UI增量包，不是新同批云端artifact；Windows生产源和引擎没有变化。
+
+CUA旧9260窗口草稿空、旧传输均终态，实际已见固定文字送达/反向文字及2664发送/258005保存，未读文件内容。正常CmdQ并核进程退出/2425无owner，启动新固定app PID13381。真机已观察自动发现Max-Laptop、联系人栏小＋打开弹窗、空地址提交禁用；输入文档测试地址192.0.2.10后取消，回自动列表未连接该地址，重新打开为空；构造未发送合成草稿后输入地址，显示草稿提示且提交仍禁用，取消保留草稿，随后仅清理本次合成草稿。没有发送或接受新公钥；手动提交/活动附件忙保护现场仍NOT_RUN。已按每段CUA结果发完成标记。
+
+目录合成样本build/task13f2-r2-ui/send/目录 资料包含zero.bin、嵌套/中文17.bin、嵌套/empty空目录，文件hash复用原fixture；四格式图片复制tests/fixtures/task13f/source.*，逐实际hash记录，receive新空。材料及UI检查见docs/references/task-013f2-r2-ui.json。不重复已成功用户文件；下一Windows核当前实例/hash/IP/公开指纹及空目录，保持现有已审Windows引擎包，无需为Mac纯UI重编Windows；回目录单次接收即时ACK，Mac先手动添加实际对端核流程，再一棵目录/落盘树hash；随后反向目录、四图片和取消恢复。未发新目录/图片、未重跑CI、不合并关闭发行，3项用户tests/files未stage。
