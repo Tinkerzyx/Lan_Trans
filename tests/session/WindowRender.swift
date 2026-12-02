@@ -22,6 +22,22 @@ final class WindowFixture: SessionClient {
   if let icon=NSImage(contentsOfFile:"build/macos-original-core-app/LanTrans.app/Contents/Resources/LanTrans.icns") { app.applicationIconImage=icon }
   stage("activation-policy")
   app.setActivationPolicy(.prohibited)
+  // Exercise the real composer without connecting a production transport.
+  let editor = MessageComposer.Editor()
+  var sends = 0
+  editor.sendMessage = { sends += 1 }
+  func press(_ flags: NSEvent.ModifierFlags, code: UInt16 = 36) {
+   let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: code)!
+   editor.keyDown(with: event)
+  }
+  editor.string = "hello"; editor.setSelectedRange(NSRange(location: 5, length: 0))
+  press([]); precondition(sends == 1 && editor.string == "hello")
+  press(.control); precondition(sends == 1 && editor.string == "hello\n")
+  press([], code: 76); precondition(sends == 2)
+  editor.setMarkedText("中文", selectedRange: NSRange(location: 2, length: 0), replacementRange: editor.selectedRange())
+  precondition(editor.hasMarkedText()); press([]); precondition(sends == 2)
+  print("PASS composer Enter/keypad send, Ctrl+Enter newline, marked composition does not send")
+  if let icon = NSImage(contentsOfFile: "assets/PresenceSwitch.png") { _ = icon.setName("PresenceSwitch") }
   stage("fixture-model")
   let m = ChatModel(client: WindowFixture());m.ip="192.0.2.10";m.connect()
   m.apply(SessionEvent(generation:1,kind:2,peerID:"fixture-device",name:"Windows 资料电脑"))
@@ -34,6 +50,7 @@ final class WindowFixture: SessionClient {
   m.draft="中文 👋\n界面验证";m.send();m.apply(SessionEvent(generation:1,kind:5,packet:9,request:1,text:m.draft));m.apply(SessionEvent(generation:1,kind:7,packet:9))
   m.apply(SessionEvent(generation:1,kind:6,packet:8,text:"收到，资料稍后发。"))
   precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
+  m.files.append(FileCard(id: 42, generation: 1, name: "text.txt", total: 49, completed: 0, state: 1, outgoing: true, failure: 0))
   stage("hosting-view")
   let view = NSHostingView(rootView: ChatWindow(model:m));view.frame=NSRect(x:0,y:0,width:1040,height:720)
   stage("window-create")

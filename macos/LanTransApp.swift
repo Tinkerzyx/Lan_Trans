@@ -45,6 +45,13 @@ struct ChatWindow: View {
     @ObservedObject var model: ChatModel
     @State private var showManualAddress = false
     @State private var manualAddress = ""
+    @State private var targetingAttachment = false
+    private func bubbleFill(_ outgoing: Bool) -> Color {
+        Color(red: 24.0 / 255, green: 62.0 / 255, blue: 118.0 / 255, opacity: 1)
+    }
+    private func bubbleBorder(_ outgoing: Bool) -> Color {
+        Color.white.opacity(outgoing ? 0.14 : 0.10)
+    }
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
@@ -53,10 +60,21 @@ struct ChatWindow: View {
                     VStack(alignment: .leading) { Text("LanTrans").font(.title2.bold()); Text("局域网加密聊天").font(.caption).foregroundColor(.secondary) }
                     Spacer(minLength: 0)
                     if model.supportsDiscovery {
-                        Picker("状态", selection: Binding(get: { model.visible }, set: { model.setVisible($0) })) {
-                            Text("在线").tag(true)
-                            Text("隐身").tag(false)
-                        }.labelsHidden().frame(width: 72).disabled(model.changingVisibility).accessibilityIdentifier("visibility")
+                        Button { model.setVisible(!model.visible) } label: {
+                            HStack(spacing: 6) {
+                                Text(model.visible ? "在线" : "隐身").font(.system(size: 12, weight: .medium))
+                                Image(nsImage: NSImage(named: "PresenceSwitch") ?? NSImage())
+                                    .renderingMode(.template).resizable().scaledToFit()
+                                    .frame(width: 13, height: 13)
+                            }
+                            .foregroundColor(model.visible ? Color.accentColor : .secondary)
+                            .padding(.horizontal, 9).padding(.vertical, 6)
+                            .background(Color.primary.opacity(0.04)).cornerRadius(7)
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain).disabled(model.changingVisibility)
+                            .help(model.visible ? "切换为隐身" : "切换为在线")
+                            .accessibilityLabel(model.visible ? "在线，点击切换为隐身" : "隐身，点击切换为在线")
+                            .accessibilityIdentifier("visibility")
                     }
                 }
                 Divider()
@@ -68,7 +86,6 @@ struct ChatWindow: View {
                             .buttonStyle(.borderless).help("通过 IP 手动添加联系人")
                             .accessibilityLabel("手动添加联系人").accessibilityIdentifier("add-contact")
                     }
-                    Text("自动发现同一局域网的 LanTrans").font(.caption).foregroundColor(.secondary)
                 } else {
                     Text("连接设备").font(.headline)
                     TextField("例如 192.168.1.10", text: $model.ip).textFieldStyle(.roundedBorder).disabled(model.active).accessibilityIdentifier("target-ip")
@@ -79,8 +96,8 @@ struct ChatWindow: View {
                 }
                 if !model.supportsDiscovery {
                     HStack { Circle().fill(model.ready ? Color.green : model.active ? Color.orange : Color.secondary).frame(width: 7, height: 7); Text(model.status).font(.callout) }
-                } else if !model.visible { Text("隐身中 · 仍可发现局域网联系人").font(.caption).foregroundColor(.secondary) }
-                Divider()
+                    Divider()
+                }
                 if !model.supportsDiscovery {
                 Text("当前设备").font(.caption).foregroundColor(.secondary)
                 if let contact = model.contact {
@@ -91,7 +108,6 @@ struct ChatWindow: View {
                 } else { Text(model.supportsDiscovery ? "从下方选择在线联系人" : "连接后显示实际发现的设备").font(.callout).foregroundColor(.secondary) }
                 }
 #if LANTRANS_ORIGINAL_CORE
-                Text("附近设备").font(.caption).foregroundColor(.secondary)
                 if model.discoveredContacts.isEmpty { Text("正在寻找同一局域网中的 LanTrans…").font(.caption).foregroundColor(.secondary) }
                 ScrollView { VStack(alignment: .leading, spacing: 8) { ForEach(model.discoveredContacts) { row in
                     Button { model.selectContact(row) } label: {
@@ -102,7 +118,6 @@ struct ChatWindow: View {
                                 Text(row.online ? (row.away ? "离开" : "在线") : "离线").font(.caption2).foregroundColor(.secondary)
                             }
                             Spacer(minLength: 0)
-                            if model.contact?.id == row.id { Image(systemName: "checkmark").foregroundColor(.accentColor) }
                         }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
                     }.buttonStyle(.plain).disabled(!row.online || !model.canSelectContact).accessibilityIdentifier("contact-" + row.id)
                 } } }.frame(maxHeight: .infinity)
@@ -127,27 +142,39 @@ struct ChatWindow: View {
                             LazyVStack(spacing: 16) { ForEach(model.messages) { message in
                                 HStack { if message.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
-                                        Text(message.text).textSelection(.enabled).padding(12).foregroundColor(message.outgoing ? .white : .primary).background(message.outgoing ? Color.accentColor : Color(nsColor: .controlBackgroundColor)).cornerRadius(12)
+                                        Text(message.text).textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 10)
+                                            .foregroundColor(.white).background(bubbleFill(message.outgoing))
+                                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                                            .overlay(RoundedRectangle(cornerRadius: 10).stroke(bubbleBorder(message.outgoing), lineWidth: 1))
                                         HStack(spacing: 7) { Text(message.date, style: .time); if !message.delivery.isEmpty { Text(message.delivery) } }.font(.caption2).foregroundColor(.secondary)
                                     }
                                     if !message.outgoing { Spacer(minLength: 65) }
                                 }.id(message.id)
                             }
                                 ForEach(model.files) { file in
+                                    HStack {
+                                    if file.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: .leading, spacing: 8) {
-                                        Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).textSelection(.enabled)
-                                        Text("\(file.image ? "图片 · " : "")\(file.outgoing ? "发送" : "接收") · \(file.total) 字节 · \(file.label)").font(.caption).foregroundColor(.secondary)
+                                        Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(.white).textSelection(.enabled)
+                                        Text("\(file.image ? "图片 · " : "")\(file.outgoing ? "发送" : "接收") · \(file.total) 字节 · \(file.label)").font(.caption).foregroundColor(.white.opacity(0.75))
                                         if let preview = model.previews[file.previewKey] {
-                                            Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit().frame(maxWidth: 240, maxHeight: 180).accessibilityLabel("图片缩略图")
+                                            Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit()
+                                                .frame(width: min(240, CGFloat(preview.thumbnail.width) * min(1, 180 / CGFloat(max(1, preview.thumbnail.height)))),
+                                                       height: min(180, CGFloat(preview.thumbnail.height) * min(1, 240 / CGFloat(max(1, preview.thumbnail.width)))))
+                                                .accessibilityLabel("图片缩略图")
                                             Button("查看预览") { model.expandedPreview = preview }
                                         }
-                                        if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.secondary) }
-                                        if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))); Text("\(file.completed) / \(file.total) 字节").font(.caption2) }
+                                        if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.white.opacity(0.75)) }
+                                        if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))).frame(width: 180); Text("\(file.completed) / \(file.total) 字节").font(.caption2).foregroundColor(.white.opacity(0.75)) }
                                         HStack {
                                             if file.state == 2 && model.ready { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
                                             if file.active && file.state != 2 && model.ready { Button("取消传输") { model.fileAction(3, card: file) } }
                                         }
-                                    }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color.accentColor.opacity(0.06)).cornerRadius(10).id("file-\(file.id)")
+                                    }.frame(maxWidth: 352, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(14)
+                                        .background(bubbleFill(file.outgoing)).clipShape(RoundedRectangle(cornerRadius: 10))
+                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(bubbleBorder(file.outgoing), lineWidth: 1))
+                                    if !file.outgoing { Spacer(minLength: 65) }
+                                    }.frame(maxWidth: .infinity, alignment: file.outgoing ? .trailing : .leading).id("file-\(file.id)")
                                 }
                             }.padding(20)
                         }.onChange(of: model.files.count) { _ in if let id = model.files.last?.id { proxy.scrollTo("file-\(id)", anchor: .bottom) } }.onChange(of: model.messages.count) { _ in if let id = model.messages.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
@@ -155,13 +182,25 @@ struct ChatWindow: View {
                 }
                 Divider()
                 VStack(spacing: 10) {
-                    TextEditor(text: $model.draft).font(.body).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
-                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "回车换行 · 点击发送").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                    MessageComposer(text: $model.draft, send: { model.send() }, dropFiles: dropURLs).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
+                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "Enter 发送 · Ctrl＋Enter 换行").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
                 if let notice = model.fileContextNotice { Text(notice).font(.caption).foregroundColor(.orange) }
                 Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "每次传输一份附件；可继续文字聊天" : (model.canOfferImage ? "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件" : (model.canOfferDirectory ? "文件/文件夹 ≤64 GiB · 不覆盖现存目标" : "普通文件 ≤64 GiB · 不覆盖现存文件"))).font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
+                .onDrop(of: [UTType.fileURL.identifier], isTargeted: $targetingAttachment, perform: dropProviders)
+                .overlay(Group {
+                    if targetingAttachment {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.10))
+                            RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [7]))
+                            Text(model.canOfferFile ? "松开发送文件或文件夹" : "请先连接联系人并完成当前传输")
+                                .padding(14).background(Color(nsColor: .windowBackgroundColor)).cornerRadius(9)
+                        }.padding(8).allowsHitTesting(false)
+                    }
+                })
         }
+        .background(InitialWindowFocus())
         .sheet(item: $model.trustOffer) { offer in TrustDialog(offer: offer) { accept in model.confirm(offer, accept: accept) }.onDisappear { model.confirm(offer, accept: false) } }
         .sheet(isPresented: $showManualAddress) {
             VStack(alignment: .leading, spacing: 16) {
@@ -191,6 +230,36 @@ struct ChatWindow: View {
             }.padding(24).frame(width: 560)
         }
         .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("包含传输阶段、错误码和能力编号，不含身份、密钥或文件内容。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
+    }
+    private func dropProviders(_ providers: [NSItemProvider]) -> Bool {
+        guard providers.count == 1 else { model.error = "每次请拖入一份文件或一个文件夹。"; return false }
+        guard let source = model.captureFileSource() else { model.error = "请先连接联系人并完成当前传输，再拖入附件。"; return false }
+        providers[0].loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+            let url: URL?
+            if let data = item as? Data { url = URL(dataRepresentation: data, relativeTo: nil) }
+            else if let value = item as? URL { url = value }
+            else { url = nil }
+            DispatchQueue.main.async {
+                guard let url else { model.error = "无法读取拖入的文件，请重试。"; return }
+                sendDroppedURL(url, source: source)
+            }
+        }
+        return true
+    }
+    private func dropURLs(_ urls: [URL]) -> Bool {
+        guard urls.count == 1 else { model.error = "每次请拖入一份文件或一个文件夹。"; return false }
+        guard let source = model.captureFileSource() else { model.error = "请先连接联系人并完成当前传输，再拖入附件。"; return false }
+        sendDroppedURL(urls[0], source: source)
+        return true
+    }
+    private func sendDroppedURL(_ url: URL, source: FileSourceBinding) {
+        // The asynchronous provider must still belong to the selected peer/context.
+        guard model.captureFileSource() == source else { return }
+        guard url.isFileURL else { model.error = "请拖入本机的文件或文件夹。"; return }
+        var directory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) else { model.error = "拖入的文件不存在或无法访问。"; return }
+        guard !directory.boolValue || model.canOfferDirectory else { model.error = "当前连接不支持发送文件夹。"; return }
+        model.offerSelectedFile(url.path, source: source)
     }
     private func chooseFile() {
         guard let source = model.captureFileSource() else { return }
@@ -228,5 +297,97 @@ struct TrustDialog: View {
             Text(offer.fingerprint).font(.system(.body, design: .monospaced)).textSelection(.enabled).padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Color(nsColor: .controlBackgroundColor)).cornerRadius(8)
             HStack { Button("复制指纹") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(offer.fingerprint, forType: .string) }; Spacer(); Button("拒绝") { answer(false) }.keyboardShortcut(.cancelAction); Button("核对一致并接受") { answer(true) }.accessibilityIdentifier("accept-trust") }
         }.padding(26).frame(width: 560).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+// Clear only the initial automatic responder; later user clicks keep normal focus.
+private struct InitialWindowFocus: NSViewRepresentable {
+    final class FocusView: NSView {
+        private var initialized = false
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard !initialized, let window = window else { return }
+            initialized = true
+            window.initialFirstResponder = nil
+            DispatchQueue.main.async { [weak window] in
+                window?.makeFirstResponder(window)
+            }
+        }
+    }
+    func makeNSView(context: Context) -> FocusView { FocusView() }
+    func updateNSView(_ nsView: FocusView, context: Context) {}
+}
+
+struct MessageComposer: NSViewRepresentable {
+    @Binding var text: String
+    let send: () -> Void
+    let dropFiles: ([URL]) -> Bool
+    final class Editor: NSTextView {
+        var sendMessage: (() -> Void)?
+        var dropFiles: (([URL]) -> Bool)?
+        private func fileURLs(_ sender: NSDraggingInfo) -> [URL]? {
+            sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
+        }
+        override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+            if let urls = fileURLs(sender), !urls.isEmpty { return .copy }
+            return super.draggingEntered(sender)
+        }
+        override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+        override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+            if let urls = fileURLs(sender), !urls.isEmpty { return dropFiles?(urls) ?? false }
+            return super.performDragOperation(sender)
+        }
+        override func keyDown(with event: NSEvent) {
+            guard event.keyCode == 36 || event.keyCode == 76 else {
+                super.keyDown(with: event); return
+            }
+            // Let the input method consume Return while choosing/composing text.
+            guard !hasMarkedText() else { super.keyDown(with: event); return }
+            if event.modifierFlags.contains(.control) {
+                insertText("\n", replacementRange: selectedRange())
+            } else {
+                sendMessage?()
+            }
+        }
+    }
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: MessageComposer
+        init(_ parent: MessageComposer) { self.parent = parent }
+        func textDidChange(_ notification: Notification) {
+            guard let editor = notification.object as? NSTextView else { return }
+            parent.text = editor.string
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.drawsBackground = false
+        let editor = Editor()
+        editor.isRichText = false
+        editor.font = .systemFont(ofSize: NSFont.systemFontSize)
+        editor.textColor = .textColor
+        editor.drawsBackground = false
+        editor.isVerticallyResizable = true
+        editor.isHorizontallyResizable = false
+        editor.autoresizingMask = [.width]
+        editor.textContainer?.widthTracksTextView = true
+        editor.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
+        editor.textContainerInset = NSSize(width: 3, height: 3)
+        editor.delegate = context.coordinator
+        editor.string = text
+        editor.sendMessage = send
+        editor.dropFiles = dropFiles
+        editor.setAccessibilityIdentifier("message-draft")
+        editor.registerForDraggedTypes([.fileURL])
+        scroll.documentView = editor
+        return scroll
+    }
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        guard let editor = scroll.documentView as? Editor else { return }
+        editor.sendMessage = send
+        editor.dropFiles = dropFiles
+        if editor.string != text && !editor.hasMarkedText() { editor.string = text }
     }
 }

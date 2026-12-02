@@ -1872,3 +1872,9 @@ GitHub PR135/136当前mergeable=true/clean，PR136可合入其目标PR135开发�
 下一owner Mac固定同次成功CI双方实际包/hash/单次状态测试卡，再交Windows换新实例READY；双机在线→隐身→在线、绿点/历史、隐身继续发现、公钥/已有消息不复活及Mac自动密钥/同key重连仍NOT_RUN。反馈Issue134/PR136并汇总116，不沿旧READY、不重复成功用户文件、不清缓存或身份。本地独立资料分支codex/review-pr136-merge-readiness基于已审Windows head，三项用户tests/files修改保留未stage，PR135/136原head均不移动，无版本增加。
 
 Mac PR136正式回执 review6155474978（https://github.com/Tinkerzyx/Lan_Trans/pull/136#pullrequestreview-6155474978）已发布，COMMENTED/正文ACCEPTED，绑定最终完整7a727034510a17a96d191617d87a757ad87f5a1d。资料提交与Issue134/116同步位置见GitHub随后回执。
+
+### 13E2B8 本地界面批次上传与融合（2026-12-03）
+
+用户已确认本地连续修改并明确要求“推云端双端构建和代码融合”，此次允许上传并推进汇总合并；不属于正式发行。分支 codex/task-013e2b8-ui-integration，基于 Windows已审7a727034...及资料211641b...。增量联系人精简/用户原图状态按钮/初始无焦点/左右气泡及#183E76不透明白字/内容收缩附件/Enter发送Ctrl换行及IME marked text保护/文件目录拖放同一原发送路径和异步binding复核，详见 tasks/task-013e2b8-ui-integration.md。
+
+各本地版本 build-macos-original-core-app.sh default、check-original-core-window.sh、PackageTests.py 和 diff --check通过；最终 WindowRender 加真实原生输入组件键盘检查和 text.txt49字节等待卡，初NSImage.name属性编译错误已修为setName，最终日志/tmp/ui-batch-final-render.log，旧错误不算PASS。原用户三项tests/files未stage，不把这些修改的本地结果借作云端fixture。没有新网络协议、生产身份开关或版本增加。按本次用户授权用一份指向main的汇总PR，集中一次精确最终SHA双端CI并交Windows审；通过后整合main，不逐历史子PR重测，不发行或冒称新实体矩阵通过。完整SHA/Issue/PR/CI在发布回执补充。
