@@ -1956,3 +1956,13 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 进一步定位生产producer::next原来每次仅取原formatter的一次write：每文件header/小body各成一个tiny队列块，Engine每轮定时/加密/send带来大量调度，CI5000文件超过90秒。修复producer仅合并“已经排队”的连续块，最多32768bytes，不等待填满、不改变原始任何协议字节/条目/顺序/EOF，不改1MiB队列或正文统计；避免逐几字节调度。保留本轮90秒期限，不再继续调大。增加确定性预排至少128个file header后next必须>1024且<=32768的检查，旧one-chunk版本会失败；54000实际producer→sink和独立base64/hex逐字节回归继续验证分块变化不改变wire。
 
 小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。
+
+### R4 Windows回执独立核验与实际Mac parser重放（2026-12-03）
+
+已拉Windows7373648229绑定新offer1796289063/request958775654，sender done731000552/total2271714410/error1，ring覆盖18890，不能把缺失socket记录当无事件。当前扫描自然序第21748文件结束恰Mac done722446776；后续合法目录/1208bytes文件与首junction（累计722449143）相差2367bytes，现场原TCP序列未保留，不称已唯一定位现场触发头。
+
+独立静态核Windows core/AttachmentSource.h::Resolve确将reparse target目录物理nFileSize复制进fdata，MakeDirHeader未归零即编码；Mac adapter在type!=1&&size拒绝。这是确定发送端兼容缺陷。真实Mac adapter+Stream的匿名合成重放测试tests/ipmsg-core/DirectoryR4MetadataTests.cpp已实际执行：11ASCII目录名size0→OK；28ASCII名1208bytes文件→OK且完整树完成；相同目录size81920→adapter ARGUMENT(1)，Stream error13，与本次类别一致。未读取/传真实文件内容或路径，不是现场TCP头捕获。
+
+另已独立核mainwinfile.cpp SendDirFile局部BOOL find每调用FALSE，FS_TRANSINFO部分header续发完后用该局部值选择FS_NEXTINFO，可漏进入目录/文件正文；是静态确定缺陷，但本次无部分send计数，不能据此唯一归因。两项由Windows owner修复：目录header归零（整树FS总量保持）及持久化header续发后的正确状态，分别补真实MakeDirHeader/强制部分发送回归。Mac不放宽type2非零body大小校验，不过滤用户目录。
+
+实际命令：xcrun clang++ -arch arm64 -std=c++17 -mmacosx-version-min=12.0 -I platform/macos/ipmsg-core tests/ipmsg-core/DirectoryR4MetadataTests.cpp -Wl,-ObjC build/ipmsg-core/libLanTransIPCore.a -framework Cocoa -framework Security -framework SystemConfiguration -framework IOKit -o build/ipmsg-core/r4-metadata-replay；运行exit0，以上两正例一负例全部断言通过；git diff --check通过。分支codex/task143-r4-metadata-replay只保存测试与交接，不改生产、不跑新CI、不换包/重传/清缓存。原工作区三项用户tests/files仍未stage。下一Windows最小修复/合成回归后给完整SHA，Mac复审并核新组合，再安排一次实机，不让用户反复试错。
