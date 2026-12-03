@@ -20,6 +20,7 @@ try {
         $testExit = $LASTEXITCODE
         if ($testExit) { throw "Regression failed: $test (exit $testExit)" }
     }
+    & "$root\tests\export-directory-stream.ps1" -Python $Python
     & "$root\tests\file-pair.ps1"
     $previousPeer = $env:LANTRANS_PEER_ENGINE_PATH
     $env:LANTRANS_PEER_ENGINE_PATH = "$root\build\print-peer\LanTrans.PrintPeer.dll"

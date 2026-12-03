@@ -14,6 +14,7 @@
     <DirectoryExclude Condition="'$(DirectoryStreamReference)'=='true'">$(Upstream)src\mainwin.cpp</DirectoryExclude>
   </PropertyGroup>
   <ItemDefinitionGroup>
+    <ClCompile Condition="'$(DirectoryStreamReference)'=='true'"><PreprocessorDefinitions>LANTRANS_DIRECTORY_HEADER_TEST;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
     <ClCompile><Optimization>MaxSpeed</Optimization><RuntimeLibrary>MultiThreaded</RuntimeLibrary><ExceptionHandling>Sync</ExceptionHandling><MultiProcessorCompilation>true</MultiProcessorCompilation><AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions><PreprocessorDefinitions>LANTRANS_ENGINE_EXPORTS;DISALBE_HOOK;WIN32;NDEBUG;_WINDOWS;_WIN32_WINNT=0x0601;WINVER=0x0601;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
     <Link><SubSystem>Console</SubSystem><AdditionalDependencies>$(Upstream)x64\lib\tlib.lib;$(Upstream)x64\lib\sqlite3.lib;comctl32.lib;crypt32.lib;imm32.lib;iphlpapi.lib;shlwapi.lib;winmm.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies><AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions></Link>
     <ResourceCompile><AdditionalIncludeDirectories>$(Upstream)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ResourceCompile>
