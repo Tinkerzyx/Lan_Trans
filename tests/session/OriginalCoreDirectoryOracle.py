@@ -1,7 +1,8 @@
 """Independent directory receive peer: actual Windows header fixture composition.
 Uses the actual captured Windows SendDirFile tree. Only isolated loopback data.
 """
-import socket,time,os
+import socket,time,os,threading
+from contextlib import contextmanager
 from pathlib import Path
 from OriginalCoreFileOracle import FileOracle
 from ChatPeerTests import LOCAL,open_envelope,parse,Cipher,algorithms,modes
@@ -70,6 +71,21 @@ class DirectoryOracle(FileOracle):
  def close(self):
   if self.connection is not None:self.connection.close()
 
+ @contextmanager
+ def sending_presence(self):
+  # download() blocks the outer UDP pump while reading thousands of entries.
+  # Keep the independent sender test peer online during that bounded operation;
+  # deliberate receive-phase capability withdrawals never enter this helper.
+  stop=threading.Event();errors=[]
+  def announce():
+   while not stop.wait(2):
+    try:self.peer.v1(3|0x03e40000,b'Independent Windows-like peer')
+    except OSError as error:errors.append(error);return
+  worker=threading.Thread(target=announce);worker.start()
+  try:yield
+  finally:stop.set();worker.join()
+  assert not errors,errors
+
  def download(self,offer):
   raw=offer[b'FILE'];colon=raw.index(b':');item=dict(parse(b'IP2:'+raw[:colon]+b':'+raw[colon+1:]+b':Z'))
   name=item[b'FN'].decode()
@@ -80,9 +96,13 @@ class DirectoryOracle(FileOracle):
   body=f"{int(offer[b'PKT'],16):x}:{int(item[b'FI'],16):x}:900000:{key.hex()}:{packet:x}".encode()
   legacy=LegacyFileOracle(self.peer);request=legacy.request(body,packet,0x62,encoding)
   decoder=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).decryptor()
-  with socket.create_connection(self.peer.target,timeout=3) as connection:
+  files={}
+  with self.sending_presence(), socket.create_connection(self.peer.target,timeout=3) as connection:
    connection.settimeout(5);connection.sendall(request)
-   def read(n):return decoder.update(legacy.read(connection,n))
+   def read(n):
+    try:return decoder.update(legacy.read(connection,n))
+    except (AssertionError,OSError) as error:
+     raise AssertionError(f'{name}: stream stopped reading {n} bytes; completed_files={len(files)}') from error
    if 'cancel' in name:
     prefix=read(4);length=int(prefix,16);read(length-4)
     (self.root/'directory-send-started').touch();end=time.monotonic()+5
@@ -91,7 +111,10 @@ class DirectoryOracle(FileOracle):
     while connection.recv(32768):pass
    else:
     stack=[];files={};empty=False
+    header_delay=float(os.environ.get('LANTRANS_TEST_DIRECTORY_HEADER_DELAY','0'))
+    assert 0<=header_delay<=.01
     while True:
+     if header_delay:time.sleep(header_delay)
      prefix=read(4);length=int(prefix,16);assert 8<=length<=8192
      header=(prefix+read(length-4)).decode('utf8').split(':');n,size,kind=header[1],int(header[2],16),int(header[3],16)&255
      if kind==2:

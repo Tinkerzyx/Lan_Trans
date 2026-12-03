@@ -440,7 +440,16 @@ final class BoundFileClient: SessionClient {
     try! Data().write(to:root.appendingPathComponent("zero.bin"))
     try! Data((0..<65537).map {UInt8($0%256)}).write(to:root.appendingPathComponent("multi.bin"))
     model.offerSelectedFile(root.path,source:model.captureFileSource()!)
-    spin { if let c=model.files.first(where:{$0.name==name}) { precondition(c.total==85554) };return model.files.contains {$0.name==name && $0.state==4} }
+    // Thousands of original formatter/body queue turns and filesystem writes
+    // exceed the small-message deadline on hosted runners. Keep exact totals,
+    // terminal failure and byte assertions; only this large operation gets 90s.
+    spin({
+      if let c=model.files.first(where:{$0.name==name}) {
+        precondition(c.total==85554,"large directory \(name) total=\(c.total)")
+        precondition(c.state != 7 && c.state != 6 && c.state != 8,"large directory \(name) state=\(c.state) error=\(c.failure) done=\(c.completed)/\(c.total)")
+      }
+      return model.files.contains {$0.name==name && $0.state==4}
+    },seconds:90)
     let sent=model.files.first {$0.name==name}!;precondition(sent.directory && sent.completed==85554 && sent.total==85554)
   }
   let cancelRoot=fileRoot.appendingPathComponent("outgoing-cancel-folder")

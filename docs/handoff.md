@@ -1938,3 +1938,13 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 下一owner Windows审阅端：按最终汇总PR/完整SHA审本Mac生产差异、FS/unknown/超限错误/源预统计和新增回归，反馈Issue143/汇总PR并抄142/116；与集中同SHA双端CI成功后，Mac固定双方同批包再派一次真实大目录复测。R3.2A历史FAIL保留，新真实大目录/R3.2B/R3.3仍NOT_RUN；不把合成回归扩大为实机PASS。
 
 上述最终顺序命令链已全部exit0：完整原核integration（含新增大目录/unknown、旧单文件/四图片/context恢复），window+attachment-drafts、最终production app构建与PackageTests、diff --check均通过。最终本地无未修失败。新增旧实现边界证明FAIL/new PASS独立完成；三项原用户文件hash再次相等。当前等待最终上传SHA集中双端CI与Windows复审，不称现场真实大目录已修后PASS。
+
+### PR145 macOS CI失败与大目录测试时序修正（2026-12-03）
+
+精确4293369135acd3baacd3fd1abae607fac026fbdc / run47061066869：Windows144096401481 success；Mac144096400797在原核Swift loopback步骤失败，非编译失败。60000 parser、54000 producer→sink、原ABI/加密向量均通过；独立对端在Mac发出目录中read(size)提前EOF。旧harness在子进程已退出时未打印Swift输出，故原云端仅有EOF，不能直接声称已从旧日志证明唯一原因。
+
+同PR仅修测试时序/诊断：大型5000项发送操作仍核固定85554total、完整内容/终态与root，等待改90秒（其他spin仍15秒）；总套件上界420秒。同步download期间独立peer后台每2秒发送原在线presence，finally停止/join，不影响接收阶段故意withdraw；Swift失败退出输出无论已退出/仍运行都保留，oracle报当前目录和已完成文件数。可选测试专用LANTRANS_TEST_DIRECTORY_HEADER_DELAY用于受控慢速对照，不进入生产包/身份/超时，不跳过任何字节或安全断言。
+
+同生产archive、同新诊断oracle、每header延迟0.004秒对照：旧4293369 Swift测试二进制实际exit1并输出integration timeout，随后出现outgoing-hex-folder EOF/已完成1380文件；证明旧15秒等待本身可导致同类EOF，修正后同条件结果见回执。首次定向命令误指定不存在的新metadata文件导致fixture读取失败，改用既有完整套件生成的ui-file-metadata.jsonl后正常继续；不将该本机输入错误混称云端故障。未改生产实现/用户运行实例，不重传用户目录。下一只在本次最终测试修正SHA触发集中验证，旧失败保留，不将旧Windows成功借给新head。
+
+最终受控慢速fixed测试exit0（/tmp/lantrans-pr145-slow-fixed.log），含加密目录base64/hex全部5000文件、固定FS/正文、取消/EOF/context恢复/四图片与原模型终态。原实现old负例exit1、修后fixed正例exit0已由脚本分别断言；Python语法与git diff --check通过。本补丁仅3个tests/session文件+handoff，不修改生产源或降低内容断言，无需重复生产打包；下一同PR145新SHA一次云端验证和Windows复审。
