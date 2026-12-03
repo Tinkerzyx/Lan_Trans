@@ -27,6 +27,9 @@ class TransferJournalTests {
         Check(!reopened.Report().Contains("\"path\""),"unknown memory field rejected");
         reopened.Observe(XElement.Parse("<state><transferDiagnostics dropped='72'><trace sequence='1' category='24' advertised_status='333' command='12585058' path='private' elapsed='99'/></transferDiagnostics></state>"));
         Check(reopened.Report().Contains("\"dropped\":\"72\"")&&reopened.Report().Contains("\"advertised_status\":\"333\"")&&reopened.Report().Contains("\"category\":\"24\"")&&!reopened.Report().Contains("private"),"native whitelist, advertised capability, query and loss counter");Idle(reopened);
+        reopened.Observe(XElement.Parse("<state><transferDiagnostics dropped='0'><trace sequence='2' category='25' io_phase='5' io_inflight='1' io_active_ms='1234' io_recv_idle_ms='2345'/><trace sequence='3' category='26' io_max_ms='3456' io_max_phase='5' io_flush_ms='3456' io_calls='44' io_slow_calls='1'/></transferDiagnostics></state>"));Idle(reopened);
+        var diagnosticsReopened=new TransferJournal(log);Idle(diagnosticsReopened);
+        Check(diagnosticsReopened.Report().Contains("\"io_active_ms\":\"1234\"")&&diagnosticsReopened.Report().Contains("\"io_flush_ms\":\"3456\"")&&diagnosticsReopened.Report().Contains("\"category\":\"26\""),"receiver phase/summary native to disk and reopen");
         string bad=Path.Combine(root,"not-directory");File.WriteAllText(bad,"fixture");var failed=new TransferJournal(bad);Idle(failed);
         failed.Record("action",new Dictionary<string,ulong>{{"operation",2}});Idle(failed);
         Check(failed.Report().Contains("write_failed")&&failed.Report().Contains("\"operation\":\"2\""),"write failure preserves memory and caller");
