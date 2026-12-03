@@ -19,3 +19,9 @@
 - Test-only device identities must remain confined to test builds, never a production runtime override.
 - `build/` is generated output except its checked-in `.ps1` and `.targets` source files. Put new fixtures in `tests/`, not `build/`.
 - Use `tools/check-windows.ps1` for the Windows baseline. `bash tools/check-macos.sh` checks the minimal macOS C++ toolchain; add `--swift` to check Swift/C++ interoperability. Full Xcode is not a prerequisite for the C++ check. These checks do not establish network interoperability or a working Mac client.
+
+# Local acceptance and CI cadence
+
+- Follow the latest local-first process in docs/development.md. Push intermediate branches/PRs for synchronization and review without cloud CI. Do not add ci:full or dispatch full CI for each small change.
+- Build and run focused checks locally, then record two rounds of relevant dual-device interaction testing with exact source SHA and runtime hash before batch integration. Agents may inspect the other platform's unmerged branch directly.
+- Integrate the locally accepted batch into main once; main push performs the single final dual-platform CI. Do not duplicate it with PR full CI. Manual workflow_dispatch is only for an explicitly requested final/environment check. Keep actual-device acceptance and CI results distinct.

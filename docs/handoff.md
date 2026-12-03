@@ -1956,3 +1956,12 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 进一步定位生产producer::next原来每次仅取原formatter的一次write：每文件header/小body各成一个tiny队列块，Engine每轮定时/加密/send带来大量调度，CI5000文件超过90秒。修复producer仅合并“已经排队”的连续块，最多32768bytes，不等待填满、不改变原始任何协议字节/条目/顺序/EOF，不改1MiB队列或正文统计；避免逐几字节调度。保留本轮90秒期限，不再继续调大。增加确定性预排至少128个file header后next必须>1024且<=32768的检查，旧one-chunk版本会失败；54000实际producer→sink和独立base64/hex逐字节回归继续验证分块变化不改变wire。
 
 小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。
+
+
+### 用户更新：本地两轮实机验收与整批一次CI（2026-12-03）
+
+用户明确要求GitHub作为代码管理与融合中心；双方各自分支本地编译/交互测试，允许直接读对方未合分支。每一小步不再触发全量云端，新增功能相关双端实机两轮通过后才整批融合，融合时只做一次CI。已更新AGENTS/development以及ci.yml：去掉pull_request监听和ci:full条件，仅main push/显式手动保留。未来agent不得恢复打标签逐提交CI，也不得因artifact没生成阻塞本地换包测试。
+
+实际查询：main仍f4ec0fcb1367fdba0bbae87e6efa5de9c02b4622；PR147 head2929b34160c0b8c025cc9ab81dcb6f4ad899a192尚open，run47097813361已completed success，没有活动run需要取消。原三项用户tests/files不stage；本次独立main-based codex/local-first-workflow仅改流程/工作流，不混入147/146功能。YAML解析及触发条件断言、diff --check见回执；不跑产品全量。本次策略单独整合用skip-ci避免策略切换本身再消耗全量构建，之后功能批次main push照常一次。
+
+当前功能下一步直接用已有147本地构建包验证目录保存修复与气泡单位/百分比，不能把已有CI success当真实目录成功；保留R5 FAIL。Windows收到新流程后本地编译对应分支、与Mac配合两轮，不再另开/排CI。正式融合待本批实机完成；不因此发布版本或自动清历史任务。
