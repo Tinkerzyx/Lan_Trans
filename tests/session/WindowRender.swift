@@ -50,9 +50,10 @@ final class WindowFixture: SessionClient {
   m.draft="中文 👋\n界面验证";m.send();m.apply(SessionEvent(generation:1,kind:5,packet:9,request:1,text:m.draft));m.apply(SessionEvent(generation:1,kind:7,packet:9))
   m.apply(SessionEvent(generation:1,kind:6,packet:8,text:"收到，资料稍后发。"))
   precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
-  m.files.append(FileCard(id: 42, generation: 1, name: "text.txt", total: 49, completed: 0, state: 1, outgoing: true, failure: 0))
+  m.files.append(FileCard(id: 42, generation: 1, name: "示例资料.zip", total: 2271714410, completed: 986533192, state: 3, outgoing: true, failure: 0))
   stage("hosting-view")
-  let view = NSHostingView(rootView: ChatWindow(model:m));view.frame=NSRect(x:0,y:0,width:1040,height:720)
+  let theme: ColorScheme = CommandLine.arguments.contains("--light") ? .light : .dark
+  let view = NSHostingView(rootView: ChatWindow(model:m).environment(\.colorScheme, theme));view.frame=NSRect(x:0,y:0,width:1040,height:720)
   stage("window-create")
   let window=NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false);window.isReleasedWhenClosed=false;window.contentView=view
   stage("layout")

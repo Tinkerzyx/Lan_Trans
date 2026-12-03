@@ -1,4 +1,4 @@
-﻿static char *recvdlg_id = 
+static char *recvdlg_id = 
 	"@(#)Copyright (C) H.Shirouzu 1996-2017   recvdlg.cpp	Ver4.60";
 /* ========================================================================
 	Project  Name			: IP Messenger for Win32
@@ -1471,6 +1471,7 @@ bool TRecvDlg::StartRecvFile(void)
 	msgMng->ConnectDone(hWnd, fileObj->conInfo);
 	uint32_t suite=0;if(encryptHost){const char *body=strchr(tcpbuf.s(),':');for(int i=0;body&&i<4;i++)body=strchr(body+1,':');if(body)suite=strtoul(body+1,NULL,16);}
     fileRequestCommand=cmd;fileRequestSuite=suite;
+    receiveIo=lt_transfer::NewReceiveIo(msg.packetNo,pkt_no,cmd,suite,fileObj->fileInfo->Size());
 	lt_transfer::Record(lt_transfer::RequestBuilt,msg.packetNo,pkt_no,cmd,suite,host?host->hostStatus:0,host?host->pubKey.Capa():0,0,host?host->pubKey.Capa():0);
 
 //fileObj->offset = fileObj->woffset = OFFSET;
@@ -1556,9 +1557,10 @@ UINT WINAPI TRecvDlg::RecvFileThread(void *_recvDlg)
 
 	int waitCnt=0;
 	for (; waitCnt < 120 && fileObj->hThread; waitCnt++) {
+		if(recvDlg->receiveIo)recvDlg->receiveIo->progress(fileObj->totalTrans+(fileObj->status==FS_TRANSFILE?fileObj->offset:0));
 		timeval	tv =  { 1, 0 };
 		int		sock_ret;
-		if ((sock_ret = ::select((int)fileObj->conInfo->sd + 1, &rfd, NULL, NULL, &tv)) > 0) {
+		if ((sock_ret = lt_transfer::IoCall(recvDlg->receiveIo,lt_transfer::IoWait,[&]{return ::select((int)fileObj->conInfo->sd + 1, &rfd, NULL, NULL, &tv);})) > 0) {
 			waitCnt = 0;
 			if (!(recvDlg->*RecvFileFunc)()) {
 				break;
@@ -1607,9 +1609,9 @@ bool TRecvDlg::CloseRecvFile(bool setAttr)
 	else if (fileObj->hFile != INVALID_HANDLE_VALUE) {
 		if (setAttr) {
 			LARGE_INTEGER size;
-			if (!GetFileSizeEx(fileObj->hFile, &size) || size.QuadPart != fileObj->curFileInfo.Size()) {
+			if (!lt_transfer::IoCall(receiveIo,lt_transfer::IoMetadataSize,[&]{return GetFileSizeEx(fileObj->hFile, &size);}) || size.QuadPart != fileObj->curFileInfo.Size()) {
 				SetTransferError("接收文件的实际大小与传输内容不一致"); saved = false;
-			} else if (!FlushFileBuffers(fileObj->hFile)) {
+			} else if (!lt_transfer::IoCall(receiveIo,lt_transfer::IoFlush,[&]{return FlushFileBuffers(fileObj->hFile);})) {
 				SetTransferError("无法将接收文件写入磁盘", GetLastError()); saved = false;
 			}
 		}
@@ -1619,7 +1621,7 @@ bool TRecvDlg::CloseRecvFile(bool setAttr)
 #if 1	// 暫定処置（protocol format 変更の可能性）
 			if (fileObj->isDir || (fileObj->curFileInfo.Mtime() & 0xffffff00))
 #endif
-				::SetFileTime(fileObj->hFile, NULL, &ft, &ft);
+				lt_transfer::IoCall(receiveIo,lt_transfer::IoMetadataTime,[&]{return ::SetFileTime(fileObj->hFile, NULL, &ft, &ft);});
 		}
 		fileObj->totalTrans += fileObj->offset;
 		fileObj->curTrans += fileObj->offset;
@@ -1632,7 +1634,7 @@ bool TRecvDlg::CloseRecvFile(bool setAttr)
 			autoSavedSize += fileObj->offset;
 		}
 
-		if (!::CloseHandle(fileObj->hFile)) { SetTransferError("无法完成接收文件的保存", GetLastError()); saved = false; }
+		if (!lt_transfer::IoCall(receiveIo,lt_transfer::IoClose,[&]{return ::CloseHandle(fileObj->hFile);})) { SetTransferError("无法完成接收文件的保存", GetLastError()); saved = false; }
 		fileObj->hFile = INVALID_HANDLE_VALUE;
 	}
 	return saved;
@@ -1705,11 +1707,12 @@ bool TRecvDlg::RecvDirFile(void)
 	if (fileObj->status == FS_DIRFILESTART || fileObj->status == FS_TRANSINFO) {
 		int		size;
 		if (fileObj->infoLen == 0) {
-			if ((size = ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
-								PEEK_SIZE - (int)fileObj->offset, 0)) <= 0) {
+			if ((size = lt_transfer::IoCall(receiveIo,lt_transfer::IoRecv,[&]{return ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
+								PEEK_SIZE - (int)fileObj->offset, 0);})) <= 0) {
 				lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 				return	false;
 			}
+			if(receiveIo)receiveIo->received(fileObj->totalTrans);
 			if (fileObj->aes.IsKeySet()) {
 				fileObj->aes.DecryptCTR((const BYTE *)fileObj->info + (int)fileObj->offset,
 										  (BYTE *)fileObj->info + (int)fileObj->offset, size);
@@ -1725,8 +1728,8 @@ bool TRecvDlg::RecvDirFile(void)
 			}
 		}
 		if (fileObj->offset < fileObj->infoLen) {
-			if ((size = ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
-								fileObj->infoLen - (int)fileObj->offset, 0)) <= 0) {
+			if ((size = lt_transfer::IoCall(receiveIo,lt_transfer::IoRecv,[&]{return ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
+								fileObj->infoLen - (int)fileObj->offset, 0);})) <= 0) {
 				lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 				return	false;
 			}
@@ -1735,6 +1738,7 @@ bool TRecvDlg::RecvDirFile(void)
 										  (BYTE *)fileObj->info + (int)fileObj->offset, size);
 			}
 			fileObj->offset += size;
+			if(receiveIo)receiveIo->received(fileObj->totalTrans);
 		}
 		if (fileObj->offset == fileObj->infoLen) {
 			fileObj->info[fileObj->infoLen] = 0;
@@ -1766,7 +1770,7 @@ bool TRecvDlg::RecvDirFile(void)
 				if (!IsSafePath(buf, fname)) {
 					return	false;
 				}
-				if (!CreateDirectoryU8(buf, NULL)) {
+				if (!lt_transfer::IoCall(receiveIo,lt_transfer::IoOpen,[&]{return CreateDirectoryU8(buf, NULL);})) {
 					return	false;
 				}
 				strncpyz(fileObj->path, buf, MAX_PATH_U8);
@@ -1779,10 +1783,10 @@ bool TRecvDlg::RecvDirFile(void)
 					FILETIME	ft;
 					HANDLE		hFile;
 					UnixTime2FileTime(fileObj->curFileInfo.Mtime(), &ft);
-					if ((hFile = CreateFileU8(fileObj->path, GENERIC_WRITE, FILE_SHARE_READ, 0,
-						OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0)) != INVALID_HANDLE_VALUE) {
-						::SetFileTime(hFile, NULL, NULL, &ft);
-						::CloseHandle(hFile);
+					if ((hFile = lt_transfer::IoCall(receiveIo,lt_transfer::IoMetadataOpen,[&]{return CreateFileU8(fileObj->path, GENERIC_WRITE, FILE_SHARE_READ, 0,
+						OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, 0);})) != INVALID_HANDLE_VALUE) {
+						lt_transfer::IoCall(receiveIo,lt_transfer::IoMetadataTime,[&]{return ::SetFileTime(hFile, NULL, NULL, &ft);});
+						lt_transfer::IoCall(receiveIo,lt_transfer::IoClose,[&]{return ::CloseHandle(hFile);});
 					}
 				}
 				if (fileObj->curFileInfo.Attr() & IPMSG_FILE_RONLYOPT) {
@@ -1842,8 +1846,8 @@ bool TRecvDlg::OpenRecvFile(void)
 		return	false;
 	}
 
-	if ((fileObj->hFile = CreateFileU8(path, GENERIC_WRITE, FILE_SHARE_READ|FILE_SHARE_WRITE,
-			0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0)) == INVALID_HANDLE_VALUE) {
+	if ((fileObj->hFile = lt_transfer::IoCall(receiveIo,lt_transfer::IoOpen,[&]{return CreateFileU8(path, GENERIC_WRITE, FILE_SHARE_READ|FILE_SHARE_WRITE,
+			0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);})) == INVALID_HANDLE_VALUE) {
 		DWORD error=GetLastError();
 		SetTransferError("无法在所选目录创建文件，请检查权限、磁盘空间和同名项目", error);
 		lt_transfer::Record(lt_transfer::DiskFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,error);
@@ -1871,11 +1875,11 @@ bool TRecvDlg::RecvFile(void)
 			remain = cfg->IoBufMax - wresid;
 	}
 
-	if ((size = ::recv(fileObj->conInfo->sd, fileObj->recvBuf + wresid, (int)remain, 0)) <= 0) {
+	if ((size = lt_transfer::IoCall(receiveIo,lt_transfer::IoRecv,[&]{return ::recv(fileObj->conInfo->sd, fileObj->recvBuf + wresid, (int)remain, 0);})) <= 0) {
 		lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 		return	false;
 	}
-	if(fileObj->offset==0)lt_transfer::Record(lt_transfer::BodyStarted,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,0,size,fileObj->curFileInfo.Size());
+	if(receiveIo){receiveIo->received(fileObj->totalTrans+fileObj->offset+size);if(receiveIo->firstBody())lt_transfer::Record(lt_transfer::BodyStarted,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,0,size,fileObj->fileInfo->Size());}
 	if (fileObj->aes.IsKeySet()) {
 		fileObj->aes.DecryptCTR((const BYTE *)fileObj->recvBuf + wresid,
 								(BYTE *)fileObj->recvBuf + wresid, size);
@@ -1891,7 +1895,7 @@ bool TRecvDlg::RecvFile(void)
 	if (!fileObj->isClip &&
 		(fileObj->offset + size >= fileObj->curFileInfo.Size() || cfg->IoBufMax == wresid)) {
 		DWORD	wsize;
-		if (!::WriteFile(fileObj->hFile, fileObj->recvBuf, wresid, &wsize, 0)
+		if (!lt_transfer::IoCall(receiveIo,lt_transfer::IoWrite,[&]{return ::WriteFile(fileObj->hFile, fileObj->recvBuf, wresid, &wsize, 0);})
 			|| wresid != (int)wsize) {
 			DWORD error=GetLastError();
 			SetTransferError("无法写入接收文件，请检查磁盘空间和目录权限", error);
@@ -1901,6 +1905,7 @@ bool TRecvDlg::RecvFile(void)
 		fileObj->woffset += wresid;
 	}
 	fileObj->offset += size;
+	if(receiveIo)receiveIo->progress(fileObj->totalTrans+fileObj->offset);
 
 	DWORD	nowTick = ::GetTick();
 

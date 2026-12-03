@@ -11,6 +11,7 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <netinet/tcp.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <algorithm>
@@ -133,7 +134,8 @@ int testRequest(const uint8_t *p,uint32_t n,const LT_CKey *own,const LT_CKey *pe
 }
 #endif
 struct Engine::State {
- uint32_t observedCommand=0,observedSuite=0,lastTraceState=0,requestFormat=0;
+ uint32_t observedCommand=0,observedSuite=0,lastTraceState=0,requestFormat=0,producerStatus=0;
+ uint64_t lastTick=0,tickGap=0,producerMS=0;SendStats sender;DrainProgress drain;uint64_t drainSample=0,lastPositiveSend=0;
  Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool bodyStarted=false,ownsListener=true,supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  std::unique_ptr<lt_directory::Sink> directorySink;
@@ -149,8 +151,15 @@ struct Engine::State {
  if(bind(listener,reinterpret_cast<sockaddr *>(&localAddress),sizeof(localAddress))||listen(listener,4)){closeFD(listener);supported=false;return;}try{nonblock(listener);}catch(...){closeFD(listener);throw;}
  }
  ~State(){try{if(id)event(6,0);}catch(...){host.fail();}reset();if(ownsListener)closeFD(listener);}
- void trace(uint32_t category,int32_t error=0){Trace t{};t.error=error;t.generation=host.generation();t.transfer=id;t.offer=offer;t.packet=requestPacket;t.command=observedCommand;t.suite=observedSuite;t.format=requestFormat;t.category=category;t.direction=receiving?0:1;t.done=done;t.total=meta.size;
- auto now=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());t.elapsed=created&&now>=created?now-created:0;try{host.trace(t);}catch(...){/* Diagnostic allocation failure must not change transfer state. */}}
+ void trace(uint32_t category,int32_t error=0){Trace t{};t.sender=sender;t.error=error;t.generation=host.generation();t.transfer=id;t.offer=offer;t.packet=requestPacket;t.command=observedCommand;t.suite=observedSuite;t.format=requestFormat;t.category=category;t.direction=receiving?0:1;t.done=done;t.total=meta.size;
+ auto now=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());t.elapsed=created&&now>=created?now-created:0;
+ if(category==203){t.idle_ms=now>=lastIO?now-lastIO:0;t.tick_gap_ms=tickGap;t.pending_bytes=output.size()-outputAt;t.output_offset=outputAt;t.output_payload=outputPayload;t.producer_status=producerStatus;t.producer_ms=producerMS;t.io_flags=(tcp>=0?1u:0u)|(connecting?2u:0u)|(streaming?4u:0u)|(receiving?8u:0u);
+  const int savedErrno=errno;
+  if(tcp>=0){fd_set wr;FD_ZERO(&wr);FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,nullptr,&wr,nullptr,&zero);t.socket_writable=selected<0?2:FD_ISSET(tcp,&wr)?1:0;}
+  if(tcp>=0){tcp_connection_info info{};socklen_t size=sizeof(info);if(!getsockopt(tcp,IPPROTO_TCP,TCP_CONNECTION_INFO,&info,&size)&&size==sizeof(info)){t.tcp_info_known=1;t.tcp_send_window=info.tcpi_snd_wnd;t.tcp_send_buffer=info.tcpi_snd_sbbytes;t.tcp_retransmit_bytes=info.tcpi_txretransmitbytes;t.tcp_rto_ms=info.tcpi_rto;}}
+  errno=savedErrno;
+ }
+ try{host.trace(t);}catch(...){/* Diagnostic allocation failure must not change transfer state. */}}
  void diagnostic(uint32_t category,int error=0){host.diagnostic(category);trace(category,error);}
  void event(uint32_t status,int code){if(status!=3||lastTraceState!=3)trace(100+status,code);lastTraceState=status;if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.fail();}
  void cleanupPart(){if(dir>=0&&!tempName.empty()){struct stat a={},b={};if(file>=0&&!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino)unlinkat(dir,tempName.c_str(),0);}tempName.clear();}
@@ -159,7 +168,7 @@ struct Engine::State {
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  directorySink.reset();directoryProducer.reset();directoryStream.reset();directorySource.clear();
 #endif
- LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
+ LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;sender={};drain={};drainSample=0;lastPositiveSend=0;producerStatus=0;producerMS=0;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
  void terminal(uint32_t status,int code=0){if(status==7)diagnostic(TransferFailed,code);else if(status==4)diagnostic(TransferSent);else if(status==5)diagnostic(TransferSaved);event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
  bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
@@ -363,17 +372,29 @@ struct Engine::State {
  void progress(uint64_t now){if(now>=lastProgress+100){event(3,0);lastProgress=now;}}
  void commit(){need(fsync(file)==0,4);struct stat a={},b={};need(!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&S_ISREG(b.st_mode)&&a.st_ino==b.st_ino&&a.st_dev==b.st_dev,4);need(!linkat(dir,tempName.c_str(),dir,finalName.c_str(),0),4);cleanupPart();terminal(5);}
  void tick(uint64_t now){
+  tickGap=lastTick&&now>=lastTick?now-lastTick:0;lastTick=now;if(id&&!receiving&&streaming)sender.tick(tickGap,output.size()-outputAt);
   if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr){trace(201,!id?1:receiving?2:3);close(accepted);}else{requestPacket=observedCommand=observedSuite=0;diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
   if(!id)return;
   try{
-   if((!streaming&&now-created>=120000)||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
+   // Local send() admission is not the only progress during TCP flow control.
+   // Only a measured advance of enqueued-minus-buffered bytes renews liveness;
+   // window changes, retransmissions and a successful observation do not.
+   if(!receiving&&streaming&&lastPositiveSend&&now>=lastPositiveSend)sender.send_idle_max_ms=std::max(sender.send_idle_max_ms,now-lastPositiveSend);
+   if(!receiving&&streaming&&tcp>=0&&now>=drainSample+250){
+    drainSample=now;const int saved=errno;tcp_connection_info info{};socklen_t size=sizeof(info);
+    if(!getsockopt(tcp,IPPROTO_TCP,TCP_CONNECTION_INFO,&info,&size)&&size==sizeof(info)){
+     if(drain.observe(info.tcpi_snd_sbbytes)){lastIO=now;++sender.drain_updates;}
+    }else drain.known=false;
+    errno=saved;
+   }
+   if((!streaming&&now-created>=120000)||((streaming||tcp>=0)&&now-lastIO>=10000)){trace(203,5);terminal(7,5);return;}
    if(!receiving&&!streaming&&attempt<4&&now-created>=std::array<uint64_t,4>{0,1000,3000,7000}[attempt]){need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);++attempt;}
    if(tcp<0)return;
    if(streaming)progress(now);
-   fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);need(selected>=0||errno==EINTR,2);if(selected<=0)return;
+   fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);if(!receiving&&streaming)sender.selected(selected,selected>0&&FD_ISSET(tcp,&wr));need(selected>=0||errno==EINTR,2);if(selected<=0)return;
    if(connecting){if(!FD_ISSET(tcp,&wr))return;int error=0;socklen_t size=sizeof(error);need(!getsockopt(tcp,SOL_SOCKET,SO_ERROR,&error,&size)&&!error,2);connecting=false;lastIO=now;}
    if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;trace(202,n==0?0:errno);closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){diagnostic(RequestRejected);if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
-   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
+   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);const int sendError=n<0?errno:0;if(!receiving){sender.sent(n,output.size()-outputAt,sendError);if(n>0){drain.enqueued+=static_cast<uint64_t>(n);lastPositiveSend=now;}}if(n<0&&(sendError==EAGAIN||sendError==EWOULDBLOCK||sendError==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
    if(!output.empty())return;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    if(receiving&&directorySink){
@@ -381,13 +402,16 @@ struct Engine::State {
     if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>=0,2);lastIO=now;
     if(!n){if(!directorySink->finish(meta.size))throw Error{directorySink->error()};done=directorySink->completed();terminal(5);return;}
     Secret plain;try{plain.b=crypt(b,uint32_t(n));}catch(...){throw Error{18};}if(!directorySink->feed(plain.b.data(),uint32_t(plain.b.size())))throw Error{directorySink->error()};
-    done=directorySink->completed();if(meta.size&&directorySink->total()>meta.size)throw Error{19};progress(now);return;
+    done=directorySink->completed();if(meta.size&&directorySink->total()>meta.size)throw Error{19};
+    if(directorySink->rootClosed()){if(!directorySink->finish(meta.size))throw Error{directorySink->error()};terminal(5);return;}
+    progress(now);return;
    }
 #endif
    if(receiving){if(!FD_ISSET(tcp,&rd))return;uint8_t b[32768];uint64_t remaining=headerLength?headerLength-header.size():meta.size-done;need(remaining>0,3);auto n=recv(tcp,b,static_cast<size_t>(std::min<uint64_t>(sizeof(b),remaining)),0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);lastIO=now;Secret plaintext;plaintext.b=crypt(b,static_cast<uint32_t>(n));auto &plain=plaintext.b;if(headerLength){header.insert(header.end(),plain.begin(),plain.end());if(header.size()==4&&headerLength==4){headerLength=static_cast<uint32_t>(number(std::string(header.begin(),header.end()),16));need(headerLength>=8&&headerLength<=8192);}if(header.size()==headerLength){ok(LT_FHeaderCheck(header.data(),headerLength,&meta));headerLength=0;header.clear();if(!meta.size){commit();return;}}}else{size_t at=0;while(at<plain.size()){auto w=write(file,plain.data()+at,plain.size()-at);if(w<0&&errno==EINTR)continue;need(w>0,4);at+=static_cast<size_t>(w);}done+=plain.size();if(done==meta.size){commit();return;}progress(now);}lt_crypto::wipe(plain.data(),static_cast<uint32_t>(plain.size()));}
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    else if(directoryProducer&&FD_ISSET(tcp,&wr)){
-    Bytes plain;int status=directoryProducer->next(plain);if(status==4)return;
+    Bytes plain;auto producerStart=std::chrono::steady_clock::now();int status=directoryProducer->next(plain);
+    producerMS=static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-producerStart).count());producerStatus=static_cast<uint32_t>(status);if(status==4)return;
     if(status==8){need(!directoryStream->finish(),directoryStream->error());need(done==meta.size,6);terminal(4);return;}
     need(status==0,status);uint32_t at=0;uint64_t payload=0;
     while(at<plain.size()){lt_directory::Stream::Event e;need(!directoryStream->feed(plain.data()+at,uint32_t(plain.size()-at),e)&&e.consumed,directoryStream->error()?directoryStream->error():13);at+=e.consumed;need(e.announced<=meta.size,6);payload+=e.bodyLength;}

@@ -85,7 +85,7 @@ def main(binary):
    assert files.saved==4 and files.stage==7, 'raw plus checked and reused-ID saves required'
    assert images.saved==8 and len(images.downloaded)==8, 'four real formats both directions and sender encodings required'
    assert directories.stage==4 and directories.requests==4, 'checked directory receive scenarios required'
-   assert directories.downloaded=={'outgoing-base64-folder','outgoing-hex-folder','outgoing-cancel-folder'}, 'both original directory sender encodings and active cancel required'
+   assert directories.downloaded=={'outgoing-base64-folder','outgoing-hex-folder','outgoing-cancel-folder','outgoing-stall-folder','outgoing-slow-folder'}, 'both directory sender encodings, active cancel and stalled receiver required'
    assert legacy.completed=={f'request-{encoding}-{mode}-{size}.json' for encoding in ('base64','hex') for mode in ('60','62') for size in (0,900)}, 'complete authenticated encoding/mode/size matrix required'
    print(output.strip())
   finally:

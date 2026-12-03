@@ -51,6 +51,7 @@ struct SendFileObj : public TListObj {
 	int			dirCnt;
 	HANDLE		*hDir;	// FindFirst handle array
 	int			headerLen;
+	BOOL        headerIsEntry;
 	int			headerOffset;
 	/* memset(0) */
 

@@ -38,17 +38,17 @@ class DirectoryOracle(FileOracle):
    self.peer.v1(3|0x03c00000,b'Independent Windows-like peer');self.offline=True;self.revoked=True
   if (self.root/'directory-restore').exists() and not self.restored:
    self.peer.v1(3|0x03e40000,b'Independent Windows-like peer');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.offline=False;self.restored=True
+  if self.connection is not None:
+   try:closed=self.connection.recv(1,socket.MSG_PEEK)==b''
+   except BlockingIOError:closed=False
+   if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
+   return
   if self.stage+1<len(self.triggers) and (self.root/self.triggers[self.stage+1]).exists():
    assert self.connection is None
    self.stage+=1;self.expected_total=65575 if self.stage==0 else 0;self.wire=self.offer(0x884400+self.stage);self.last_send=0
   now=time.monotonic()
   if self.wire is not None and now-self.last_send>=.3:
    self.peer.sock.sendto(self.wire,self.peer.target);self.last_send=now
-  if self.connection is not None:
-   try:closed=self.connection.recv(1,socket.MSG_PEEK)==b''
-   except BlockingIOError:closed=False
-   if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
-   return
   if self.stage<0 or (self.root/"image-phase").exists():return
   try:connection,source=self.server.accept()
   except BlockingIOError:return
@@ -66,7 +66,7 @@ class DirectoryOracle(FileOracle):
   enc=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).encryptor();cipher=enc.update(data)+enc.finalize()
   for value in cipher:connection.sendall(bytes([value]))
   self.requests+=1;self.wire=None
-  if self.stage in (0,1):connection.close()
+  if self.stage==1:connection.close()
   else:connection.setblocking(False);self.connection=connection
  def close(self):
   if self.connection is not None:self.connection.close()
@@ -91,7 +91,7 @@ class DirectoryOracle(FileOracle):
   name=item[b'FN'].decode()
   if not name.startswith('outgoing-') or name in self.downloaded:return
   assert int(item[b'FA'],16)==2
-  assert int(item[b'FS'],16)==(32*1024*1024 if 'cancel' in name else 85554)
+  assert int(item[b'FS'],16)==(128*1024*1024 if ('stall' in name or 'slow' in name) else 32*1024*1024 if 'cancel' in name else 85554)
   encoding='hex' if 'hex' in name else 'base64';packet=930000+len(self.downloaded);key=os.urandom(32)
   body=f"{int(offer[b'PKT'],16):x}:{int(item[b'FI'],16):x}:900000:{key.hex()}:{packet:x}".encode()
   legacy=LegacyFileOracle(self.peer);request=legacy.request(body,packet,0x62,encoding)
@@ -103,7 +103,41 @@ class DirectoryOracle(FileOracle):
     try:return decoder.update(legacy.read(connection,n))
     except (AssertionError,OSError) as error:
      raise AssertionError(f'{name}: stream stopped reading {n} bytes; completed_files={len(files)}') from error
-   if 'cancel' in name:
+   if 'slow' in name:
+    # Keep reading while send() admission stalls; restore full consumption later.
+    prefix=read(4);length=int(prefix,16);read(length-4)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,1024)
+    slow=bytearray();end=time.monotonic()+16
+    while time.monotonic()<end:
+     slow.extend(connection.recv(64));time.sleep(.1)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,1024*1024)
+    while True:
+     b=connection.recv(65536)
+     if not b:break
+     slow.extend(b)
+    plain=decoder.update(bytes(slow))+decoder.finalize()
+    # Root header already consumed: remainder is file header/body + root return.
+    n=int(plain[:4],16);head=plain[:n].decode().split(':');size=int(head[2],16)
+    assert size==128*1024*1024 and plain[n:n+size]==b'b'*size
+    tail=plain[n+size:];assert int(tail[:4],16)==len(tail) and tail.decode().split(':')[1]=='.'
+    (self.root/'directory-slow-complete').touch()
+   elif 'stall' in name:
+    # Deliberate isolated receiver backpressure, no user data or production port.
+    prefix=read(4);length=int(prefix,16);read(length-4)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,8192)
+    deadline=time.monotonic()+30
+    while not (self.root/'directory-stall-timeout').exists():
+     assert time.monotonic()<deadline,'sender did not reach its idle deadline under deliberate backpressure'
+     time.sleep(.02)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,1024*1024)
+    received=0
+    while True:
+     block=connection.recv(65536)
+     if not block:break
+     received+=len(block)
+    assert received<128*1024*1024
+    (self.root/'directory-stall-closed').touch()
+   elif 'cancel' in name:
     prefix=read(4);length=int(prefix,16);read(length-4)
     (self.root/'directory-send-started').touch();end=time.monotonic()+5
     while not (self.root/'directory-send-cancel').exists():

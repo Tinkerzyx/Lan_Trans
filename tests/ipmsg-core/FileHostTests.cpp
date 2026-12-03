@@ -6,10 +6,20 @@
 #include <future>
 using namespace lt_files;
 int main(){
+ DrainProgress drain;drain.enqueued=1000;assert(!drain.observe(800));assert(!drain.observe(800));assert(drain.observe(750));
+ drain.enqueued+=100;assert(!drain.observe(850));assert(drain.observe(800));
+ drain.known=false;assert(!drain.observe(700));assert(drain.observe(600));assert(!drain.observe(1200));
+
+ SendStats stats;stats.tick(120,500);stats.selected(0,false);stats.selected(1,true);stats.sent(100,500,0);stats.tick(3,400);stats.sent(-1,400,EAGAIN);stats.sent(-1,400,EINTR);stats.sent(-1,400,EIO);stats.sent(400,400,0);
+ assert(stats.send_calls==5&&stats.send_positive==2&&stats.send_short==1&&stats.send_again==1&&stats.send_intr==1&&stats.send_errors==1);
+ assert(stats.select_calls==2&&stats.select_zero==1&&stats.select_writable==1&&stats.select_unwritable==1&&stats.pending_max==500&&stats.stall_tick_max_ms==120&&stats.stall_tick_current_ms==0);
+
  lt_files::CoreFileHost traceHost(19);lt_files::Trace trace{};trace.category=lt_files::RequestOuterRejected;
  for(uint64_t i=0;i<200;i++){trace.transfer=i;traceHost.trace(trace);}
  uint64_t lost=0;assert(traceHost.takeTrace(trace,lost)&&trace.transfer==72&&lost==72);unsigned kept=1;
  while(traceHost.takeTrace(trace,lost))++kept;assert(kept==128&&!traceHost.stopping());
+ Trace stalled{};stalled.category=203;stalled.idle_ms=10001;stalled.pending_bytes=123;stalled.output_offset=2590;stalled.output_payload=12833;stalled.socket_writable=0;stalled.io_flags=5;
+ traceHost.trace(stalled);assert(traceHost.takeTrace(trace,lost)&&trace.category==203&&trace.idle_ms==10001&&trace.pending_bytes==123&&trace.output_offset==2590&&trace.output_payload==12833&&trace.socket_writable==0&&trace.io_flags==5);
  traceHost.cancel();traceHost.trace(trace);assert(traceHost.takeTrace(trace,lost)); // stop/join tail remains inspectable
 
  bool invalid=false;try{CoreFileHost bad(0);}catch(const std::invalid_argument&){invalid=true;}assert(invalid);

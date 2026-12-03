@@ -17,6 +17,7 @@
     <DeviceIdentitySource Condition="'$(DeviceIdentitySource)' == ''">$(MSBuildThisFileDirectory)DeviceIdentity.cpp</DeviceIdentitySource>
   </PropertyGroup>
   <ItemDefinitionGroup>
+    <ClCompile Condition="'$(ReceiveIoTest)'=='true'"><PreprocessorDefinitions>LANTRANS_RECEIVE_IO_TEST;%(PreprocessorDefinitions)</PreprocessorDefinitions></ClCompile>
     <ResourceCompile><AdditionalIncludeDirectories>$(Upstream)src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ResourceCompile>
     <ClCompile>
       <Optimization>MaxSpeed</Optimization><RuntimeLibrary>MultiThreaded</RuntimeLibrary>
