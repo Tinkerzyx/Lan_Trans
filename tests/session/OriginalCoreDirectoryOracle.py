@@ -91,7 +91,7 @@ class DirectoryOracle(FileOracle):
   name=item[b'FN'].decode()
   if not name.startswith('outgoing-') or name in self.downloaded:return
   assert int(item[b'FA'],16)==2
-  assert int(item[b'FS'],16)==(128*1024*1024 if 'stall' in name else 32*1024*1024 if 'cancel' in name else 85554)
+  assert int(item[b'FS'],16)==(128*1024*1024 if ('stall' in name or 'slow' in name) else 32*1024*1024 if 'cancel' in name else 85554)
   encoding='hex' if 'hex' in name else 'base64';packet=930000+len(self.downloaded);key=os.urandom(32)
   body=f"{int(offer[b'PKT'],16):x}:{int(item[b'FI'],16):x}:900000:{key.hex()}:{packet:x}".encode()
   legacy=LegacyFileOracle(self.peer);request=legacy.request(body,packet,0x62,encoding)
@@ -103,7 +103,25 @@ class DirectoryOracle(FileOracle):
     try:return decoder.update(legacy.read(connection,n))
     except (AssertionError,OSError) as error:
      raise AssertionError(f'{name}: stream stopped reading {n} bytes; completed_files={len(files)}') from error
-   if 'stall' in name:
+   if 'slow' in name:
+    # Keep reading while send() admission stalls; restore full consumption later.
+    prefix=read(4);length=int(prefix,16);read(length-4)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,1024)
+    slow=bytearray();end=time.monotonic()+16
+    while time.monotonic()<end:
+     slow.extend(connection.recv(64));time.sleep(.1)
+    connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,1024*1024)
+    while True:
+     b=connection.recv(65536)
+     if not b:break
+     slow.extend(b)
+    plain=decoder.update(bytes(slow))+decoder.finalize()
+    # Root header already consumed: remainder is file header/body + root return.
+    n=int(plain[:4],16);head=plain[:n].decode().split(':');size=int(head[2],16)
+    assert size==128*1024*1024 and plain[n:n+size]==b'b'*size
+    tail=plain[n+size:];assert int(tail[:4],16)==len(tail) and tail.decode().split(':')[1]=='.'
+    (self.root/'directory-slow-complete').touch()
+   elif 'stall' in name:
     # Deliberate isolated receiver backpressure, no user data or production port.
     prefix=read(4);length=int(prefix,16);read(length-4)
     connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,8192)

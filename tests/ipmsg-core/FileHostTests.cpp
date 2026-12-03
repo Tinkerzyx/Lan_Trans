@@ -6,6 +6,10 @@
 #include <future>
 using namespace lt_files;
 int main(){
+ DrainProgress drain;drain.enqueued=1000;assert(!drain.observe(800));assert(!drain.observe(800));assert(drain.observe(750));
+ drain.enqueued+=100;assert(!drain.observe(850));assert(drain.observe(800));
+ drain.known=false;assert(!drain.observe(700));assert(drain.observe(600));assert(!drain.observe(1200));
+
  SendStats stats;stats.tick(120,500);stats.selected(0,false);stats.selected(1,true);stats.sent(100,500,0);stats.tick(3,400);stats.sent(-1,400,EAGAIN);stats.sent(-1,400,EINTR);stats.sent(-1,400,EIO);stats.sent(400,400,0);
  assert(stats.send_calls==5&&stats.send_positive==2&&stats.send_short==1&&stats.send_again==1&&stats.send_intr==1&&stats.send_errors==1);
  assert(stats.select_calls==2&&stats.select_zero==1&&stats.select_writable==1&&stats.select_unwritable==1&&stats.pending_max==500&&stats.stall_tick_max_ms==120&&stats.stall_tick_current_ms==0);

@@ -135,7 +135,7 @@ int testRequest(const uint8_t *p,uint32_t n,const LT_CKey *own,const LT_CKey *pe
 #endif
 struct Engine::State {
  uint32_t observedCommand=0,observedSuite=0,lastTraceState=0,requestFormat=0,producerStatus=0;
- uint64_t lastTick=0,tickGap=0,producerMS=0;SendStats sender;
+ uint64_t lastTick=0,tickGap=0,producerMS=0;SendStats sender;DrainProgress drain;uint64_t drainSample=0,lastPositiveSend=0;
  Host &host;std::string local,peer;const LT_CKey *own,*trusted;sockaddr_in remote={};int udp=-1,listener=-1,tcp=-1,file=-1,dir=-1;bool bodyStarted=false,ownsListener=true,supported,receiving=false,connecting=false,streaming=false;uint64_t id=0,done=0,created=0,lastIO=0,lastProgress=0;uint32_t offer=0,requestPacket=0,attempt=0,nextOffer=randomPacket();LT_FMeta meta={};LT_FGrant grant={};struct stat source={};std::string finalName,tempName;Bytes input,output,offerWire;size_t outputAt=0;uint64_t outputPayload=0;LT_MacCtr *ctr=nullptr;uint32_t headerLength=0;Bytes header;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  std::unique_ptr<lt_directory::Sink> directorySink;
@@ -168,7 +168,7 @@ struct Engine::State {
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
  directorySink.reset();directoryProducer.reset();directoryStream.reset();directorySource.clear();
 #endif
- LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;sender={};producerStatus=0;producerMS=0;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
+ LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;sender={};drain={};drainSample=0;lastPositiveSend=0;producerStatus=0;producerMS=0;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
  void terminal(uint32_t status,int code=0){if(status==7)diagnostic(TransferFailed,code);else if(status==4)diagnostic(TransferSent);else if(status==5)diagnostic(TransferSaved);event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
  bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
@@ -376,6 +376,17 @@ struct Engine::State {
   if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr){trace(201,!id?1:receiving?2:3);close(accepted);}else{requestPacket=observedCommand=observedSuite=0;diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
   if(!id)return;
   try{
+   // Local send() admission is not the only progress during TCP flow control.
+   // Only a measured advance of enqueued-minus-buffered bytes renews liveness;
+   // window changes, retransmissions and a successful observation do not.
+   if(!receiving&&streaming&&lastPositiveSend&&now>=lastPositiveSend)sender.send_idle_max_ms=std::max(sender.send_idle_max_ms,now-lastPositiveSend);
+   if(!receiving&&streaming&&tcp>=0&&now>=drainSample+250){
+    drainSample=now;const int saved=errno;tcp_connection_info info{};socklen_t size=sizeof(info);
+    if(!getsockopt(tcp,IPPROTO_TCP,TCP_CONNECTION_INFO,&info,&size)&&size==sizeof(info)){
+     if(drain.observe(info.tcpi_snd_sbbytes)){lastIO=now;++sender.drain_updates;}
+    }else drain.known=false;
+    errno=saved;
+   }
    if((!streaming&&now-created>=120000)||((streaming||tcp>=0)&&now-lastIO>=10000)){trace(203,5);terminal(7,5);return;}
    if(!receiving&&!streaming&&attempt<4&&now-created>=std::array<uint64_t,4>{0,1000,3000,7000}[attempt]){need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);++attempt;}
    if(tcp<0)return;
@@ -383,7 +394,7 @@ struct Engine::State {
    fd_set rd,wr;FD_ZERO(&rd);FD_ZERO(&wr);FD_SET(tcp,&rd);if(connecting||outputAt<output.size()||(!receiving&&streaming))FD_SET(tcp,&wr);timeval zero={0,0};int selected=select(tcp+1,&rd,&wr,nullptr,&zero);if(!receiving&&streaming)sender.selected(selected,selected>0&&FD_ISSET(tcp,&wr));need(selected>=0||errno==EINTR,2);if(selected<=0)return;
    if(connecting){if(!FD_ISSET(tcp,&wr))return;int error=0;socklen_t size=sizeof(error);need(!getsockopt(tcp,SOL_SOCKET,SO_ERROR,&error,&size)&&!error,2);connecting=false;lastIO=now;}
    if(!receiving&&!streaming){if(!FD_ISSET(tcp,&rd))return;uint8_t b[4096];auto n=recv(tcp,b,sizeof(b),0);if(n<=0){if(n<0&&(errno==EAGAIN||errno==EINTR))return;trace(202,n==0?0:errno);closeConnection();return;}lastIO=now;need(input.size()+static_cast<size_t>(n)<=60000);input.insert(input.end(),b,b+n);try{if(requestComplete())authorize(now);}catch(...){diagnostic(RequestRejected);if(grant.phase==2&&!streaming)terminal(7,3);else closeConnection();}return;}
-   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);const int sendError=n<0?errno:0;if(!receiving)sender.sent(n,output.size()-outputAt,sendError);if(n<0&&(sendError==EAGAIN||sendError==EWOULDBLOCK||sendError==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
+   if(outputAt<output.size()&&FD_ISSET(tcp,&wr)){auto n=send(tcp,output.data()+outputAt,output.size()-outputAt,0);const int sendError=n<0?errno:0;if(!receiving){sender.sent(n,output.size()-outputAt,sendError);if(n>0){drain.enqueued+=static_cast<uint64_t>(n);lastPositiveSend=now;}}if(n<0&&(sendError==EAGAIN||sendError==EWOULDBLOCK||sendError==EINTR))return;need(n>0,2);if(outputPayload&&!bodyStarted){bodyStarted=true;diagnostic(BodyStarted);}outputAt+=static_cast<size_t>(n);lastIO=now;if(outputAt<output.size())return;output.clear();outputAt=0;done+=outputPayload;outputPayload=0;progress(now);}
    if(!output.empty())return;
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    if(receiving&&directorySink){

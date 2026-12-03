@@ -2028,3 +2028,11 @@ R6I-W交接见reviews/task143-r6-integration.md：Windows下一owner同整合HEA
 Mac本地R6J-M实现select/send分类聚合、pending max、无正数send区间tickgap峰值及category203的TCP_CONNECTION_INFO窗口/含inflight缓存/重传/RTO快照，errno保持，unknown显式标记，字段数值且有界。原超时/协议/落盘规则不变。合同与限制见reviews/task143-r6j-mac-send.md。同整合包含上一轮用户UI本地e54bfda，未替换失败实例或重发用户目录。
 
 首次bash tools/check-original-core-integration.sh在系统python缺cryptography处失败（/tmp/r6j-m-check.log），重跑使用LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python，最终结果及包构建见GitHub交接回执。SendStats分类/合成120ms tickgap确定性断言、真实receiver暂停窗口/计数、5000小文件密集正常传输与磁盘重开字段断言均纳入检查；不伪称真实OS调度延迟注入或旧现场已修。仍无CI/main融合/发行，原3份用户tests/files不动。
+
+### R6K-M 生产发送活性最小修正（2026-12-04）
+
+正式接收Windows150#7391102818，独立Windows socket反例与Mac/本轮26/203相容。保留其40e77fb1e9f0a5bc72d06d5d328e63bfda711d0a的tests/slow_drain_counterexample.py原blob（API校验下载），不冒称在Mac执行Windows生产端。旧R6J现场FAIL不倒推TCP全程轨迹。
+
+Mac发送阶段每250ms观察累计成功入队E减含inflight发送缓存Q的高水位推进，只有可证推进更新lastIO；首次/重复/窗口变化/重传/查询成功不刷新。unknown退回原I/O超时，已知新基线首笔也不刷新。10000ms及成功/落盘/取消/源检查/协议不变。新drain_updates/send_idle_max_ms落入原数字链。合同docs/reviews/task143-r6k-drain-progress.md。
+
+实际LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh完整exit0（/tmp/r6k-final.log）。生产runner真加密128MiB慢读16秒→恢复场景send_idle_max16045ms/drain_updates38/正文134217728精确完成；不是仅总运行超过10秒。停止接收场景仍category203/error5，idle11367ms/send_idle_max10118ms，证明初期2次缓存排空不能无限续命。原密集5000文件/取消/上下文恢复/四图/聊天回归PASS；新算术断言覆盖入队掩盖排空及unknown重建，新字段磁盘重开断言通过。早期检查因追加计数源码时主动中断（/tmp/r6k-integrated.log），随后对最终源码全脚本重跑，不冒称中断通过。生产候选构建/签名结果随后回执。当前旧失败实例未换/未重传，无CI/main融合/发行，原三用户tests/files保持不动。

@@ -11,9 +11,20 @@ namespace lt_files {
 // Internal C++ host seam, never a public C ABI. Host and keys outlive Engine.
 enum Diagnostic : uint32_t { RequestAccepted, RequestComplete, RequestAuthorized, RequestRejected, BodyStarted, TransferFailed, TransferSent, TransferSaved, RequestOuterRejected, RequestEncodingRejected, RequestRSARejected, RequestCBCRejected, RequestSignatureRejected, RequestFieldsRejected, RequestGrantRejected, DiagnosticCount };
 // Per-attempt aggregate only: no packet contents or per-tick log flooding.
+struct DrainProgress {
+ uint64_t enqueued=0,drained=0;bool known=false;
+ bool observe(uint64_t queued){
+  if(queued>enqueued){known=false;return false;}
+  uint64_t value=enqueued-queued;
+  if(!known){drained=value;known=true;return false;}
+  if(value<=drained)return false;
+  drained=value;return true;
+ }
+};
 struct SendStats {
  uint64_t select_calls=0,select_zero=0,select_writable=0,select_unwritable=0,select_errors=0;
  uint64_t send_calls=0,send_positive=0,send_short=0,send_again=0,send_intr=0,send_errors=0;
+ uint64_t drain_updates=0,send_idle_max_ms=0;
  uint64_t stall_tick_max_ms=0,stall_tick_current_ms=0,pending_max=0;
  void tick(uint64_t gap,uint64_t pending){if(pending){pending_max=std::max(pending_max,pending);stall_tick_current_ms=std::max(stall_tick_current_ms,gap);stall_tick_max_ms=std::max(stall_tick_max_ms,stall_tick_current_ms);}}
  void selected(int result,bool writable){++select_calls;if(result<0)++select_errors;else if(!result)++select_zero;if(result>=0){if(writable)++select_writable;else ++select_unwritable;}}

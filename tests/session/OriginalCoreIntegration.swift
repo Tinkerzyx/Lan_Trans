@@ -37,9 +37,10 @@ final class BoundFileClient: SessionClient {
   injected["path"]="never-export-user-path"
   let writer=try! FileHandle(forWritingTo:diskLog);try! writer.seekToEnd();try! writer.write(contentsOf:JSONSerialization.data(withJSONObject:injected));try! writer.write(contentsOf:Data([10]));try! writer.close()
   precondition(!reopenedJournal.report.contains("never-export-user-path"), "Persistent export rejects unknown sensitive fields")
-  journal.record("native",["category":203,"idle_ms":10000,"pending_bytes":123,"output_offset":2590,"output_payload":12833,"producer_status":0,"producer_ms":0,"tick_gap_ms":1,"socket_writable":0,"io_flags":5,"send_calls":7,"send_short":2,"select_unwritable":5,"tcp_info_known":1,"tcp_send_window":0])
+  journal.record("native",["category":203,"idle_ms":10000,"pending_bytes":123,"output_offset":2590,"output_payload":12833,"producer_status":0,"producer_ms":0,"tick_gap_ms":1,"socket_writable":0,"io_flags":5,"send_calls":7,"send_short":2,"drain_updates":3,"send_idle_max_ms":12000,"select_unwritable":5,"tcp_info_known":1,"tcp_send_window":0])
   precondition(FileTransferJournal(directory:journalRoot).report.contains("\"pending_bytes\":\"123\""), "Stall fields survive disk reopen and privacy whitelist")
   precondition(FileTransferJournal(directory:journalRoot).report.contains("\"send_short\":\"2\""), "Sender counters survive disk reopen")
+  precondition(FileTransferJournal(directory:journalRoot).report.contains("\"drain_updates\":\"3\""), "Drain liveness counter survives disk reopen")
   let previous=journal.lines.count;journal.record("user-file-name",["path":1]);precondition(journal.lines.count==previous)
   let badRoot=journalRoot.appendingPathComponent("not-directory");try! Data([0]).write(to:badRoot)
   let badJournal=FileTransferJournal(directory:badRoot);badJournal.record("native",["category":8]);precondition(badJournal.status=="directory_unavailable" && badJournal.lines.count==1)
@@ -464,6 +465,26 @@ final class BoundFileClient: SessionClient {
   let cancelling=model.files.last!;signal("directory-send-cancel");model.fileAction(3,card:cancelling)
   spin { model.files.last?.state==6 }
   print("PASS checked original directory sender: source-bound folder selection, real traversal/formatter, base64/hex continuous encrypted multichunk trees, active cancellation/join")
+  let slowRoot=fileRoot.appendingPathComponent("outgoing-slow-folder")
+  try! FileManager.default.createDirectory(at:slowRoot,withIntermediateDirectories:true)
+  try! Data(repeating:0x62,count:128*1024*1024).write(to:slowRoot.appendingPathComponent("large.bin"))
+  model.offerSelectedFile(slowRoot.path,source:model.captureFileSource()!)
+  spin({
+    if let card=model.files.first(where:{$0.name=="outgoing-slow-folder"}) {precondition(card.state != 7,"live slow drain falsely timed out")}
+    return model.files.contains {$0.name=="outgoing-slow-folder" && $0.state==4} && FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("directory-slow-complete").path)
+  },seconds:70)
+  var slowReport:String?;client.report {slowReport=$0};spin {slowReport != nil}
+  let slowCard=model.files.first {$0.name=="outgoing-slow-folder"}!
+  let slowRows=slowReport!.split(separator:"\n").compactMap {line -> [String:String]? in
+   guard let data=String(line).data(using:.utf8),let row=try? JSONSerialization.jsonObject(with:data) as? [String:String],row["category"]=="104",row["transfer"]==String(slowCard.id) else{return nil};return row
+  }
+  precondition(slowRows.contains {row in
+    let idle=UInt64(row["send_idle_max_ms"] ?? "") ?? 0
+    let updates=UInt64(row["drain_updates"] ?? "") ?? 0
+    return idle>=10000 && updates>0
+  },"slow case must actually exceed the former send-idle deadline and observe drain progress")
+  print("SLOW RECOVERY",slowRows)
+  print("PASS production runner: slow receiver for 16 seconds remains live then exact encrypted directory recovery")
   // Exercise the production idle deadline with a live peer that stops reading.
   let stallRoot=fileRoot.appendingPathComponent("outgoing-stall-folder")
   try! FileManager.default.createDirectory(at:stallRoot,withIntermediateDirectories:true)
