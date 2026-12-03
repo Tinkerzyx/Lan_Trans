@@ -97,6 +97,7 @@ public:
  int error()const{return error_;}
  uint64_t total()const{return total_;}
  uint64_t completed()const{return completed_;}
+ bool rootClosed()const{return stream_.state()==Stream::RootClosed;}
  bool committed()const{return committed_;}
 };
 }

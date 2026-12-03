@@ -412,6 +412,7 @@ final class BoundFileClient: SessionClient {
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/chunks.bin"))==Data((0..<65553).map {UInt8(($0*37+11)&255)}))
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("表情 👋.txt"))==Data("emoji".utf8))
   precondition(model.files.last?.completed==65575 && model.files.last?.total==65575)
+  spin { FileManager.default.fileExists(atPath:fileRoot.appendingPathComponent("directory-closed-0").path) }
   signal("directory-saved");let broken=waitFileOffer("目录 资料 👋"), brokenTarget=fileRoot.appendingPathComponent("truncated-directory")
   signal("directory-authorized-1");model.fileAction(2,card:broken,path:brokenTarget.path)
   spin { model.files.last?.state==7 };precondition(!FileManager.default.fileExists(atPath:brokenTarget.path))

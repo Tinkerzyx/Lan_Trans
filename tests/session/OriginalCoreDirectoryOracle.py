@@ -38,17 +38,17 @@ class DirectoryOracle(FileOracle):
    self.peer.v1(3|0x03c00000,b'Independent Windows-like peer');self.offline=True;self.revoked=True
   if (self.root/'directory-restore').exists() and not self.restored:
    self.peer.v1(3|0x03e40000,b'Independent Windows-like peer');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.offline=False;self.restored=True
+  if self.connection is not None:
+   try:closed=self.connection.recv(1,socket.MSG_PEEK)==b''
+   except BlockingIOError:closed=False
+   if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
+   return
   if self.stage+1<len(self.triggers) and (self.root/self.triggers[self.stage+1]).exists():
    assert self.connection is None
    self.stage+=1;self.expected_total=65575 if self.stage==0 else 0;self.wire=self.offer(0x884400+self.stage);self.last_send=0
   now=time.monotonic()
   if self.wire is not None and now-self.last_send>=.3:
    self.peer.sock.sendto(self.wire,self.peer.target);self.last_send=now
-  if self.connection is not None:
-   try:closed=self.connection.recv(1,socket.MSG_PEEK)==b''
-   except BlockingIOError:closed=False
-   if closed:self.connection.close();self.connection=None;(self.root/f'directory-closed-{self.stage}').touch()
-   return
   if self.stage<0 or (self.root/"image-phase").exists():return
   try:connection,source=self.server.accept()
   except BlockingIOError:return
@@ -66,7 +66,7 @@ class DirectoryOracle(FileOracle):
   enc=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).encryptor();cipher=enc.update(data)+enc.finalize()
   for value in cipher:connection.sendall(bytes([value]))
   self.requests+=1;self.wire=None
-  if self.stage in (0,1):connection.close()
+  if self.stage==1:connection.close()
   else:connection.setblocking(False);self.connection=connection
  def close(self):
   if self.connection is not None:self.connection.close()

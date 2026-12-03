@@ -381,7 +381,9 @@ struct Engine::State {
     if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>=0,2);lastIO=now;
     if(!n){if(!directorySink->finish(meta.size))throw Error{directorySink->error()};done=directorySink->completed();terminal(5);return;}
     Secret plain;try{plain.b=crypt(b,uint32_t(n));}catch(...){throw Error{18};}if(!directorySink->feed(plain.b.data(),uint32_t(plain.b.size())))throw Error{directorySink->error()};
-    done=directorySink->completed();if(meta.size&&directorySink->total()>meta.size)throw Error{19};progress(now);return;
+    done=directorySink->completed();if(meta.size&&directorySink->total()>meta.size)throw Error{19};
+    if(directorySink->rootClosed()){if(!directorySink->finish(meta.size))throw Error{directorySink->error()};terminal(5);return;}
+    progress(now);return;
    }
 #endif
    if(receiving){if(!FD_ISSET(tcp,&rd))return;uint8_t b[32768];uint64_t remaining=headerLength?headerLength-header.size():meta.size-done;need(remaining>0,3);auto n=recv(tcp,b,static_cast<size_t>(std::min<uint64_t>(sizeof(b),remaining)),0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);lastIO=now;Secret plaintext;plaintext.b=crypt(b,static_cast<uint32_t>(n));auto &plain=plaintext.b;if(headerLength){header.insert(header.end(),plain.begin(),plain.end());if(header.size()==4&&headerLength==4){headerLength=static_cast<uint32_t>(number(std::string(header.begin(),header.end()),16));need(headerLength>=8&&headerLength<=8192);}if(header.size()==headerLength){ok(LT_FHeaderCheck(header.data(),headerLength,&meta));headerLength=0;header.clear();if(!meta.size){commit();return;}}}else{size_t at=0;while(at<plain.size()){auto w=write(file,plain.data()+at,plain.size()-at);if(w<0&&errno==EINTR)continue;need(w>0,4);at+=static_cast<size_t>(w);}done+=plain.size();if(done==meta.size){commit();return;}progress(now);}lt_crypto::wipe(plain.data(),static_cast<uint32_t>(plain.size()));}
