@@ -361,8 +361,11 @@ int MakeDirHeader(SendFileObj *obj, BOOL find)
 		((attr & FILE_ATTRIBUTE_SYSTEM) ? IPMSG_FILE_SYSTEMOPT : 0);
 
 	if (find) {
+		// A directory header has no body. FILE/FS still carries the separately
+		// measured recursive total in the authenticated offer.
+		const bool directory = (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 		len = sprintf(obj->header, "0000:%s:%x%08x:%x:%x=%llx:%x=%llx:", cFileName,
-				dat->nFileSizeHigh, dat->nFileSizeLow, ipmsg_attr,
+				directory ? 0 : dat->nFileSizeHigh, directory ? 0 : dat->nFileSizeLow, ipmsg_attr,
 				IPMSG_FILE_MTIME, FileTime2UnixTime(&dat->ftLastWriteTime),
 				IPMSG_FILE_CREATETIME, FileTime2UnixTime(&dat->ftCreationTime));
 	}
@@ -453,6 +456,7 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 		}
 		obj->headerOffset = 0;
 		obj->headerLen = MakeDirHeader(obj, find);
+		obj->headerIsEntry = find;
 		if (!find) {
 			if (--obj->dirCnt >= 0 && obj->isDir) {
 				::FindClose(obj->hDir[obj->dirCnt]);
@@ -472,16 +476,21 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 	}
 
 	if (obj->status == FS_TRANSINFO) {
+		int remaining = obj->headerLen - obj->headerOffset;
+#ifdef LANTRANS_DIRECTORY_HEADER_TEST
+		extern int LT_DirectoryHeaderSlice;
+		if (LT_DirectoryHeaderSlice > 0 && remaining > LT_DirectoryHeaderSlice) remaining = LT_DirectoryHeaderSlice;
+#endif
 		int	size = ::send(obj->conInfo->sd, obj->header + obj->headerOffset,
-							obj->headerLen - obj->headerOffset, 0);
-		if (size < 0) {
+							remaining, 0);
+		if (size <= 0) {
 			return	FALSE;
 		}
 		else {
 			if ((obj->headerOffset += size) < obj->headerLen) {
 				return	TRUE;
 			}
-			obj->status = (obj->dirCnt < 0) ? FS_COMPLETE : !find ? FS_NEXTINFO :
+			obj->status = (obj->dirCnt < 0) ? FS_COMPLETE : !obj->headerIsEntry ? FS_NEXTINFO :
 							(obj->fdata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ?
 							FS_OPENINFO : FS_TRANSFILE;
 		}

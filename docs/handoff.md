@@ -1956,3 +1956,22 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 进一步定位生产producer::next原来每次仅取原formatter的一次write：每文件header/小body各成一个tiny队列块，Engine每轮定时/加密/send带来大量调度，CI5000文件超过90秒。修复producer仅合并“已经排队”的连续块，最多32768bytes，不等待填满、不改变原始任何协议字节/条目/顺序/EOF，不改1MiB队列或正文统计；避免逐几字节调度。保留本轮90秒期限，不再继续调大。增加确定性预排至少128个file header后next必须>1024且<=32768的检查，旧one-chunk版本会失败；54000实际producer→sink和独立base64/hex逐字节回归继续验证分块变化不改变wire。
 
 小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。
+
+
+### PR146 Mac复审接收与集中验证（2026-12-03）
+
+独立fetch和隔离worktree审最终d3379361c9a57b291b160b17ec2dd37023eefac5，相对f4ec0fcb1367fdba0bbae87e6efa5de9c02b4622仅9文件。目录Resolve+MakeDirHeader双层归零，普通file及FILE/FS总量保持；对象headerIsEntry保存当前头进入/返回状态，续发后正确跳转，header只加密一次，send0失败。强制1/3/7字节短写×明文/CTR实际SendDirFile与无短写基线逐字节/decoder一致；test宏仅reference目标，生产无运行开关。没有发现阻塞项，正式review正文ACCEPTED绑定该完整SHA。实际Windows构建结果依据7374341032，不称Mac本机执行Windows二进制。
+
+本Mac对PR146精确test/header链接与其Mac生产源未变的既有production archive，以clang++ -Wall -Wextra -Werror实际运行DirectoryR4MetadataTests：size0目录/1208bytes合法文件完整树PASS，非零81920目录仍adapter ARGUMENT/Stream error13。两端真实producer固定capture独立Python验证PASS，bash -n及diff --check通过。新隔离worktree只追加本交接资料，原工作区三项用户tests/files保持不stage；用户失败实例及真实文件未重发/替换/清缓存。
+
+无标签47079819179为skipped，不当成功；已在最终PR146给一次ci:full触发集中双端验证，无另行dispatch。运行号/最终结果及同批包以Issue143/PR146回执为准。下一Mac核完整head的双端全success，固定同批artifact/内部hash，派双方新READY后再真实目录测试；若CI失败先修对应失败，不把合成接收扩大为R4.1实体PASS。当前不自行合main/发行。
+
+### R5收到全部正文后超时与气泡信息修正（2026-12-03）
+
+用户撤回“成功”观察，明确Windows完成而Mac100%后超时、最终目录缺失。当前session4FAA9E03-7D45-4DA0-B751-9AB5F18109E7/offer1796296429/request22473438：done=total2271714410，native209/210 error5、UI211 state7，elapsed899659ms，丢弃0；1..277连续，无取消/context撤销。已备份build/task143-r5-device/failure/mac-session.jsonl；任务143#7376879066派Windows核同offer发送终态/complete_wait，不重传或清缓存。
+
+静态确定Mac仅EOF调用sink.finish，Windows非空目录完成后complete_wait等接收端关闭，存在收尾互等；Windows recv>=0还把Mac超时close记作发送完成。旧数字日志没rootClosed不能单凭done==total补造现场目录闭合。Mac改完整rootClosed后校验总量/fsync/exclusive rename，真正成功才state5/close，不以字节齐替代root。正常独立oracle发送完整加密树后保持socket，要求Mac保存并主动close；原截断/取消/context/不覆盖不变。用户要求UI对齐Windows单位/布局，现自动B/KB/MB/GB/TB，状态+已传/固定总量+百分比；100%但state3待保存，失败不称完成，unknown不显示百分比。细节reviews/task143-r5-directory-finalize.md。
+
+本次基于PR146精确head，分支codex/task143-r5-directory-finalize；原3项用户tests/files不stage。完整check-original-core-integration.sh已exit0（/tmp/lantrans-r5-finalize-integration.log），含本次保持连接/主动close与原单文件四图/上下文回归。旧core同一新oracle负例、UI模型/window及生产包最终结果见随后回执。未换用户实例、未发真实文件或发行，候选0.3.4。
+
+最终负例/正例已完成：同一新保持连接oracle链接旧接收core实际exit1/caller409等待保存超时；新core完整integration exit0（/tmp/lantrans-r5-finalize-integration.log），明确核目标内容和对端观察Mac关闭。新增单位/100%待保存/100%失败不报已保存/unknown模型断言通过，window+attachment-drafts通过（/tmp/lantrans-r5-window.log），production app构建与PackageTests通过（/tmp/lantrans-r5-package.log），diff --check通过。已实际查看离线window.png，状态/大小分行且气泡宽度随内容。旧真实失败包不替换，等待同批审阅/CI后再测试。
