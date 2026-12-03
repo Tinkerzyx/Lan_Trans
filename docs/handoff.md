@@ -1906,3 +1906,8 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 两条if rg符号guard已移为Python gate，无rg依赖且缺失/空/坏编码nm输出失败关闭，新增SymbolGateTests正反例接入check-ipmsg-core。PATH仅系统目录的实际production build和gate通过（/tmp/pr140-fix-no-rg-build.log），window+输入组件+附件新旧回归（/tmp/pr140-fix-final-window.log）、PackageTests及diff检查通过；完整原核integration日志/tmp/pr140-fix-integration.log见最终结果。新工具tools/check-ipmsg-core-symbols.py及测试为本批，三项用户tests/files继续不stage。修复继续同PR140/139并一次最终双端CI后交Windows复核，不启动用户实例/不发文件/不发行。
 
 最终完整check-original-core-integration.sh退出0（/tmp/pr140-fix-integration.log），含符号gate负例、原队列/监听/加密聊天、Windows实际文件请求向量、原目录树流与四图片格式checked收发及context撤销恢复。无待修本地失败。原用户tests/files修改未stage；本轮只上传PR140修复，等待新完整SHA集中CI和Windows接收，不沿旧f3423eb结果。
+
+
+### 回执查询与PR141新任务审阅（2026-12-03）
+
+已查PR140 reviews/inline、139/116最新评论，修复最终d00ef173662efc9f0f19b7b3557bd5ddb8cebbb6仍未收到Windows新ACCEPTED，CI47038387843双端全success；不沿旧f3423eb审阅接收新代码，本轮未merge。新Windows任务PR141完整5e2591525db471cb415f99d812d4453bbdbdaeac源联接内容/祖先循环已审，发现P2 offer后失效时StartSendFile早退/Resolve吞异常与子文件OpenSendFile路径未传sourceError，已正式COMMENTED正文CHANGES_REQUIRED交Windows补位置和后offer断链回归。详见reviews/pr141-mac-source-links-review.md，含完整SHA/命令/证据和边界。独立资料分支codex/review-pr141-source-links，不改两PRhead；用户三项tests/files不stage、不换生产实例/发文件/发行。
