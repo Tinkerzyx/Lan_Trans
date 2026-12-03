@@ -1958,6 +1958,45 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。
 
 
+### PR146 Mac复审接收与集中验证（2026-12-03）
+
+独立fetch和隔离worktree审最终d3379361c9a57b291b160b17ec2dd37023eefac5，相对f4ec0fcb1367fdba0bbae87e6efa5de9c02b4622仅9文件。目录Resolve+MakeDirHeader双层归零，普通file及FILE/FS总量保持；对象headerIsEntry保存当前头进入/返回状态，续发后正确跳转，header只加密一次，send0失败。强制1/3/7字节短写×明文/CTR实际SendDirFile与无短写基线逐字节/decoder一致；test宏仅reference目标，生产无运行开关。没有发现阻塞项，正式review正文ACCEPTED绑定该完整SHA。实际Windows构建结果依据7374341032，不称Mac本机执行Windows二进制。
+
+本Mac对PR146精确test/header链接与其Mac生产源未变的既有production archive，以clang++ -Wall -Wextra -Werror实际运行DirectoryR4MetadataTests：size0目录/1208bytes合法文件完整树PASS，非零81920目录仍adapter ARGUMENT/Stream error13。两端真实producer固定capture独立Python验证PASS，bash -n及diff --check通过。新隔离worktree只追加本交接资料，原工作区三项用户tests/files保持不stage；用户失败实例及真实文件未重发/替换/清缓存。
+
+无标签47079819179为skipped，不当成功；已在最终PR146给一次ci:full触发集中双端验证，无另行dispatch。运行号/最终结果及同批包以Issue143/PR146回执为准。下一Mac核完整head的双端全success，固定同批artifact/内部hash，派双方新READY后再真实目录测试；若CI失败先修对应失败，不把合成接收扩大为R4.1实体PASS。当前不自行合main/发行。
+
+### R5收到全部正文后超时与气泡信息修正（2026-12-03）
+
+用户撤回“成功”观察，明确Windows完成而Mac100%后超时、最终目录缺失。当前session4FAA9E03-7D45-4DA0-B751-9AB5F18109E7/offer1796296429/request22473438：done=total2271714410，native209/210 error5、UI211 state7，elapsed899659ms，丢弃0；1..277连续，无取消/context撤销。已备份build/task143-r5-device/failure/mac-session.jsonl；任务143#7376879066派Windows核同offer发送终态/complete_wait，不重传或清缓存。
+
+静态确定Mac仅EOF调用sink.finish，Windows非空目录完成后complete_wait等接收端关闭，存在收尾互等；Windows recv>=0还把Mac超时close记作发送完成。旧数字日志没rootClosed不能单凭done==total补造现场目录闭合。Mac改完整rootClosed后校验总量/fsync/exclusive rename，真正成功才state5/close，不以字节齐替代root。正常独立oracle发送完整加密树后保持socket，要求Mac保存并主动close；原截断/取消/context/不覆盖不变。用户要求UI对齐Windows单位/布局，现自动B/KB/MB/GB/TB，状态+已传/固定总量+百分比；100%但state3待保存，失败不称完成，unknown不显示百分比。细节reviews/task143-r5-directory-finalize.md。
+
+本次基于PR146精确head，分支codex/task143-r5-directory-finalize；原3项用户tests/files不stage。完整check-original-core-integration.sh已exit0（/tmp/lantrans-r5-finalize-integration.log），含本次保持连接/主动close与原单文件四图/上下文回归。旧core同一新oracle负例、UI模型/window及生产包最终结果见随后回执。未换用户实例、未发真实文件或发行，候选0.3.4。
+
+最终负例/正例已完成：同一新保持连接oracle链接旧接收core实际exit1/caller409等待保存超时；新core完整integration exit0（/tmp/lantrans-r5-finalize-integration.log），明确核目标内容和对端观察Mac关闭。新增单位/100%待保存/100%失败不报已保存/unknown模型断言通过，window+attachment-drafts通过（/tmp/lantrans-r5-window.log），production app构建与PackageTests通过（/tmp/lantrans-r5-package.log），diff --check通过。已实际查看离线window.png，状态/大小分行且气泡宽度随内容。旧真实失败包不替换，等待同批审阅/CI后再测试。
+
+### R6紧凑UI与Mac回发超时诊断（2026-12-03）
+
+用户要求左栏缩20%、去底部诊断按钮、文件首行右端仅“取消”，次行状态·容量且百分比右端。独立本地分支codex/task143-r6-compact-transfer-ui基于147完整2929b34160c0b8c025cc9ab81dcb6f4ad899a192实现；sidebar176/208/240，标题适配窄栏，去发送/接收前缀，进度文字两行收紧/保留进度条与接收保存拒绝，unknown不造百分比，失败满字节不报保存。生产日志不因移除诊断按钮停用。
+
+当前回发offer316930664/request1796321588/transfer1/context4，session7022DEC8-4B2C-4F14-8475-034B9E553048，实际旧runtime7514d42...，Mac发送done986533192/total2271714410，elapsed466129ms，native2344/2345 error5，UI2346 state7。已保存本机build/task143-r6-local/failure/mac-session.jsonl，保留磁盘1531..2375连续，本session早段已滚动不可补造完整无丢失；native/facade dropped0，memory_evicted不同于磁盘滚动。代码streaming已无120秒总时限，error5为10000ms无成功socket I/O，466秒非硬编码阈值。不能仅此归因Mac或Windows，发送producer等数据/源I/O与接收写盘背压尚无法由旧schema区分。不盲调大超时。
+
+Windows同offer接收诊断任务已派143#7383603387/147#7383603826/116#7383604300，要求实际runtime/session/接收终态/写盘错误和超时阶段，真实路径留本机，不重传/重启或清缓存。下一Mac按同offer对端证据决定生产修复/细分诊断；UI本地完成不冒称超时已修。遵守新流程不触发CI、不合main。
+
+实际检查：check-original-core-window.sh含输入/附件回归通过，ModelTests新增capacity与percent断言通过，build-macos-original-core-app.sh default及PackageTests通过，diff --check通过。已实际检查offline window.png，发现窄栏标题折行后缩小头部图标/字级修正，再渲染/打包核验。未替换正在运行的旧失败实例，未发送用户文件；最终UI源码与该旧进程hash不同，勿混作本轮传输证据。原工作区3用户tests/files不stage。
+
+### R6双端证据交叉与超时前快照（2026-12-04）
+
+接收Windows143#7383845431：同offer316930664/request1796321588，实际runtime855ec5bf.../session9ef86433-88c0-4a71-a712-3c6810a2ba22，接收986535782/2271714410，最后首recv2590后PeerClosed再失败。与Mac986533192差2590，符合部分output未整块计账；不能视为已证唯一原因。Windows保留约1.921秒、累计dropped74964，未出现写盘错误不能证明全程无停顿。Mac连续10秒无成功socket I/O主动关闭，466秒不是固定总上限。
+
+Mac本地新增category203超时前快照，native/bridge/Swift白名单/磁盘重开导出均贯通。字段及边界见reviews/task143-r6-idle-timeout.md。只加观察，不改超时/协议/落盘保证。sidebar按用户后续要求加宽到200/232/264，LanTrans单行；其他紧凑UI保留。旧失败进程未换、未发用户文件、未CI/合并/发行。
+
+实际命令与结果：bash tools/check-original-core-integration.sh的原生全套和模型PASS，首次新Swift测试编译因FileCard字段名及复杂表达式失败；修正为id并拆表达式，按脚本同一xcrun swiftc参数重编ui-integration成功。用LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" /Users/max/Developer/LanTrans/build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration最终exit0（/tmp/lantrans-r6-stall-peer.log），包含原目录/取消/恢复/四图及新增真实背压超时/日志断言。系统python缺cryptography，复用既有crypto-python，不新增依赖。初次oracle未更新终态集合导致wrapper失败，修正集合后完整重跑成功；32MiB固定暂停12秒不稳定触发，改128MiB+终态信号，不改生产超时。原生检查及首次编译记录/tmp/lantrans-r6-stall-integration.log保留，不把首次失败冒称全脚本通过。
+
+最终合成快照idle11384/tickgap2/pending9684/offset23084/payload32768/producer0及0ms/writable0/flags5/dropped0，明确有数据但连接不可写，仅证明合成背压可触发该症状，不替代现场定位。bash tools/build-macos-original-core-app.sh candidate成功（/tmp/lantrans-r6-stall-app.log），codesign --verify --strict build/macos-original-core-app/LanTrans.app成功；未运行只针对default路径的PackageTests来冒称candidate包验收。git diff --check通过。
+
+新交接TASK143-R6W::RECEIVER-STALL-DIAGNOSTICS已发143#7384415275/147#7384416183/116#7384417290。Windows下一owner本地补recv/Open/WriteFile/Flush/Close慢调用及当前阶段聚合，不删同步落盘保证、不用BodyStarted洪泛掩盖关键记录；先合成回归再回完整SHA。Mac核回执后再汇同一整合分支本地双端验证，才安排一次用户实测。用户当前无需换包/重传。当前代码仅本地分支，未push产品分支，避免旧PR工作流触发CI；不触碰原工作区3份用户tests/files。
 ### 用户更新：本地两轮实机验收与整批一次CI（2026-12-03）
 
 用户明确要求GitHub作为代码管理与融合中心；双方各自分支本地编译/交互测试，允许直接读对方未合分支。每一小步不再触发全量云端，新增功能相关双端实机两轮通过后才整批融合，融合时只做一次CI。已更新AGENTS/development以及ci.yml：去掉pull_request监听和ci:full条件，仅main push/显式手动保留。未来agent不得恢复打标签逐提交CI，也不得因artifact没生成阻塞本地换包测试。
@@ -1965,3 +2004,11 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 实际查询：main仍f4ec0fcb1367fdba0bbae87e6efa5de9c02b4622；PR147 head2929b34160c0b8c025cc9ab81dcb6f4ad899a192尚open，run47097813361已completed success，没有活动run需要取消。原三项用户tests/files不stage；本次独立main-based codex/local-first-workflow仅改流程/工作流，不混入147/146功能。YAML解析及触发条件断言、diff --check见回执；不跑产品全量。本次策略单独整合用skip-ci避免策略切换本身再消耗全量构建，之后功能批次main push照常一次。
 
 当前功能下一步直接用已有147本地构建包验证目录保存修复与气泡单位/百分比，不能把已有CI success当真实目录成功；保留R5 FAIL。Windows收到新流程后本地编译对应分支、与Mac配合两轮，不再另开/排CI。正式融合待本批实机完成；不因此发布版本或自动清历史任务。
+
+### R6I 接收Windows诊断并整合（2026-12-04）
+
+Windows143#7385244023交付3c69a009f079b60bb61ae6a076123a9d13425ef9（parent147最终2929b34160c0b8c025cc9ab81dcb6f4ad899a192）。Mac逐一审13文件，无阻塞意见；Windows运行结果由其回执提供。新分支codex/task143-r6-integrated-diagnostics由Mac2b9552f出发，cherry-pick为0852db8，再合origin/main3162a69的流程规则为fe8ccbe；仅handoff尾部追加冲突，保留双方记录，无产品覆盖。13个Windows文件与原提交git diff --exit-code为0。
+
+实际LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh完整exit0（/tmp/lantrans-r6-integrated-check.log），含原生核心/Swift/独立目录/图片/聊天、背压超时与日志断言。新合成快照idle11377/tickgap2/pending9684/offset23084/payload32768/producer0/writable0/dropped0，不等于旧现场根因已修。Windows新Python AST及vcxproj XML在Mac仅语法核，不冒称Windows执行。候选包构建/严格签名及最终交接结果随后记录。
+
+R6I-W交接见reviews/task143-r6-integration.md：Windows下一owner同整合HEAD本地构建/核验，再双方新DEVICE_READY，才用户一次Mac→Windows原目录到新目标取证。当前不换包/发真实目录/CI/main融合/关闭旧PR/发行；原工作区3份tests/files保持不stage。本批含待合146/147、UI及双端诊断，非单纯Windows13文件的PR。

@@ -23,6 +23,14 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  precondition(FileCard.formatSize(1024)=="1.0 KB" && FileCard.formatSize(1048576)=="1.0 MB")
+  var completeBytes=FileCard(id:1,generation:1,name:"fixture",total:1048576,completed:1048576,state:3,outgoing:false,directory:true,failure:0)
+  precondition(completeBytes.progressDetail=="1.0 MB / 1.0 MB · 100%" && completeBytes.label=="正在完成保存")
+  precondition(completeBytes.capacityDetail=="1.0 MB / 1.0 MB" && completeBytes.percentLabel=="100%")
+  completeBytes.state=7;completeBytes.failure=5;precondition(completeBytes.label != "已保存")
+  completeBytes.state=5;precondition(completeBytes.label=="已保存")
+  completeBytes.total=0;completeBytes.state=3;precondition(completeBytes.progressDetail.contains("总量未知") && !completeBytes.progressDetail.contains("%"))
+
   let c=FakeClient(),m=ChatModel(client: FakeClient())
   _=m
   let model=ChatModel(client:c);model.ip="127.0.0.1";model.connect();model.disconnect();c.completion?(1,0)

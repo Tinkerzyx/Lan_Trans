@@ -10,6 +10,8 @@ int main(){
  for(uint64_t i=0;i<200;i++){trace.transfer=i;traceHost.trace(trace);}
  uint64_t lost=0;assert(traceHost.takeTrace(trace,lost)&&trace.transfer==72&&lost==72);unsigned kept=1;
  while(traceHost.takeTrace(trace,lost))++kept;assert(kept==128&&!traceHost.stopping());
+ Trace stalled{};stalled.category=203;stalled.idle_ms=10001;stalled.pending_bytes=123;stalled.output_offset=2590;stalled.output_payload=12833;stalled.socket_writable=0;stalled.io_flags=5;
+ traceHost.trace(stalled);assert(traceHost.takeTrace(trace,lost)&&trace.category==203&&trace.idle_ms==10001&&trace.pending_bytes==123&&trace.output_offset==2590&&trace.output_payload==12833&&trace.socket_writable==0&&trace.io_flags==5);
  traceHost.cancel();traceHost.trace(trace);assert(traceHost.takeTrace(trace,lost)); // stop/join tail remains inspectable
 
  bool invalid=false;try{CoreFileHost bad(0);}catch(const std::invalid_argument&){invalid=true;}assert(invalid);

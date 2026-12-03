@@ -26,12 +26,28 @@ struct FileCard: Identifiable {
     var failure: Int32
     var binding: FileBinding? = nil
     var active: Bool { state <= 3 }
-    var sizeLabel: String { directory && total == 0 ? (state == 5 ? "\(completed) 字节" : "总量未知") : "\(total) 字节" }
+    static func formatSize(_ bytes: UInt64) -> String {
+        let units = ["B", "KB", "MB", "GB", "TB"]
+        var value = Double(bytes), unit = 0
+        while value >= 1024 && unit < units.count - 1 { value /= 1024; unit += 1 }
+        return unit == 0 ? "\(bytes) B" : String(format: "%.1f %@", value, units[unit])
+    }
+    var sizeLabel: String { directory && total == 0 ? (state == 5 ? Self.formatSize(completed) : "总量未知") : Self.formatSize(total) }
+    var capacityDetail: String { total == 0 ? "已传输 \(Self.formatSize(completed)) · 总量未知" : "\(Self.formatSize(completed)) / \(Self.formatSize(total))" }
+    var percentLabel: String? {
+        guard total > 0 && state >= 3 else { return nil }
+        return "\(Int(min(100, (Double(completed) / Double(total) * 100).rounded(.down))))%"
+    }
+    var progressDetail: String {
+        if total == 0 { return "已传输 \(Self.formatSize(completed))" + (state == 5 ? "" : " · 总量未知") }
+        let percent = Int(min(100, (Double(completed) / Double(total) * 100).rounded(.down)))
+        return "\(Self.formatSize(completed)) / \(Self.formatSize(total)) · \(percent)%"
+    }
     var label: String {
         switch state {
         case 1: return "等待对方接收"
         case 2: return "待选择保存位置"
-        case 3: return "传输中"
+        case 3: return total > 0 && completed >= total ? (outgoing ? "正在完成发送" : "正在完成保存") : "传输中"
         case 4: return "已发送（无对方落盘确认）"
         case 5: return "已保存"
         case 6: return "已取消"

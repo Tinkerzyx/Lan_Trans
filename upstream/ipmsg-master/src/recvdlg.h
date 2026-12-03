@@ -1,4 +1,4 @@
-﻿/*	@(#)Copyright (C) H.Shirouzu 2013-2017   recvdlg.h	Ver4.50 */
+/*	@(#)Copyright (C) H.Shirouzu 2013-2017   recvdlg.h	Ver4.50 */
 /* ========================================================================
 	Project  Name			: IP Messenger for Win32
 	Module Name				: Receive Dialog
@@ -11,6 +11,7 @@
 #ifndef RECVDLG_H
 #define RECVDLG_H
 #include <map>
+#include "../../../core/ReceiveIo.h"
 
 enum FileStatus {
 	FS_DIRFILESTART, FS_OPENINFO, FS_FIRSTINFO, FS_NEXTINFO, FS_MAKEINFO, FS_TRANSINFO,
@@ -86,6 +87,7 @@ class TRecvDlg : public TListDlg {
     bool fileOfferVerified = false;
     bool fileOfferCancelled = false;
     ULONG fileRequestPacket=0,fileRequestCommand=0,fileRequestSuite=0;
+    std::shared_ptr<lt_transfer::ReceiveIo> receiveIo;
     std::map<int,unsigned> fileAttempts;
     friend class EngineService;
 public:

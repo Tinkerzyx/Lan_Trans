@@ -11,6 +11,10 @@ enum Diagnostic : uint32_t { RequestAccepted, RequestComplete, RequestAuthorized
 struct Trace {
  uint64_t generation=0,transfer=0,elapsed=0,done=0,total=0;
  uint32_t offer=0,packet=0,command=0,suite=0,category=0,direction=0,format=0;int32_t error=0;
+ // Category 203: numeric snapshot before timeout/connection teardown, not wire data.
+ uint64_t idle_ms=0,tick_gap_ms=0,pending_bytes=0,output_offset=0,output_payload=0,producer_ms=0;
+ uint32_t producer_status=0,socket_writable=2,io_flags=0; // writable 2 = unavailable
+
 };
 struct Host {
  virtual ~Host()=default;

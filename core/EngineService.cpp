@@ -232,6 +232,7 @@ void EngineService::Received(TRecvDlg *dialog) {
     inbox.push_back(item);
 }
 void EngineService::Completed(TRecvDlg *dialog, bool success) {
+    if(dialog->receiveIo){dialog->receiveIo->progress(dialog->fileObj->totalTrans);dialog->receiveIo->finish(success);}
     if(success)dialog->fileOfferCancelled=true;
 	lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,dialog->msg.packetNo,dialog->fileRequestPacket,dialog->fileRequestCommand,dialog->fileRequestSuite,0,0,0,0,0,0,success?0:1,
 		dialog->fileObj->totalTrans,dialog->fileObj->fileInfo?dialog->fileObj->fileInfo->Size():0);

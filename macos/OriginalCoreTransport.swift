@@ -17,7 +17,7 @@ final class FileTransferJournal {
     init(directory: URL?) { self.directory = directory }
     func record(_ stage: String, _ fields: [String: UInt64] = [:]) {
         let allowed: Set<String> = ["session_start", "prepare", "command", "context_revoked", "disconnect", "native", "file_event"]
-        let keys: Set<String> = ["pid", "generation", "context", "transfer", "offer", "packet", "command", "suite", "category", "direction", "elapsed_ms", "done", "total", "dropped", "facade_dropped", "error", "options", "crypto", "flags", "revision", "result", "state", "operation", "format"]
+        let keys: Set<String> = ["pid", "generation", "context", "transfer", "offer", "packet", "command", "suite", "category", "direction", "elapsed_ms", "done", "total", "dropped", "facade_dropped", "error", "options", "crypto", "flags", "revision", "result", "state", "operation", "format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags"]
         guard allowed.contains(stage), fields.keys.allSatisfy({ keys.contains($0) }) else { return }
         if sequence < UInt64.max { sequence += 1 }
         var value = fields.mapValues(String.init)
@@ -56,7 +56,7 @@ final class FileTransferJournal {
     }
     private func persistedTail() -> [String] {
         guard let directory else { return [] }
-        let numeric: Set<String> = ["pid","generation","context","transfer","offer","packet","command","suite","category","direction","elapsed_ms","done","total","dropped","facade_dropped","error","options","crypto","flags","revision","result","state","operation","format","sequence","time_ms","memory_evicted"]
+        let numeric: Set<String> = ["pid","generation","context","transfer","offer","packet","command","suite","category","direction","elapsed_ms","done","total","dropped","facade_dropped","error","options","crypto","flags","revision","result","state","operation","format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags","sequence","time_ms","memory_evicted"]
         let stages: Set<String> = ["session_start","prepare","command","context_revoked","disconnect","native","file_event"]
         var rows: [String] = []
         for name in ["file-transfer.previous.jsonl","file-transfer.jsonl"] {
@@ -86,8 +86,16 @@ private struct NativeFileTrace: Decodable {
     let generation, context, transfer, offer, packet, command, suite, category, direction, elapsed_ms, done, total, dropped: UInt64
     let error: Int32
     let facade_dropped: UInt64?
+    let idle_ms, tick_gap_ms, pending_bytes, output_offset, output_payload, producer_status, producer_ms, socket_writable, io_flags: UInt64?
     let format: UInt64
-    var fields: [String: UInt64] { ["generation":generation,"context":context,"transfer":transfer,"offer":offer,"packet":packet,"command":command,"suite":suite,"category":category,"direction":direction,"elapsed_ms":elapsed_ms,"done":done,"total":total,"dropped":dropped,"error":UInt64(UInt32(bitPattern:error)),"facade_dropped":facade_dropped ?? 0,"format":format] }
+    var fields: [String: UInt64] {
+        var value: [String: UInt64] = ["generation":generation,"context":context,"transfer":transfer,"offer":offer,"packet":packet,"command":command,"suite":suite,"category":category,"direction":direction,"elapsed_ms":elapsed_ms,"done":done,"total":total,"dropped":dropped,"error":UInt64(UInt32(bitPattern:error)),"facade_dropped":facade_dropped ?? 0,"format":format]
+        if category == 203 {
+            let stall: [String:UInt64?] = ["idle_ms":idle_ms,"tick_gap_ms":tick_gap_ms,"pending_bytes":pending_bytes,"output_offset":output_offset,"output_payload":output_payload,"producer_status":producer_status,"producer_ms":producer_ms,"socket_writable":socket_writable,"io_flags":io_flags]
+            for (key, field) in stall { if let field { value[key] = field } }
+        }
+        return value
+    }
 }
 
 // Decode the local metadata contract without JSON floating-point conversion of IDs.
@@ -354,7 +362,7 @@ final class SessionTransport: SessionClient {
             guard LT_ICPop2(h, meta.generation, meta.sequence) == 0 else { finish(reason: "core_event_failed", failed: true); return }
             if code == "file_trace" {
                 if let data = text.data(using:.utf8), let trace = try? JSONDecoder().decode(NativeFileTrace.self,from:data),
-                   trace.direction <= 1, trace.category < 15 || (101...108).contains(trace.category) || (201...202).contains(trace.category) {
+                   trace.direction <= 1, trace.category < 15 || (101...108).contains(trace.category) || (201...203).contains(trace.category) {
                     explain(trace)
                     journal.record("native",trace.fields)
                 }
@@ -597,7 +605,7 @@ final class SessionTransport: SessionClient {
             _ = LT_ICGetReceiveStats(handle, &stats)
             let reasons = fileContextReasons.keys.sorted().map { "\($0)=\(fileContextReasons[$0]!)" }.joined(separator: "\n")
             let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件连接与请求分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
-            let details = text + "\n请求定位：" + lastRequestFinding + "\n最近终态：" + lastTransferStop + "\n\n文件传输日志 schema1（side=mac；direction 1发送/0接收）\n运行文件SHA256：" + executableHash + "\n日志保存在 Application Support/LanTrans/Diagnostics/file-transfer.jsonl（滚动保留2份，每份约256KiB）；导出报告含磁盘与内存最近128条（跨启动保留）。\ncategory 0接入/1完整请求/2授权/3拒绝/4正文/5失败/6发送完成/7保存完成/8外层/9编码/10RSA/11CBC/12签名/13字段/14授权条件；101等待发送/102等待保存/103传输中/104发送完成/105保存完成/106取消/107失败/108拒收；201未授权TCP接入（error 1无offer/2正在接收/3端点不符）、202请求未完整时断开（error=errno，0表示对端关闭）。error其他值：1源文件/参数，2本端I/O或连接异常，3请求/协议拒绝，4落盘，5超时，6源改变，7不支持，8忙，9过大，10图片格式；目录错误13条目或路径格式、14提前EOF、15嵌套层数、16重名、18解密、19与预统计总量不符、20名称索引内存预算。均为观察点，不自动归责另一端。context_revoked类别301密钥拒绝/302密钥能力变化/303端点变化/304退出/305过期/306恢复/307能力变化/308资料变化。format 1=v1/CBC、2=IPDict（suite=0不适用）、0=未取得；command/suite为十进制整数，可转十六进制对照Windows。\n" + journal.report
+            let details = text + "\n请求定位：" + lastRequestFinding + "\n最近终态：" + lastTransferStop + "\n\n文件传输日志 schema1（side=mac；direction 1发送/0接收）\n运行文件SHA256：" + executableHash + "\n日志保存在 Application Support/LanTrans/Diagnostics/file-transfer.jsonl（滚动保留2份，每份约256KiB）；导出报告含磁盘与内存最近128条（跨启动保留）。\ncategory 0接入/1完整请求/2授权/3拒绝/4正文/5失败/6发送完成/7保存完成/8外层/9编码/10RSA/11CBC/12签名/13字段/14授权条件；101等待发送/102等待保存/103传输中/104发送完成/105保存完成/106取消/107失败/108拒收；201未授权TCP接入（error 1无offer/2正在接收/3端点不符）、202请求未完整时断开（error=errno，0表示对端关闭）。error其他值：1源文件/参数，2本端I/O或连接异常，3请求/协议拒绝，4落盘，5超时，6源改变，7不支持，8忙，9过大，10图片格式；目录错误13条目或路径格式、14提前EOF、15嵌套层数、16重名、18解密、19与预统计总量不符、20名称索引内存预算。均为观察点，不自动归责另一端。context_revoked类别301密钥拒绝/302密钥能力变化/303端点变化/304退出/305过期/306恢复/307能力变化/308资料变化。format 1=v1/CBC、2=IPDict（suite=0不适用）、0=未取得；command/suite为十进制整数，可转十六进制对照Windows。\n" + "category203 timeout snapshot: idle_ms/tick_gap_ms; pending_bytes/output_offset/output_payload; producer_status (0=data,4=waiting,8=end)/producer_ms; socket_writable (0=no,1=yes,2=unavailable); io_flags mask (1=TCP,2=connecting,4=streaming,8=receiving). Not a peer fault attribution.\n" + journal.report
             DispatchQueue.main.async { completion(details) }
         }
     }

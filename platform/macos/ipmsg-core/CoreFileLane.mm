@@ -47,7 +47,8 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
  for(unsigned i=0;i<lt_files::DiagnosticCount;i++)if(counts[i])[_host coreReport:codes[i] text:[NSString stringWithFormat:@"%u",counts[i]]];
  lt_files::Trace trace{};uint64_t dropped=0;unsigned budget=0;
  while(budget++<128&&_bridge->takeTrace(trace,dropped)){
-  NSDictionary *record=@{@"generation":@(trace.generation),@"context":@(self.context),@"transfer":@(trace.transfer),@"offer":@(trace.offer),@"packet":@(trace.packet),@"command":@(trace.command),@"suite":@(trace.suite),@"category":@(trace.category),@"direction":@(trace.direction),@"elapsed_ms":@(trace.elapsed),@"done":@(trace.done),@"total":@(trace.total),@"dropped":@(dropped),@"error":@(trace.error),@"format":@(trace.format)};
+  NSMutableDictionary *record=[@{@"generation":@(trace.generation),@"context":@(self.context),@"transfer":@(trace.transfer),@"offer":@(trace.offer),@"packet":@(trace.packet),@"command":@(trace.command),@"suite":@(trace.suite),@"category":@(trace.category),@"direction":@(trace.direction),@"elapsed_ms":@(trace.elapsed),@"done":@(trace.done),@"total":@(trace.total),@"dropped":@(dropped),@"error":@(trace.error),@"format":@(trace.format)} mutableCopy];
+  if(trace.category==203)[record addEntriesFromDictionary:@{@"idle_ms":@(trace.idle_ms),@"tick_gap_ms":@(trace.tick_gap_ms),@"pending_bytes":@(trace.pending_bytes),@"output_offset":@(trace.output_offset),@"output_payload":@(trace.output_payload),@"producer_status":@(trace.producer_status),@"producer_ms":@(trace.producer_ms),@"socket_writable":@(trace.socket_writable),@"io_flags":@(trace.io_flags)}];
   NSData *json=[NSJSONSerialization dataWithJSONObject:record options:NSJSONWritingSortedKeys error:NULL];
   if(json)[_host coreReport:@"file_trace" text:[[NSString alloc]initWithData:json encoding:NSUTF8StringEncoding]];
  }

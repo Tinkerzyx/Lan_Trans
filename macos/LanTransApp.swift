@@ -55,9 +55,9 @@ struct ChatWindow: View {
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 10) {
-                    Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage()).resizable().frame(width: 38, height: 38)
-                    VStack(alignment: .leading) { Text("LanTrans").font(.title2.bold()); Text("局域网加密聊天").font(.caption).foregroundColor(.secondary) }
+                HStack(spacing: 7) {
+                    Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage()).resizable().frame(width: 28, height: 28)
+                    VStack(alignment: .leading) { Text("LanTrans").font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8); Text("局域网加密聊天").font(.system(size: 10)).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
                     Spacer(minLength: 0)
                     if model.supportsDiscovery {
                         Button { model.setVisible(!model.visible) } label: {
@@ -68,7 +68,7 @@ struct ChatWindow: View {
                                     .frame(width: 13, height: 13)
                             }
                             .foregroundColor(model.visible ? Color.accentColor : .secondary)
-                            .padding(.horizontal, 9).padding(.vertical, 6)
+                            .padding(.horizontal, 6).padding(.vertical, 6)
                             .background(Color.primary.opacity(0.04)).cornerRadius(7)
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).disabled(model.changingVisibility)
@@ -125,9 +125,8 @@ struct ChatWindow: View {
                 } } }.frame(maxHeight: .infinity)
 #endif
                 Spacer()
-                Button("诊断详情…") { model.loadDiagnostics(); model.showDiagnostics = true }.buttonStyle(.plain).foregroundColor(.secondary)
                 Text("本次窗口内保留 · 最多 500 条").font(.caption).foregroundColor(.secondary)
-            }.padding(22).frame(minWidth: 220, idealWidth: 260, maxWidth: 300).background(Color(nsColor: .windowBackgroundColor))
+            }.padding(22).frame(minWidth: 200, idealWidth: 232, maxWidth: 264).background(Color(nsColor: .windowBackgroundColor))
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人开始对话").font(.caption).foregroundColor(.secondary) }
@@ -156,9 +155,21 @@ struct ChatWindow: View {
                                 ForEach(model.files) { file in
                                     HStack {
                                     if file.outgoing { Spacer(minLength: 65) }
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(.white).textSelection(.enabled)
-                                        Text("\(file.image ? "图片 · " : "")\(file.outgoing ? "发送" : "接收") · \(file.sizeLabel) · \(file.label)").font(.caption).foregroundColor(.white.opacity(0.75))
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                            Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(.white).textSelection(.enabled).lineLimit(2)
+                                            if file.active && file.state != 2 && model.ready {
+                                                Spacer(minLength: 8)
+                                                Button("取消") { model.fileAction(3, card: file) }.buttonStyle(.plain).font(.caption).foregroundColor(.white.opacity(0.8))
+                                            }
+                                        }
+                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                            Text(file.label)
+                                            Text("·")
+                                            Text(file.state <= 2 ? file.sizeLabel : file.capacityDetail)
+                                            Spacer(minLength: 14)
+                                            if let percent = file.percentLabel { Text(percent).monospacedDigit() }
+                                        }.font(.caption).foregroundColor(.white.opacity(0.75))
                                         if let preview = model.previews[file.previewKey] {
                                             Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit()
                                                 .frame(width: min(240, CGFloat(preview.thumbnail.width) * min(1, 180 / CGFloat(max(1, preview.thumbnail.height)))),
@@ -167,13 +178,12 @@ struct ChatWindow: View {
                                             Button("查看预览") { model.expandedPreview = preview }
                                         }
                                         if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.white.opacity(0.75)) }
-                                        if file.state == 3 && file.total == 0 && file.directory { ProgressView().controlSize(.small); Text("已传输 \(file.completed) 字节 · 总量未知").font(.caption2) }
-                                        else if file.state == 3 { ProgressView(value: Double(file.completed), total: Double(max(1, file.total))).frame(width: 180); Text("\(file.completed) / \(file.total) 字节").font(.caption2).foregroundColor(.white.opacity(0.75)) }
+                                        if file.state == 3 && file.total == 0 && file.directory { ProgressView().controlSize(.small) }
+                                        else if file.state == 3 { ProgressView(value: Double(min(file.completed, file.total)), total: Double(max(1, file.total))).frame(width: 180) }
                                         HStack {
                                             if file.state == 2 && model.ready { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
-                                            if file.active && file.state != 2 && model.ready { Button("取消传输") { model.fileAction(3, card: file) } }
                                         }
-                                    }.frame(maxWidth: 352, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(14)
+                                    }.frame(maxWidth: 352, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(12)
                                         .background(bubbleFill(file.outgoing)).clipShape(RoundedRectangle(cornerRadius: 10))
                                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(bubbleBorder(file.outgoing), lineWidth: 1))
                                     if !file.outgoing { Spacer(minLength: 65) }
