@@ -27,3 +27,9 @@
 用户给定目录仅进行了本地只读扫描，跟随所有目标后大小统计成功；路径、联接目标和用户文件未纳入交付或上传。本轮未自动传送用户数据，也未替换正在运行的旧客户端。候选版本保持0.3.4；正式功能发行统一bump一次。
 
 下一步：Mac 审阅源目录语义、Windows 已产生的普通目录流兼容性及最终双端 CI。Mac 当前自己的源联接策略不由本次 Windows 改动改变；若要求双端源策略一致，沿相同祖先检测合同另行实现并验证。接收后固定新包由用户测试，不将 Windows 双实例测试冒称实体 Mac 联测。
+
+## Mac 审阅修正：发送后源失效的具体错误
+
+针对 review6164152929，顶层 GetFileInfomationU8 失败及时保存系统错误，顶层 Resolve 异常保存原具体错误；打开文件／读取大小失败、提交后变更和路径过长也填入 sourceError，再沿正常失败终态交给现有 transferError。路径仅用于本机显示，不加入默认数字日志。share.cpp 首行既有尾空白已清理。
+
+真实合成回归新增：offer 已生成后移走顶层 junction 目标、删除 junction 入口、独占锁定目录内子文件，均核双方失败及发送方具体入口名／系统码；恢复源后各自新 offer 正常完成、逐字节一致且没有残留错误。原兄弟目标、顶层 junction、预检循环、发送中新增循环、断链扫描测试保持。实际 `build.ps1`、`tests/build-peer.ps1` 和最终 `tests/source_links.py` 均 exit0，日志 build/source-links-fix-build.log、source-links-fix-peer.log、source-links-fix-tests.log。此前完整基线／WPF 结果仍对应初版，不冒称已在补丁后重跑全套；最终新 SHA 的双端 CI 另核。

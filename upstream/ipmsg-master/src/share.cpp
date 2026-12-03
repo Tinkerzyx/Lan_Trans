@@ -1,4 +1,4 @@
-static char *share_id = 
+static char *share_id =
 	"@(#)Copyright (C) H.Shirouzu 2002-2017   share.cpp	Ver4.50";
 /* ========================================================================
 	Project  Name			: IP Messenger for Win32

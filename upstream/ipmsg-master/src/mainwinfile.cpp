@@ -173,10 +173,14 @@ BOOL TMainWin::StartSendFile(SOCKET sd, ConnectInfo *conInfo, AcceptFileInfo *fi
 	}
 	else {
 		if (!GetFileInfomationU8(obj->fileInfo->Fname(), &obj->fdata)) {
+			DWORD error=GetLastError();
+			obj->sourceError=lt_source::Error("无法读取附件信息",Wstr(obj->fileInfo->Fname()).s(),error).what();
+			obj->status=FS_ERROR;
 			return	EndSendFile(obj), FALSE;
 		}
 		obj->isDir = (obj->fdata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? TRUE : FALSE;
-		try { lt_source::Resolve(Wstr(obj->fileInfo->Fname()).s(),obj->fdata); } catch(...) { return EndSendFile(obj), FALSE; }
+		try { lt_source::Resolve(Wstr(obj->fileInfo->Fname()).s(),obj->fdata); }
+		catch(const std::exception &e) { obj->sourceError=e.what(); obj->status=FS_ERROR; return EndSendFile(obj), FALSE; }
 		obj->isDir = (obj->fdata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? TRUE : FALSE;
 		obj->status = (obj->isDir || GET_MODE(obj->command) == IPMSG_GETDIRFILES) ?
 						FS_DIRFILESTART : FS_TRANSFILE;
@@ -193,6 +197,7 @@ BOOL TMainWin::StartSendFile(SOCKET sd, ConnectInfo *conInfo, AcceptFileInfo *fi
 			if ((cfg->fileTransOpt & FT_STRICTDATE) &&
 				FileTime2UnixTime(&obj->fdata.ftLastWriteTime) > obj->attachTime) {
 				ret = FALSE, obj->status = FS_ERROR;
+				obj->sourceError=lt_source::Error("附件在提交后发生变化",Wstr(obj->fileInfo->Fname()).s()).what();
 				lt_transfer::Record(lt_transfer::SourceChanged,obj->packetNo,0,obj->command,0,0,0,0,0,0,0,1,0,0,1);
 			}
 			else if (GET_MODE(obj->command) == IPMSG_GETDIRFILES) {
@@ -225,10 +230,20 @@ BOOL TMainWin::OpenSendFile(const char *fname, SendFileObj *obj)
 
 	obj->hFile = CreateFileU8(fname, GENERIC_READ, FILE_SHARE_READ|FILE_SHARE_WRITE, 0,
 								OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL|flags, 0);
-	if (obj->hFile == INVALID_HANDLE_VALUE) return FALSE;
+	if (obj->hFile == INVALID_HANDLE_VALUE) {
+		DWORD error=GetLastError();
+		obj->sourceError=lt_source::Error("无法打开附件文件",Wstr(fname).s(),error).what();
+		return FALSE;
+	}
 
 	DWORD	lowSize, highSize;
+	SetLastError(NO_ERROR);
 	lowSize = ::GetFileSize(obj->hFile, &highSize);
+	DWORD sizeError=GetLastError();
+	if(lowSize==INVALID_FILE_SIZE && sizeError!=NO_ERROR) {
+		obj->sourceError=lt_source::Error("无法读取附件大小",Wstr(fname).s(),sizeError).what();
+		CloseSendFile(obj);return FALSE;
+	}
 	obj->fileSize = (int64)highSize << 32 | lowSize;
 
 	return	TRUE;
@@ -427,6 +442,8 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 						FileTime2UnixTime(&obj->fdata.ftLastWriteTime) > obj->attachTime;
 
 			if (len >= MAX_PATH_U8 || is_modify || !OpenSendFile(buf, obj)) {
+				if(len>=MAX_PATH_U8) obj->sourceError=lt_source::Error("附件路径过长",Wstr(buf).s(),ERROR_FILENAME_EXCED_RANGE).what();
+				else if(is_modify) obj->sourceError=lt_source::Error("附件在提交后发生变化",Wstr(buf).s()).what();
 				// A missing/locked source must not become a successful empty file.
 				return FALSE;
 			}

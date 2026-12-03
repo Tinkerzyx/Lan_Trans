@@ -1,6 +1,7 @@
 """Follow source junctions as content; reject ancestor cycles before and during TCP."""
 import concurrent.futures
 import contextlib
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -114,6 +115,49 @@ def main():
             os.rmdir(source/'broken')
             assert int(engine.call('INSPECT',source).get('bytes'))==expected
             print('PASS ancestor cycle rejected with location, late TCP cycle aborts, broken target reported and scan recovers',flush=True)
+            # The offer is already accepted; failures must travel through production TCP cleanup.
+            def offered(path, body):
+                assert engine.call('SEND',other,body,'0',path).get('ok')=='1'
+                return wait(lambda:message(peer,body))
+            def failed(offer, body, location):
+                dest=root/(body+'-saved');dest.mkdir()
+                assert peer('RECEIVE',offer.get('id'),dest).get('ok')=='1'
+                wait(lambda:message(peer,body).get('transfer')=='error')
+                wait(lambda:message(engine.call,body).get('transfer')=='error')
+                error=message(engine.call,body).get('transferError','')
+                assert location in error and '系统错误' in error, error
+            def restored(path, body, relative, data):
+                offer=offered(path,body);dest=root/(body+'-saved');dest.mkdir()
+                assert peer('RECEIVE',offer.get('id'),dest).get('ok')=='1'
+                wait(lambda:message(peer,body).get('transfer')=='complete')
+                wait(lambda:message(engine.call,body).get('transfer')=='complete')
+                assert (dest/path.name/relative).read_bytes()==data
+                assert not message(engine.call,body).get('transferError')
+            top_target=root/'top-target';top_target.mkdir()
+            (top_target/'data.bin').write_bytes(payload)
+            top=root/'top-entry';junction(top,top_target)
+            offer=offered(top,'broken-after-offer')
+            moved=root/'top-moved';top_target.rename(moved)
+            try: failed(offer,'broken-after-offer','top-entry')
+            finally: moved.rename(top_target)
+            restored(top,'broken-recovered',Path('data.bin'),payload)
+            offer=offered(top,'entry-removed-after-offer');os.rmdir(top)
+            try: failed(offer,'entry-removed-after-offer','top-entry')
+            finally: junction(top,top_target)
+            restored(top,'entry-recovered',Path('data.bin'),payload)
+            locked=root/'locked-source';(locked/'nested').mkdir(parents=True)
+            child=locked/'nested'/'locked.bin';child.write_bytes(payload)
+            offer=offered(locked,'locked-child-after-offer')
+            kernel=ctypes.WinDLL('kernel32',use_last_error=True)
+            kernel.CreateFileW.argtypes=[ctypes.c_wchar_p,ctypes.c_uint32,ctypes.c_uint32,ctypes.c_void_p,ctypes.c_uint32,ctypes.c_uint32,ctypes.c_void_p]
+            kernel.CreateFileW.restype=ctypes.c_void_p
+            kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+            handle=kernel.CreateFileW(str(child),0x80000000,0,None,3,0,None)
+            assert handle not in (None,ctypes.c_void_p(-1).value),ctypes.get_last_error()
+            try: failed(offer,'locked-child-after-offer','locked.bin')
+            finally: kernel.CloseHandle(handle)
+            restored(locked,'locked-recovered',Path('nested/locked.bin'),payload)
+            print('PASS offer-time top target loss, removed junction entry and locked child report location/system code; restored new offers complete without stale errors',flush=True)
     finally:
         engine.stop(); remote.stdin.close()
         try: remote.wait(timeout=10)
