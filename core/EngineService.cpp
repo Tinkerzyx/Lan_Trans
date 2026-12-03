@@ -42,6 +42,7 @@ struct Inbox {
 vector<Inbox> inbox;
 vector<shared_ptr<SendMsg>> outgoing;
 map<ULONG, string> outgoingFiles;
+map<ULONG, string> outgoingSourceErrors;
 map<ULONG, int> outgoingFileCount;
 map<ULONG, set<int>> completedFiles, failedFiles;
 map<ULONG, int64> outgoingImages, outgoingTotals, sentBytes;
@@ -150,6 +151,7 @@ void EngineService::Reset() {
     outgoing.clear();
     inbox.clear();
     outgoingFiles.clear();
+    outgoingSourceErrors.clear();
     outgoingFileCount.clear();
     completedFiles.clear();
     failedFiles.clear();
@@ -186,10 +188,12 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     }
     outgoing.push_back(message);
 }
-void EngineService::SentFile(ULONG packet, int fileId, bool success, long long bytes) {
+void EngineService::SentFile(ULONG packet, int fileId, bool success, long long bytes, const string &sourceError) {
     lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,packet,0,0,0,0,0,0,0,0,0,success?0:1,bytes,0,1);
     if (success) { sentBytes[packet]+=bytes; completedFiles[packet].insert(fileId); failedFiles[packet].erase(fileId); }
     else failedFiles[packet].insert(fileId);
+    if (!sourceError.empty()) outgoingSourceErrors[packet]=sourceError;
+    if (success && failedFiles[packet].empty()) outgoingSourceErrors.erase(packet);
 }
 void EngineService::Received(TRecvDlg *dialog) {
     Inbox item;
@@ -356,6 +360,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                     + Attr("encrypted", encrypted ? "1" : "0") + Attr("sealed", (entry->Command() & IPMSG_SECRETOPT) ? "1" : "0")
                     + Attr("kind", controlPackets.count(message->PacketNo()) ? (outgoingImages.count(message->PacketNo()) ? "repair" : "control") : outgoingImages.count(message->PacketNo()) ? "image" : "message")
                     + Attr("imageSize", Number(outgoingImages.count(message->PacketNo()) ? outgoingImages.at(message->PacketNo()) : 0))
+                    + Attr("transferError",outgoingSourceErrors[message->PacketNo()])
                     + Attr("bytes",Number(progress)) + Attr("totalBytes",Number(outgoingTotals[message->PacketNo()])) + Attr("transfer", transfer) + "><body>" + Xml(message->msgBuf.s()) + "</body><files>" + Xml(files) + "</files></message>";
             }
         }

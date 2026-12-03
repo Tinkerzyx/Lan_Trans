@@ -31,7 +31,7 @@ namespace LanTrans {
             private static readonly PortArgument start;
             private static readonly VisibilityArgument visibility;
             private static readonly NoArguments stop, snapshot, refresh;
-            private static readonly NameArgument profile, cancel, printPolicy, releaseControls;
+            private static readonly NameArgument profile, cancel, printPolicy, releaseControls, inspectAttachment;
             private static readonly ControlArguments control;
             private static readonly DiscoverArguments discover;
             private static readonly ReceiveArguments receive;
@@ -51,6 +51,7 @@ namespace LanTrans {
                 start = Export<PortArgument>("LT_Start"); stop = Export<NoArguments>("LT_Stop");
                 visibility = Export<VisibilityArgument>("LT_SetVisible");
                 snapshot = Export<NoArguments>("LT_GetSnapshot"); refresh = Export<NoArguments>("LT_Refresh");
+                inspectAttachment = Export<NameArgument>("LT_InspectAttachment");
                 profile = Export<NameArgument>("LT_SetProfile"); cancel = Export<NameArgument>("LT_CancelTransfer");
                 printPolicy = Export<NameArgument>("LT_SetPrintPolicy"); control = Export<ControlArguments>("LT_SendControl");
                 releaseControls = Export<NameArgument>("LT_ReleaseControls");
@@ -62,6 +63,7 @@ namespace LanTrans {
             internal static IntPtr LT_Stop() { return stop(); }
             internal static IntPtr LT_GetSnapshot() { return snapshot(); }
             internal static IntPtr LT_Refresh() { return refresh(); }
+            internal static IntPtr LT_InspectAttachment(string path) { return inspectAttachment(path); }
             internal static IntPtr LT_SetVisible(uint value) { return visibility(value); }
             internal static IntPtr LT_Discover(string address, int port) { return discover(address, port); }
             internal static IntPtr LT_SetProfile(string name) { return profile(name); }
@@ -109,6 +111,7 @@ namespace LanTrans {
                 return Api.LT_GetSnapshot();
             });
         }
+        public Task<XElement> InspectAttachment(string path) { return Task.Run(() => Result(Api.LT_InspectAttachment(path))); }
         public Task<XElement> Snapshot() { return Execute(Api.LT_GetSnapshot); }
         public Task<XElement> Refresh() { return Execute(Api.LT_Refresh); }
         public Task<XElement> SetVisible(bool value) { return Execute(() => Api.LT_SetVisible(value ? 1u : 0u)); }

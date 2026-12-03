@@ -432,15 +432,12 @@ namespace LanTrans {
     var icon = new Image { Source=RuntimeAssets.FolderIcon(), Width=18, Height=18, Margin=new Thickness(0,0,7,0), VerticalAlignment=VerticalAlignment.Center }; DockPanel.SetDock(icon,Dock.Left); panel.Children.Add(icon);
     panel.Children.Add(new TextBlock { Text=text, TextWrapping=TextWrapping.Wrap, VerticalAlignment=VerticalAlignment.Center }); return panel;
 }
-private readonly Dictionary<string,Task<long>> attachmentSizes = new Dictionary<string,Task<long>>();
-private static long CountAttachment(string path) {
-    if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0) throw new IOException("不支持链接目录");
-    if(!Directory.Exists(path))return new FileInfo(path).Length;
-    long total=0; foreach(string child in Directory.EnumerateFileSystemEntries(path))total=checked(total+CountAttachment(child)); return total;
-}
+private readonly Dictionary<string,Task<XElement>> attachmentScans = new Dictionary<string,Task<XElement>>();
 private async void ShowAttachmentSize(string path, TextBlock label) {
-    Task<long> size; if(!attachmentSizes.TryGetValue(path,out size)) attachmentSizes[path]=size=Task.Run(()=>CountAttachment(path));
-    try {label.Text=FormatBytes(await size);}catch {label.Text="无法统计大小，请检查访问权限";}
+    Task<XElement> scan; if(!attachmentScans.TryGetValue(path,out scan)) attachmentScans[path]=scan=core.InspectAttachment(path);
+    try { var result=await scan; label.Text=FormatBytes((long)result.Attribute("bytes")); }
+    catch(Exception error) { label.Text=error.Message; label.Foreground=Brushes.DarkRed; label.ToolTip=error.Message; }
+    finally { Task<XElement> current; if(attachmentScans.TryGetValue(path,out current) && Object.ReferenceEquals(current,scan)) attachmentScans.Remove(path); }
 }
 private void UpdateAttachments() {
             Find<Border>("AttachmentPanel").Visibility = attachments.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

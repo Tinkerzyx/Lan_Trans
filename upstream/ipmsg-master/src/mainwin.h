@@ -10,6 +10,7 @@
 
 #ifndef MAINWIN_H
 #define MAINWIN_H
+#include "../../../core/AttachmentSource.h"
 
 struct SendFileObj : public TListObj {
 	SendFileObj() {
@@ -23,6 +24,8 @@ struct SendFileObj : public TListObj {
 		needStop = FALSE;
 	}
 
+	lt_source::Branch sourceBranch;
+	std::string sourceError;
 	VBuf		vbuf;
 	AES			aes;
 	UINT		fileCapa;

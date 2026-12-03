@@ -26,6 +26,8 @@ try {
     try {
         & $Python "$root\tests\image_pair.py"
         if ($LASTEXITCODE) { throw 'Actual encrypted image-pair transfer failed.' }
+        & $Python "$root\tests\source_links.py"
+        if ($LASTEXITCODE) { throw 'Source junction/cycle transfer regression failed.' }
     } finally { $env:LANTRANS_PEER_ENGINE_PATH = $previousPeer }
     Write-Host 'PASS Windows build, branding, lifecycle, discovery and real message/file/image transfer baseline'
 } finally { Pop-Location }

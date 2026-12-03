@@ -1,6 +1,7 @@
 #include "../upstream/ipmsg-master/src/ipmsg.h"
 #include "EngineApi.h"
 #include "EngineService.h"
+#include "AttachmentSource.h"
 #include <mutex>
 #include <atomic>
 #include <process.h>
@@ -175,22 +176,17 @@ char * __cdecl LT_CancelTransfer(const wchar_t *messageId) { return Boundary([&]
 char * __cdecl LT_SendImage(const wchar_t *peerId, const wchar_t *path) {
     return Boundary([&] { return Invoke(EngineOperation::SendImage, { Utf8(peerId), "", "0", Utf8(path) }); });
 }
-static int64 AttachmentBytes(const std::string &path) {
-    WIN32_FIND_DATA_U8 data = {};
-    if (!GetFileInfomationU8(path.c_str(), &data)) throw std::runtime_error("无法统计附件，请检查路径和访问权限。");
-    if (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) throw std::runtime_error("附件含链接目录或重解析点，请选择实际文件目录。");
-    if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return ((int64)data.nFileSizeHigh << 32) | data.nFileSizeLow;
-    HANDLE search=FindFirstFileU8((path+"\\*").c_str(), &data);
-    if(search==INVALID_HANDLE_VALUE) { if(GetLastError()==ERROR_FILE_NOT_FOUND)return 0;throw std::runtime_error("无法读取附件目录。"); }
-    int64 total=0; DWORD error=0;
-    try { do { if(strcmp(data.cFileName,".") && strcmp(data.cFileName,"..")) total+=AttachmentBytes(path+"\\"+data.cFileName); } while(FindNextFileU8(search,&data)); error=GetLastError(); } catch(...) {FindClose(search);throw;}
-    FindClose(search); if(error!=ERROR_NO_MORE_FILES)throw std::runtime_error("目录统计未完成。"); return total;
+char * __cdecl LT_InspectAttachment(const wchar_t *path) {
+    // Filesystem-only work does not hold the engine mutex or delay its snapshots.
+    try { return Result("<result ok=\"1\" bytes=\""+std::to_string(lt_source::Count(path ? path : L""))+"\"/>"); }
+    catch(const std::exception &e){return Failure(e.what());}
+    catch(...){return Failure("附件检查失败。");}
 }
 char * __cdecl LT_SendMessage(const wchar_t *peerId, const wchar_t *body, const wchar_t *const *paths, int pathCount) {
     return Boundary([&]() -> char * {
         if (pathCount < 0 || pathCount > 100 || (pathCount && !paths)) return Failure("Invalid attachment list.");
         std::vector<std::string> arguments = { Utf8(peerId), Utf8(body), "0" };
-        arguments[2].clear(); for (int index = 0; index < pathCount; index++) { auto path=Utf8(paths[index]); arguments[2]+=std::to_string(AttachmentBytes(path))+" "; arguments.push_back(path); }
+        arguments[2].clear(); for (int index = 0; index < pathCount; index++) { auto path=Utf8(paths[index]); arguments[2]+=std::to_string(lt_source::Count(paths[index] ? paths[index] : L""))+" "; arguments.push_back(path); }
         return Invoke(EngineOperation::Send, std::move(arguments));
     });
 }
