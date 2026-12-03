@@ -176,6 +176,8 @@ BOOL TMainWin::StartSendFile(SOCKET sd, ConnectInfo *conInfo, AcceptFileInfo *fi
 			return	EndSendFile(obj), FALSE;
 		}
 		obj->isDir = (obj->fdata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? TRUE : FALSE;
+		try { lt_source::Resolve(Wstr(obj->fileInfo->Fname()).s(),obj->fdata); } catch(...) { return EndSendFile(obj), FALSE; }
+		obj->isDir = (obj->fdata.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ? TRUE : FALSE;
 		obj->status = (obj->isDir || GET_MODE(obj->command) == IPMSG_GETDIRFILES) ?
 						FS_DIRFILESTART : FS_TRANSFILE;
 
@@ -379,6 +381,7 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 					obj->fdata.cAlternateFileName : obj->fdata.cFileName) >= sizeof(buf)) {
 			return	FALSE;
 		}
+		try { obj->sourceBranch.Push(Wstr(buf).s()); } catch(const std::exception &e) { obj->sourceError=e.what(); return FALSE; }
 		strncpyz(obj->path, buf, sizeof(obj->path));
 		obj->dirCnt++;
 		obj->status = FS_FIRSTINFO;
@@ -390,9 +393,11 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 			MakePathU8(buf, obj->path, "*");
 			find = (obj->hDir[obj->dirCnt -1] = 
 					FindFirstFileU8(buf, &obj->fdata)) == INVALID_HANDLE_VALUE ? FALSE : TRUE;
+			if (!find && GetLastError()!=ERROR_FILE_NOT_FOUND) { obj->sourceError=lt_source::Error("无法枚举附件目录",Wstr(obj->path).s(),GetLastError()).what(); return FALSE; }
 		}
 		else {
 			find = FindNextFileU8(obj->hDir[obj->dirCnt -1], &obj->fdata);
+			if (!find && GetLastError()!=ERROR_NO_MORE_FILES) { obj->sourceError=lt_source::Error("附件目录枚举未完成",Wstr(obj->path).s(),GetLastError()).what(); return FALSE; }
 		}
 
 		while (find && (strcmp(obj->fdata.cFileName, ".") == 0 ||
@@ -400,6 +405,11 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 			find = FindNextFileU8(obj->hDir[obj->dirCnt -1], &obj->fdata);
 		}
 		obj->status = FS_MAKEINFO;
+		if (find) {
+			char resolved[MAX_PATH_U8];
+			if (MakePathU8(resolved,obj->path,obj->fdata.cFileName)>=sizeof(resolved)) return FALSE;
+			try { lt_source::Resolve(Wstr(resolved).s(),obj->fdata); } catch(const std::exception &e) { obj->sourceError=e.what(); return FALSE; }
+		}
 	}
 
 	if (obj->status == FS_DIRFILESTART || obj->status == FS_MAKEINFO) {
@@ -429,6 +439,7 @@ BOOL TMainWin::SendDirFile(SendFileObj *obj)
 		if (!find) {
 			if (--obj->dirCnt >= 0 && obj->isDir) {
 				::FindClose(obj->hDir[obj->dirCnt]);
+				obj->sourceBranch.Pop();
 				if (!GetParentDirU8(obj->path, obj->path) && obj->dirCnt > 0) {
 					return	FALSE;
 				}
@@ -574,7 +585,7 @@ BOOL TMainWin::EndSendFile(SendFileObj *obj)
 		free(obj->hDir);
 	}
 
-	EngineService::SentFile(obj->packetNo, obj->fileInfo->Id(), obj->status == FS_COMPLETE, obj->payloadBytes);
+	EngineService::SentFile(obj->packetNo, obj->fileInfo->Id(), obj->status == FS_COMPLETE, obj->payloadBytes, obj->sourceError);
 	shareMng->EndHostShare(obj->packetNo, &obj->host->hostSub,
 							obj->fileInfo, obj->status == FS_COMPLETE ? TRUE : FALSE);
 	sendFileList.DelObj(obj);

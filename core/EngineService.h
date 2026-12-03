@@ -29,6 +29,6 @@ public:
     static void Received(TRecvDlg *dialog);
     static void Completed(TRecvDlg *dialog, bool success);
     static void Track(std::shared_ptr<SendMsg> message);
-    static void SentFile(ULONG packet, int fileId, bool success, long long bytes);
+    static void SentFile(ULONG packet, int fileId, bool success, long long bytes, const std::string &sourceError);
     static std::string Execute(EngineOperation operation, const std::vector<std::string> &arguments);
 };

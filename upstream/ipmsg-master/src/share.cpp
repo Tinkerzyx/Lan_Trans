@@ -1,4 +1,4 @@
-﻿static char *share_id = 
+static char *share_id = 
 	"@(#)Copyright (C) H.Shirouzu 2002-2017   share.cpp	Ver4.50";
 /* ========================================================================
 	Project  Name			: IP Messenger for Win32
@@ -166,6 +166,7 @@ FileInfo *ShareMng::SetFileInfo(char *fname)
 	WIN32_FIND_DATA_U8	fdat;
 
 	if (!GetFileInfomationU8(fname, &fdat))	return	FALSE;
+	try { lt_source::Resolve(Wstr(fname).s(),fdat); } catch(...) { return FALSE; }
 
 	FileInfo	*info = new FileInfo;
 
