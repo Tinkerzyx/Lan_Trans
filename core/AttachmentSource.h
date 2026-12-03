@@ -65,6 +65,7 @@ template<class FindData> inline void Resolve(const std::wstring &path,FindData &
     auto info=Info(path);
     data.dwFileAttributes=info.dwFileAttributes & ~FILE_ATTRIBUTE_REPARSE_POINT;
     data.nFileSizeHigh=info.nFileSizeHigh;data.nFileSizeLow=info.nFileSizeLow;
+    if(info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) data.nFileSizeHigh=data.nFileSizeLow=0;
     data.ftCreationTime=info.ftCreationTime;data.ftLastWriteTime=info.ftLastWriteTime;data.ftLastAccessTime=info.ftLastAccessTime;
 }
 }
