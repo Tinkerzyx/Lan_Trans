@@ -42,16 +42,20 @@ struct ChatWindow: View {
         return "对端未协商加密文件能力"
 #endif
     }
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: ChatModel
     @State private var showManualAddress = false
     @State private var manualAddress = ""
     @State private var targetingAttachment = false
     private func bubbleFill(_ outgoing: Bool) -> Color {
-        Color(red: 24.0 / 255, green: 62.0 / 255, blue: 118.0 / 255, opacity: 1)
+        colorScheme == .dark
+            ? Color(red: 24.0 / 255, green: 62.0 / 255, blue: 118.0 / 255)
+            : Color(red: 232.0 / 255, green: 243.0 / 255, blue: 254.0 / 255)
     }
     private func bubbleBorder(_ outgoing: Bool) -> Color {
-        Color.white.opacity(outgoing ? 0.14 : 0.10)
+        (colorScheme == .dark ? Color.white : Color.blue).opacity(outgoing ? 0.14 : 0.10)
     }
+    private var bubbleText: Color { colorScheme == .dark ? .white : .primary }
     var body: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
@@ -144,7 +148,7 @@ struct ChatWindow: View {
                                 HStack { if message.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
                                         Text(message.text).textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 10)
-                                            .foregroundColor(.white).background(bubbleFill(message.outgoing))
+                                            .foregroundColor(bubbleText).background(bubbleFill(message.outgoing))
                                             .clipShape(RoundedRectangle(cornerRadius: 10))
                                             .overlay(RoundedRectangle(cornerRadius: 10).stroke(bubbleBorder(message.outgoing), lineWidth: 1))
                                         HStack(spacing: 7) { Text(message.date, style: .time); if !message.delivery.isEmpty { Text(message.delivery) } }.font(.caption2).foregroundColor(.secondary)
@@ -157,10 +161,10 @@ struct ChatWindow: View {
                                     if file.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: .leading, spacing: 6) {
                                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                                            Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(.white).textSelection(.enabled).lineLimit(2)
+                                            Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(bubbleText).textSelection(.enabled).lineLimit(2)
                                             if file.active && file.state != 2 && model.ready {
                                                 Spacer(minLength: 8)
-                                                Button("取消") { model.fileAction(3, card: file) }.buttonStyle(.bordered).controlSize(.small).font(.caption).tint(.white).help("取消本次传输")
+                                                Button("取消") { model.fileAction(3, card: file) }.buttonStyle(.bordered).controlSize(.small).font(.caption).tint(bubbleText).help("取消本次传输")
                                             }
                                         }
                                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -168,8 +172,7 @@ struct ChatWindow: View {
                                             Text("·")
                                             Text(file.state <= 2 ? file.sizeLabel : file.capacityDetail)
                                             Spacer(minLength: 14)
-                                            if let percent = file.percentLabel { Text(percent).monospacedDigit() }
-                                        }.font(.caption).foregroundColor(.white.opacity(0.75))
+                                        }.font(.caption).foregroundColor(bubbleText.opacity(0.75))
                                         if let preview = model.previews[file.previewKey] {
                                             Image(decorative: preview.thumbnail.image, scale: 1).resizable().scaledToFit()
                                                 .frame(width: min(240, CGFloat(preview.thumbnail.width) * min(1, 180 / CGFloat(max(1, preview.thumbnail.height)))),
@@ -177,9 +180,14 @@ struct ChatWindow: View {
                                                 .accessibilityLabel("图片缩略图")
                                             Button("查看预览") { model.expandedPreview = preview }
                                         }
-                                        if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.white.opacity(0.75)) }
+                                        if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(bubbleText.opacity(0.75)) }
                                         if file.state == 3 && file.total == 0 && file.directory { ProgressView().controlSize(.small) }
-                                        else if file.state == 3 { ProgressView(value: Double(min(file.completed, file.total)), total: Double(max(1, file.total))).frame(width: 180) }
+                                        else if file.state == 3 {
+                                            HStack(spacing: 8) {
+                                                ProgressView(value: Double(min(file.completed, file.total)), total: Double(max(1, file.total))).frame(width: 180)
+                                                if let percent = file.percentLabel { Text(percent).font(.caption).monospacedDigit().foregroundColor(bubbleText.opacity(0.75)) }
+                                            }
+                                        }
                                         if file.state == 2 && model.ready {
                                             HStack { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
                                         }

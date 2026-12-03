@@ -2036,3 +2036,11 @@ Mac本地R6J-M实现select/send分类聚合、pending max、无正数send区间t
 Mac发送阶段每250ms观察累计成功入队E减含inflight发送缓存Q的高水位推进，只有可证推进更新lastIO；首次/重复/窗口变化/重传/查询成功不刷新。unknown退回原I/O超时，已知新基线首笔也不刷新。10000ms及成功/落盘/取消/源检查/协议不变。新drain_updates/send_idle_max_ms落入原数字链。合同docs/reviews/task143-r6k-drain-progress.md。
 
 实际LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh完整exit0（/tmp/r6k-final.log）。生产runner真加密128MiB慢读16秒→恢复场景send_idle_max16045ms/drain_updates38/正文134217728精确完成；不是仅总运行超过10秒。停止接收场景仍category203/error5，idle11367ms/send_idle_max10118ms，证明初期2次缓存排空不能无限续命。原密集5000文件/取消/上下文恢复/四图/聊天回归PASS；新算术断言覆盖入队掩盖排空及unknown重建，新字段磁盘重开断言通过。早期检查因追加计数源码时主动中断（/tmp/r6k-integrated.log），随后对最终源码全脚本重跑，不冒称中断通过。生产候选构建/签名结果随后回执。当前旧失败实例未换/未重传，无CI/main融合/发行，原三用户tests/files保持不动。
+
+### R6K实机成功及最终主题UI收口（2026-12-04）
+
+用户明确报告本次完整传输成功、问题解决。Mac本机build/task143-r6k-device/success保全日志，runtimef78e2eb5.../session08F44409-7B63-48F4-A125-A4F507C4E84C，offer863447395/request1796332120，native349 category104及UI350 state4/error0，done=total2271714410。send_idle_max32155ms/drain_updates4180，现场跨过旧阈值仍成功；不是仅合成通过。用户接收成功反馈已接受；Windows终态与全树hash独立回执已请求143/150/116，尚未收到，不伪造严格hash核验。旧各失败日志保留。
+
+用户最终UI：ChatWindow读取系统colorScheme，浅色气泡#E8F3FE配primary文字，深色#183E76配白字；进度百分比移到进度条右侧，其他行为不变。tests/session/WindowRender.swift仅离线fixture可--light指定浅色，产品不强制主题。bash tools/check-original-core-window.sh两次exit0（/tmp/r6k-final-ui.log、/tmp/r6k-two-theme.log），fixture window-render window-light.png --light exit0（/tmp/r6k-light.log）；已实际查看浅/深两张PNG，确认颜色/文字对比及进度右侧43%。bash tools/build-macos-original-core-app.sh candidate exit0（/tmp/r6k-theme-app.log）。UI不改传输代码，最后不重复全量网络回归/云端CI，不替换当前实机成功实例。
+
+继续收口PR150到main后仅main push最终一次双端CI，不dispatch补一轮。最终UI提交/合并结果记录GitHub回执；475个Windows生产blob与已正式验收4b26eec相同。严格全树hash独立补证边界保留，不因此要求用户重传。原根工作区3项tests/files不stage、不发行；旧146/147源码承接核验后再处理，不关闭无关任务。

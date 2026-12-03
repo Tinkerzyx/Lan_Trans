@@ -52,7 +52,8 @@ final class WindowFixture: SessionClient {
   precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
   m.files.append(FileCard(id: 42, generation: 1, name: "示例资料.zip", total: 2271714410, completed: 986533192, state: 3, outgoing: true, failure: 0))
   stage("hosting-view")
-  let view = NSHostingView(rootView: ChatWindow(model:m));view.frame=NSRect(x:0,y:0,width:1040,height:720)
+  let theme: ColorScheme = CommandLine.arguments.contains("--light") ? .light : .dark
+  let view = NSHostingView(rootView: ChatWindow(model:m).environment(\.colorScheme, theme));view.frame=NSRect(x:0,y:0,width:1040,height:720)
   stage("window-create")
   let window=NSWindow(contentRect:view.frame,styleMask:[.titled],backing:.buffered,defer:false);window.isReleasedWhenClosed=false;window.contentView=view
   stage("layout")
