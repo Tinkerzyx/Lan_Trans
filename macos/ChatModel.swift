@@ -101,6 +101,23 @@ struct PendingAttachment: Identifiable {
     func pauseAttachments() {
         sendingAttachments = false
     }
+    private func interruptAttachmentBatch() {
+        // Keep an offered-but-unfinished item before its old context/cards vanish.
+        // A completed send is not proof of remote disk save, but must not be requeued.
+        if let item = attachmentInFlight {
+            let completed = files.contains {
+                $0.id == attachmentTransfer && $0.generation == generation && $0.outgoing
+                    && ($0.state == 4 || $0.state == 5)
+            }
+            if !completed, !pendingAttachments.contains(where: { $0.id == item.id }) {
+                pendingAttachments.insert(item, at: 0)
+            }
+        }
+        pauseAttachments()
+        attachmentToken = UUID(); attachmentOfferPending = false
+        attachmentTransfer = nil; attachmentInFlight = nil
+        // Retain attachmentSource: a new context must require explicit re-selection.
+    }
     func sendComposition() {
         guard canSendComposition else { return }
         if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -241,6 +258,7 @@ struct PendingAttachment: Identifiable {
     func disconnect(preservingTarget: Bool = false) {
         guard active else { return }
         if !preservingTarget { queuedTarget = nil }
+        interruptAttachmentBatch()
         clearPreviews(); fileSourceBinding = nil; fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
         client.disconnect(generation)
     }
@@ -317,7 +335,7 @@ struct PendingAttachment: Identifiable {
             discoveredContacts = e.contacts
             if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
-            pauseAttachments(); attachmentToken = UUID(); attachmentOfferPending = false; attachmentTransfer = nil; attachmentInFlight = nil
+            interruptAttachmentBatch()
             clearPreviews()
             fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
@@ -333,7 +351,7 @@ struct PendingAttachment: Identifiable {
         }
     }
     private func withdrawFileContext() {
-        pauseAttachments(); attachmentToken = UUID(); attachmentOfferPending = false; attachmentTransfer = nil; attachmentInFlight = nil
+        interruptAttachmentBatch()
         // Remove old cards before admitting reused transfer IDs in a new context.
         // Captured panels retain their immutable old binding and cannot act anew.
         if fileSourceBinding?.context != nil && fileSourceBinding?.context != 0 {

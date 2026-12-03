@@ -1895,3 +1895,14 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 用户本轮要求上传新附件列表/整行点击并清理旧PR，已在13E2B9补异步offer pending锁/每offer独立token/旧completion隔离及相应负例，build/window/PackageTests/diff检查通过，最终完整原核回归日志/tmp/attachment-upload-integration.log另核。用户三项tests/files原修改仍不stage。任务卡tasks/task-013e2b9-attachment-drafts.md写明最终同SHA CI、Windows接收和Mac随后main融合；这不发行或称新实体多项全PASS。
 
 旧PR清单核75个open中71个head已在main，4个非祖先（125/111/93/58）保留。部分侧支历史树在本机未取全，不能进一步断言其改动已全被替代；不会据此误删。GraphQL大批关闭初遇502，后改3个一批、每次重读state/head再关闭，最终执行结果在GitHub任务回执；远端分支删除仅main祖先且不作仍开放PR的base，并用精确SHA lease。源代码提交/审阅历史保留，无本地分支或文件删除。
+
+
+### PR140 Windows CHANGES_REQUIRED修复（2026-12-03）
+
+已拉review6163821991绑定旧f3423eb8414bbdc7e45fe6df09e1984fe86aec88，CI47018083463 Windows143952569474 success/Mac143952569138失败AttachmentDraftTests:46 exit133，后续10步skipped。不是Windows未审或云端runner未启动，失败版本不合并，前批main dbf86f20...及其CI47017281968 success不受影响。
+
+已修断开/withdraw丢失accepted active in-flight的生产缺口：集中helper先保留未完成项再清绑定/cards/旧token，完成项不重排；bound context三种中断×完成/未完成及旧callback/event测试通过。旧生产模型+新负例实际exit-5，修复后exit0。原CI暂停断言包含URL数组相等；已本地证明同目录不同末斜杠URL不等但path相等，测试改精确path/id并保留offer数和状态检查/失败诊断，增加目录URL两表示去重；原CI无值不能称唯一根因已确认，待新同SHA云端验证。
+
+两条if rg符号guard已移为Python gate，无rg依赖且缺失/空/坏编码nm输出失败关闭，新增SymbolGateTests正反例接入check-ipmsg-core。PATH仅系统目录的实际production build和gate通过（/tmp/pr140-fix-no-rg-build.log），window+输入组件+附件新旧回归（/tmp/pr140-fix-final-window.log）、PackageTests及diff检查通过；完整原核integration日志/tmp/pr140-fix-integration.log见最终结果。新工具tools/check-ipmsg-core-symbols.py及测试为本批，三项用户tests/files继续不stage。修复继续同PR140/139并一次最终双端CI后交Windows复核，不启动用户实例/不发文件/不发行。
+
+最终完整check-original-core-integration.sh退出0（/tmp/pr140-fix-integration.log），含符号gate负例、原队列/监听/加密聊天、Windows实际文件请求向量、原目录树流与四图片格式checked收发及context撤销恢复。无待修本地失败。原用户tests/files修改未stage；本轮只上传PR140修复，等待新完整SHA集中CI和Windows接收，不沿旧f3423eb结果。

@@ -60,11 +60,8 @@ for mode in production test; do
     xcrun libtool -static -o "$output/libLanTransIPCore$suffix.a" "${objects[@]}" "$stage/mac-files-$mode.o" "$stage/directory-producer-$mode.o" "$stage/bridge-$mode.o" "$stage/providers-$mode.o"
 done
 nm -g "$output/libLanTransIPCore.a" > "$output/production-symbols.txt" 2>/dev/null
-if rg 'LT_ICTest|ProducerTestHooks|testRequest' "$output/production-symbols.txt"; then echo 'Test API in production library' >&2; exit 1; fi
 printf '%s\n' "$stage" > "$output/latest-stage.txt"
 # AppKit data types (NSImage/NSFont) remain; original windows/updater must not.
 nm -u "$output/libLanTransIPCore.a" > "$output/undefined-symbols.txt" 2>/dev/null
-if rg '_(NSApp$|OBJC_CLASS_\$_(NSAlert|NSApplication|AppControl|PortChangeControl|SendControl|ReceiveControl|NoticeControl|SPU))' "$output/undefined-symbols.txt"; then
-    echo 'Unexpected original UI/updater dependency' >&2; exit 1
-fi
+python3 tools/check-ipmsg-core-symbols.py "$output/production-symbols.txt" "$output/undefined-symbols.txt"
 echo 'Built arm64 libLanTransIPCore.a without original windows or Sparkle'
