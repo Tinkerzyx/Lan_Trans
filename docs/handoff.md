@@ -1906,3 +1906,53 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 两条if rg符号guard已移为Python gate，无rg依赖且缺失/空/坏编码nm输出失败关闭，新增SymbolGateTests正反例接入check-ipmsg-core。PATH仅系统目录的实际production build和gate通过（/tmp/pr140-fix-no-rg-build.log），window+输入组件+附件新旧回归（/tmp/pr140-fix-final-window.log）、PackageTests及diff检查通过；完整原核integration日志/tmp/pr140-fix-integration.log见最终结果。新工具tools/check-ipmsg-core-symbols.py及测试为本批，三项用户tests/files继续不stage。修复继续同PR140/139并一次最终双端CI后交Windows复核，不启动用户实例/不发文件/不发行。
 
 最终完整check-original-core-integration.sh退出0（/tmp/pr140-fix-integration.log），含符号gate负例、原队列/监听/加密聊天、Windows实际文件请求向量、原目录树流与四图片格式checked收发及context撤销恢复。无待修本地失败。原用户tests/files修改未stage；本轮只上传PR140修复，等待新完整SHA集中CI和Windows接收，不沿旧f3423eb结果。
+
+
+### 13F2-R3 同批换包、正向用户确认及真实目录反向失败（2026-12-03）
+
+固定实际runtime为已融合main完整0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e，整合CI47045326380双端全success。Windows READY142#7369577700绑定同批4291584bytes/hashcc7743074c5e196ec7c7e678c9ceb59e23dcf019b0babbc4f8074b85be1832f0。Mac正常退出旧local preview和额外旧测试实例后换同批4177600bytes/hash0843a473a2d97410dba49155f9320418eb5fef9ac2beb5198530395fe522d2ca，自动发现/连接。首次新实例文件选择期间退出，未offer、无找到的崩溃报告，原因未定；恢复同包后当前session5BE9BBD6-3DB2-4725-93E5-922872B28DA7，ps/lsof/hash已核唯一当前实例。具体PID/path/旧session基线和新session完整快照留本机ready，不能把退出前基线当新实例证据。
+
+用户接管实机UI后报告正向测试完成，目录内嵌目录/文件和空目录均按预期接收。Mac当前session恰3次offer，43280840/41/42分别request1796282386/2411/2435，完成29/17/21bytes且error0。源固定样本全部size/hash重新核验，49条数字证据refs/task-013f2-r3-mac-send.jsonl；Windows目标hash仍待现有结果补核，不要求重传。预览4→4→3/拖入没有agent独立完整观察，不补造截图或即时ACK。原R3.0 READY不是具体offer接收ACK，agent未代点发送；后续传输由用户现场操作。
+
+用户追加真实普通多层目录Windows→Mac作为R3.2A，14:51:37接收，14:53:20中途失败。唯一offer1796282661/request501367408/transfer9223372036854775809；累计257895914bytes，native104426ms；sequence398 category5/error0、399 category107/error3、400 UI state7/error3，native/facade dropped0。Python只读合并磁盘两份journal核该session1..411连续（内存已淘汰283不同于disk丢失）。CUA按固定app完整路径只读观察卡片“文件授权或格式校验失败”，无发送/取消等点击。没有cancel operation3/context_revoked，实例在线；不是error5超时或error4落盘终态。done==total是目录动态量，不证明整棵树完成。
+
+对照最终main与MacFiles/CTR/Stream/Sink/Header源无差异；directorySink.feed/finish与CTR更新失败都可成为error3，原日志缺分支原因，暂不能唯一归因。4096条目（含root）/32层/255UTF8bytes单名/非法或重复header/未闭合EOF是需排除候选，不直接调限额或声称已确认根因。具体结果、31条失败数字证据及hash见reviews/task-013f2-r3-device-results.md与references/task-013f2-r3-progress.json。
+
+已派Windows142#7370378486并汇总116#7370378857，补充142#7370437390。下一Windows owner只读核同offer发送终态、sourceError/系统码、关闭原因、匿名条目/深度/文件名长度摘要和现有R3.1目标hash；不重传真实目录或重启。下一Mac按证据确定具体分支、最小合成复现及修正。R3.2B兄弟junction实体和R3.3在线隐身仍NOT_RUN，先处理本失败。用户保留现场即可。无新CI/换包/发行，候选0.3.4。
+
+本次实际命令包括gh api --paginate --slurp取142/116回执；Python合并journal/session/schema白名单、连续sequence及源/证据hash核验；pgrep/lsof/运行文件hash；CUA只读最终窗口。原工作区3项用户tests/files保持未stage，另建build/task13f2-r3-device/worktree，分支codex/task-013f2-r3-directory-failure基于精确最终main，当前仅整理资料，不把资料branch当已构建runtime。JSON/证据交叉检查和diff --check通过后上传，不增加双端CI开销。
+
+
+### 任务143 Mac大目录生产修复与Windows144整合（2026-12-03）
+
+已拉142#7370754270/7370862432/7371049273及Issue143：Windows匿名源53852项/2271699755bytes/深度16/最长名124bytes，R3.1现有目标全部size/hash及empty通过；反向仍FAIL且旧Windows ring累计覆盖4294，不能补造缺失的socket/取消记录。独立同程序旧main parser在child4096失败、修后root+4094/4095/4096/53852/60000全部通过。原现场枚举差2项边界保留，不称原日志已唯一锁定具体条目。
+
+独立worktree基于最终main，fetch PR144精确b8a8c781739fa413e61b94f0b38a6fbf80148d1f并正常merge，仅其4文件；Mac静态接收review6165561970/COMMENTED正文ACCEPTED，Python语法检查通过，不代称执行Windows基线。整合分支codex/task-013f2-r3-directory-failure继续任务143Mac实现，最终一份汇总PR和一次双端CI；不为Windows中间步另跑CI。
+
+Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活跃名称bytes+128、64MiB估算资源预算及正文1MiB队列保留有界内存，没有换成另一全树条目数上限。普通源root fd预统计递归FS并检查Stop/源变化，复用原认证FILE/FS；接收保留FS，动态announced仅内部，已知total不变；旧FS0目录保留unknown/done字节，两层host+Swift允许unknown而普通文件限制不放宽。known总量相等和root闭合分别核，目标rename前验证；取消/EOF/I/O清理保留。主动传输不再受120秒绝对时限，仅等待offer限时，正文仍10秒无I/O超时。错误13格式/路径、14EOF、15深度、16重名、18解密、19总量不符、20名称内存；category5记录实际code，数字日志不含用户路径/正文。深度32/64GiB/no-follow/重复/认证/offer防重放不变，Mac源symlink策略未扩张。详见reviews/large-directory-progress-macos.md。
+
+实际本地：DirectoryLargeBoundaryTests同程序旧FAIL/新PASS；Stream临界及60000；真实原producer→sink54000个4bytes文件逐份data及216000bytes/兄弟嵌套4100；原CoreFileLane/Facade/Swift与独立oracle双向>5000文件，known FS65575/85554，base64/hex实际连续CTR，unknown部分接收/取消、EOF/上下文撤销/不覆盖及原图片/单文件回归。额外Sink wrong-total拒绝且无最终目录、known-total提交，host/Swiftunknown正反例。首次独立worktree完整套件缺cryptography，改既有绝对路径build/crypto-python/bin/python；早期unknown漏native host guard导致417超时已补，新增host测试局部变量重名编译错误已改，不删除断言。最终命令及结果见发布回执，不沿中途失败称全PASS。
+
+最终顺序检查命令：LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh（/tmp/lantrans-r3-large-complete.log），bash tools/check-original-core-window.sh（/tmp/lantrans-r3-large-window.log），bash tools/build-macos-original-core-app.sh default（/tmp/lantrans-r3-large-final-package.log），python3 tests/session/PackageTests.py "$PWD"（/tmp/lantrans-r3-large-final-package-check.log），git diff --check。旧边界证明/早期逐步检查另留本机，不将旧二进制检查冒称最终源码验证。当前用户运行包未替换，未发送真实目录或清缓存/发行，VERSION0.3.4不变，原工作区三项用户tests/files保持原hash且未stage。
+
+下一owner Windows审阅端：按最终汇总PR/完整SHA审本Mac生产差异、FS/unknown/超限错误/源预统计和新增回归，反馈Issue143/汇总PR并抄142/116；与集中同SHA双端CI成功后，Mac固定双方同批包再派一次真实大目录复测。R3.2A历史FAIL保留，新真实大目录/R3.2B/R3.3仍NOT_RUN；不把合成回归扩大为实机PASS。
+
+上述最终顺序命令链已全部exit0：完整原核integration（含新增大目录/unknown、旧单文件/四图片/context恢复），window+attachment-drafts、最终production app构建与PackageTests、diff --check均通过。最终本地无未修失败。新增旧实现边界证明FAIL/new PASS独立完成；三项原用户文件hash再次相等。当前等待最终上传SHA集中双端CI与Windows复审，不称现场真实大目录已修后PASS。
+
+### PR145 macOS CI失败与大目录测试时序修正（2026-12-03）
+
+精确4293369135acd3baacd3fd1abae607fac026fbdc / run47061066869：Windows144096401481 success；Mac144096400797在原核Swift loopback步骤失败，非编译失败。60000 parser、54000 producer→sink、原ABI/加密向量均通过；独立对端在Mac发出目录中read(size)提前EOF。旧harness在子进程已退出时未打印Swift输出，故原云端仅有EOF，不能直接声称已从旧日志证明唯一原因。
+
+同PR仅修测试时序/诊断：大型5000项发送操作仍核固定85554total、完整内容/终态与root，等待改90秒（其他spin仍15秒）；总套件上界420秒。同步download期间独立peer后台每2秒发送原在线presence，finally停止/join，不影响接收阶段故意withdraw；Swift失败退出输出无论已退出/仍运行都保留，oracle报当前目录和已完成文件数。可选测试专用LANTRANS_TEST_DIRECTORY_HEADER_DELAY用于受控慢速对照，不进入生产包/身份/超时，不跳过任何字节或安全断言。
+
+同生产archive、同新诊断oracle、每header延迟0.004秒对照：旧4293369 Swift测试二进制实际exit1并输出integration timeout，随后出现outgoing-hex-folder EOF/已完成1380文件；证明旧15秒等待本身可导致同类EOF，修正后同条件结果见回执。首次定向命令误指定不存在的新metadata文件导致fixture读取失败，改用既有完整套件生成的ui-file-metadata.jsonl后正常继续；不将该本机输入错误混称云端故障。未改生产实现/用户运行实例，不重传用户目录。下一只在本次最终测试修正SHA触发集中验证，旧失败保留，不将旧Windows成功借给新head。
+
+最终受控慢速fixed测试exit0（/tmp/lantrans-pr145-slow-fixed.log），含加密目录base64/hex全部5000文件、固定FS/正文、取消/EOF/context恢复/四图片与原模型终态。原实现old负例exit1、修后fixed正例exit0已由脚本分别断言；Python语法与git diff --check通过。本补丁仅3个tests/session文件+handoff，不修改生产源或降低内容断言，无需重复生产打包；下一同PR145新SHA一次云端验证和Windows复审。
+
+### PR145第二次云端诊断与生产小块合并（2026-12-03）
+
+44870b883abf7cbde2bbc99672f0cda4dab281a0 / run47063874491：Windows144105782800 success；Mac144105783143又在loopback失败，新诊断已明确Swift caller446等待90秒超时（child -5），对端读到outgoing-base64-folder完成4522文件后EOF。这次不再只有泛化EOF；证明测试期限是直接退出机制，但90秒仍不足，不能声称前补丁已解决云端。旧失败完整保留。
+
+进一步定位生产producer::next原来每次仅取原formatter的一次write：每文件header/小body各成一个tiny队列块，Engine每轮定时/加密/send带来大量调度，CI5000文件超过90秒。修复producer仅合并“已经排队”的连续块，最多32768bytes，不等待填满、不改变原始任何协议字节/条目/顺序/EOF，不改1MiB队列或正文统计；避免逐几字节调度。保留本轮90秒期限，不再继续调大。增加确定性预排至少128个file header后next必须>1024且<=32768的检查，旧one-chunk版本会失败；54000实际producer→sink和独立base64/hex逐字节回归继续验证分块变化不改变wire。
+
+小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。

@@ -29,7 +29,12 @@ int main(){
  auto trailing=tree;trailing.push_back('x');invalid(trailing);
  Stream s("目录 资料 👋");assert(feed(s,tree));Stream::Event e;uint8_t extra=1;assert(s.feed(&extra,1,e)&&e.kind==Stream::None&&s.state()==Stream::Failed);
  Bytes deep=reference.at("root.header");for(unsigned i=0;i<Stream::MaxDepth;i++)append(deep,reference.at("nested.header"));invalid(deep);
- Bytes many=reference.at("root.header");for(unsigned i=0;i<Stream::MaxEntries;i++)append(many,frame("f"+std::to_string(i)+":0:1:"));invalid(many);
+ // Old 4096 boundary and real-case scale must all finish, no entry ceiling.
+ for(unsigned count:{4094u,4095u,4096u,53852u,60000u}){Bytes many=reference.at("root.header");for(unsigned i=0;i<count;i++)append(many,frame("f"+std::to_string(i)+":0:1:"));append(many,reference.at("retparent.header"));Stream large("目录 资料 👋");assert(feed(large,many)&&!large.finish()&&large.entries()==uint64_t(count)+1);}
+ Stream truncated("目录 资料 👋");assert(feed(truncated,reference.at("root.header")));assert(truncated.finish()&&truncated.error()==14);
+ Stream badHeader("目录 资料 👋");assert(!feed(badHeader,frame("bad:0:0:"))&&badHeader.error()==13);
+ Stream tooDeep("目录 资料 👋");assert(!feed(tooDeep,deep)&&tooDeep.error()==15);
+ Stream dup("目录 资料 👋");assert(!feed(dup,duplicate)&&dup.error()==16);
  Bytes over=reference.at("root.header");append(over,frame("big:1000000001:1:"));invalid(over);
  // Exact64GiB budget: announced without buffering/allocating its body.
  Stream budget("目录 资料 👋");assert(feed(budget,reference.at("root.header")));assert(feed(budget,frame("big:1000000000:1:")));uint8_t chunk=0;assert(!budget.feed(&chunk,1,e)&&e.kind==Stream::Body&&e.announced==Stream::MaxBytes&&e.completed==1&&e.remaining==Stream::MaxBytes-1);assert(budget.finish());

@@ -20,7 +20,7 @@ def main(binary):
   (root/'peer.der').write_bytes(peer.key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.PKCS1))
   files=FileOracle(peer,root);legacy=WindowsFileOracle(peer);directories=DirectoryOracle(peer,root,files.server);images=ImageOracle(peer,root,files.server)
   p=subprocess.Popen([binary,'--test-peer-key',str(root/'peer.der'),'--test-store',str(root/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])],stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-  seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;last_presence=0;end=time.monotonic()+240
+  seen={};replied=set();incoming_round=0;public=None;checked_stage=0;contender=None;last_presence=0;end=time.monotonic()+420;output=None
   try:
    while p.poll() is None and time.monotonic()<end:
     files.pump();directories.pump();images.pump()
@@ -90,7 +90,10 @@ def main(binary):
    print(output.strip())
   finally:
    if p.poll() is None:
-    p.terminate();p.wait(timeout=5);print(p.stdout.read().decode(),flush=True)
+    p.terminate();p.wait(timeout=5)
+   if output is None:
+    print("Swift child exit:",p.returncode,flush=True)
+    print(p.stdout.read().decode(errors="replace"),flush=True)
    if contender is not None:contender.close()
    directories.close();files.close();peer.sock.close()
 if __name__=='__main__':main(sys.argv[1])

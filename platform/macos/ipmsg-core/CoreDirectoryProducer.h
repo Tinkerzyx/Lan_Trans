@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@ struct ProducerTestHooks {
  std::atomic<bool> pauseEnumeration{false};
 };
 #endif
+uint64_t measureDirectory(int root,const std::function<bool()> &stopped = {});
 std::string wireRootName(const std::string &path);
 class Producer {
  std::unique_ptr<ProducerImpl> impl_;

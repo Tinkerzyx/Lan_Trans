@@ -58,6 +58,33 @@ def main():
         # Keep synthetic fixtures under build for post-failure inspection.
         with contextlib.nullcontext(tempfile.mkdtemp(prefix='source-links-', dir=Path(__file__).resolve().parents[1]/'build')) as temp:
             root=Path(temp)
+            large=root/'large-directory';large.mkdir()
+            total=0
+            for n in range(5000):
+                content=n.to_bytes(4,'little')
+                (large/('item-%05d.bin'%n)).write_bytes(content);total+=len(content)
+            (large/'empty').mkdir()
+            for reverse in (False,True):
+                send,receive,identity=(peer,engine.call,mine) if reverse else (engine.call,peer,other)
+                body='large-directory-'+str(reverse)
+                assert send('SEND',identity,body,'0',large).get('ok')=='1'
+                offer=wait(lambda:message(receive,body))
+                assert offer.get('encrypted')=='1' and int(offer.get('totalBytes'))==total
+                dest=root/('large-saved-'+str(reverse));dest.mkdir()
+                assert receive('RECEIVE',offer.get('id'),dest).get('ok')=='1'
+                def stable():
+                    receiving=message(receive,body);sending=message(send,body)
+                    assert int(receiving.get('totalBytes'))==total and int(sending.get('totalBytes'))==total
+                    assert receiving.get('transfer')!='error'
+                    return receiving.get('transfer')=='complete'
+                wait(stable)
+                wait(lambda:message(send,body).get('transfer')=='complete')
+                saved=dest/large.name
+                assert len(list(saved.glob('*.bin')))==5000 and (saved/'empty').is_dir()
+                for n in range(5000):
+                    assert (saved/('item-%05d.bin'%n)).read_bytes()==n.to_bytes(4,'little')
+                assert int(message(receive,body).get('bytes'))==total
+            print('PASS >4096 directory entries transfer encrypted both directions, exact content and total fixed before/during/after receive',flush=True)
             source=root/'选择目录'; source.mkdir()
             target=root/'external'; (target/'deep').mkdir(parents=True)
             (target/'empty').mkdir()

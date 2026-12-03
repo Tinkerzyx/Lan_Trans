@@ -107,7 +107,7 @@ struct OriginalFileMetadata: Decodable {
               let value = try? JSONDecoder().decode(Self.self, from: data),
               decimal(value.generation) == nativeGeneration,
               let id = decimal(value.transfer), id != 0,
-              let total = decimal(value.total), let done = decimal(value.completed), done <= total,
+              let total = decimal(value.total), let done = decimal(value.completed), (done <= total || ((value.attribute & 255) == 2 && (total == 0 || (value.state == 7 && (value.error == 19 || value.error == 6))))),
               (1...8).contains(value.state), (0...1).contains(value.direction),
               value.name.utf8.count <= 4096, !value.name.utf8.contains(0) else { return nil }
         if let expectedContext {
@@ -597,7 +597,7 @@ final class SessionTransport: SessionClient {
             _ = LT_ICGetReceiveStats(handle, &stats)
             let reasons = fileContextReasons.keys.sorted().map { "\($0)=\(fileContextReasons[$0]!)" }.joined(separator: "\n")
             let text = "原 IPMessenger 内核接入候选\n状态：\(code == 0 ? String(state.state) : "未启动")\n准入：\(stats.admitted)，丢弃：\(stats.dropped)\n最近诊断：\(lastDiagnostic)\n文件连接与请求分类：\n\(reasons.isEmpty ? "暂无记录" : reasons)"
-            let details = text + "\n请求定位：" + lastRequestFinding + "\n最近终态：" + lastTransferStop + "\n\n文件传输日志 schema1（side=mac；direction 1发送/0接收）\n运行文件SHA256：" + executableHash + "\n日志保存在 Application Support/LanTrans/Diagnostics/file-transfer.jsonl（滚动保留2份，每份约256KiB）；导出报告含磁盘与内存最近128条（跨启动保留）。\ncategory 0接入/1完整请求/2授权/3拒绝/4正文/5失败/6发送完成/7保存完成/8外层/9编码/10RSA/11CBC/12签名/13字段/14授权条件；101等待发送/102等待保存/103传输中/104发送完成/105保存完成/106取消/107失败/108拒收；201未授权TCP接入（error 1无offer/2正在接收/3端点不符）、202请求未完整时断开（error=errno，0表示对端关闭）。error其他值：1源文件/参数，2本端I/O或连接异常，3请求/协议拒绝，4落盘，5超时，6源改变，7不支持，8忙，9过大，10图片格式；均为观察点，不自动归责另一端。context_revoked类别301密钥拒绝/302密钥能力变化/303端点变化/304退出/305过期/306恢复/307能力变化/308资料变化。format 1=v1/CBC、2=IPDict（suite=0不适用）、0=未取得；command/suite为十进制整数，可转十六进制对照Windows。\n" + journal.report
+            let details = text + "\n请求定位：" + lastRequestFinding + "\n最近终态：" + lastTransferStop + "\n\n文件传输日志 schema1（side=mac；direction 1发送/0接收）\n运行文件SHA256：" + executableHash + "\n日志保存在 Application Support/LanTrans/Diagnostics/file-transfer.jsonl（滚动保留2份，每份约256KiB）；导出报告含磁盘与内存最近128条（跨启动保留）。\ncategory 0接入/1完整请求/2授权/3拒绝/4正文/5失败/6发送完成/7保存完成/8外层/9编码/10RSA/11CBC/12签名/13字段/14授权条件；101等待发送/102等待保存/103传输中/104发送完成/105保存完成/106取消/107失败/108拒收；201未授权TCP接入（error 1无offer/2正在接收/3端点不符）、202请求未完整时断开（error=errno，0表示对端关闭）。error其他值：1源文件/参数，2本端I/O或连接异常，3请求/协议拒绝，4落盘，5超时，6源改变，7不支持，8忙，9过大，10图片格式；目录错误13条目或路径格式、14提前EOF、15嵌套层数、16重名、18解密、19与预统计总量不符、20名称索引内存预算。均为观察点，不自动归责另一端。context_revoked类别301密钥拒绝/302密钥能力变化/303端点变化/304退出/305过期/306恢复/307能力变化/308资料变化。format 1=v1/CBC、2=IPDict（suite=0不适用）、0=未取得；command/suite为十进制整数，可转十六进制对照Windows。\n" + journal.report
             DispatchQueue.main.async { completion(details) }
         }
     }

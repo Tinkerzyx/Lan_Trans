@@ -30,6 +30,9 @@ int main(){
    auto chunks=read(target/"嵌套"/"chunks.bin");assert(chunks.size()==65553);for(size_t n=0;n<chunks.size();++n)assert(uint8_t(chunks[n])==uint8_t(n*37+11));unsigned count=0;for(const auto &entry:fs::recursive_directory_iterator(target)){(void)entry;++count;}assert(count==6);clean(root);
   }
  }
+ // Known offer totals are verified before atomic commit, independently of root closure.
+ {lt_directory::Sink sink((root/"wrong-total").string(),"目录 资料 👋");assert(feed(sink,tree));assert(!sink.finish(18)&&sink.error()==19);assert(!fs::exists(root/"wrong-total"));}clean(root);
+ {lt_directory::Sink sink((root/"known-total").string(),"目录 资料 👋");assert(feed(sink,tree)&&sink.finish(17));}clean(root);
  // Existing directories, files and symlink targets are never replaced.
  auto existing=root/"existing";fs::create_directory(existing);std::ofstream(existing/"keep")<<"sentinel";
  for(auto target:{existing,existing/"keep"}){bool rejected=false;try{lt_directory::Sink sink(target.string(),"目录 资料 👋");}catch(...){rejected=true;}assert(rejected&&read(existing/"keep")=="sentinel");}clean(root);

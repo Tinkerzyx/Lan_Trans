@@ -6,16 +6,24 @@
 #include <cassert>
 #include <iostream>
 namespace fs=std::filesystem;
-static int drain(lt_directory::Producer &p,lt_directory::Sink *sink=nullptr,std::ostream *capture=nullptr){auto end=std::chrono::steady_clock::now()+std::chrono::seconds(10);for(;;){std::vector<uint8_t> bytes;int status=p.next(bytes);if(!status){assert(!bytes.empty());if(capture){for(auto byte:bytes)*capture<<"0123456789abcdef"[byte>>4]<<"0123456789abcdef"[byte&15];}if(sink)assert(sink->feed(bytes.data(),uint32_t(bytes.size())));}else if(status==4){assert(std::chrono::steady_clock::now()<end);usleep(1000);}else return status;}}
+static int drain(lt_directory::Producer &p,lt_directory::Sink *sink=nullptr,std::ostream *capture=nullptr){auto end=std::chrono::steady_clock::now()+std::chrono::seconds(90);for(;;){std::vector<uint8_t> bytes;int status=p.next(bytes);if(!status){assert(!bytes.empty()&&bytes.size()<=32768);if(capture){for(auto byte:bytes)*capture<<"0123456789abcdef"[byte>>4]<<"0123456789abcdef"[byte&15];}if(sink)assert(sink->feed(bytes.data(),uint32_t(bytes.size())));}else if(status==4){assert(std::chrono::steady_clock::now()<end);usleep(1000);}else return status;}}
 static void noStaging(const fs::path &base){for(const auto &item:fs::directory_iterator(base))assert(item.path().filename().string().find(".LanTrans-dir-")!=0);}
 static void enumerationTests(const fs::path &base){
  auto wide=base/"wide";fs::create_directory(wide);
- for(unsigned i=0;i<4100;i++)std::ofstream(wide/("file-"+std::to_string(i)));
+ for(unsigned i=0;i<54000;i++)std::ofstream(wide/("file-"+std::to_string(i)))<<"data";
  int fd=lt_file_paths::openDirectory(wide.string());assert(fd>=0);
- // Reject at the first over-budget child, before any per-child metadata/body
- // or original traversal. Do not allocate/stat the entire wide source first.
- {lt_directory::ProducerTestHooks hooks;{lt_directory::Producer p(wide.string(),fd,&hooks);lt_directory::Sink sink((base/"wide-rejected").string(),"wide");assert(drain(p,&sink)==6);assert(!sink.finish());}assert(hooks.names==4096&&hooks.attributes==0);}
- assert(!fs::exists(base/"wide-rejected"));noStaging(base);
+ // Actual original producer -> actual disk sink exceeds observed real-case count.
+ assert(lt_directory::measureDirectory(fd)==216000);
+ // Deterministically queue at least128 formatter file headers before draining.
+ // The old one-write-per-next implementation returns only a root header here.
+ {lt_directory::ProducerTestHooks hooks;lt_directory::Producer p(wide.string(),fd,&hooks);
+  auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+  while(hooks.attributes<128){assert(std::chrono::steady_clock::now()<deadline);usleep(1000);}
+  std::vector<uint8_t> block;assert(p.next(block)==0&&block.size()>1024&&block.size()<=32768);
+ }
+
+ {lt_directory::ProducerTestHooks hooks;lt_directory::Producer p(wide.string(),fd,&hooks);lt_directory::Sink sink((base/"wide-saved").string(),"wide");assert(drain(p,&sink)==8&&sink.finish());assert(sink.completed()==216000&&hooks.names==54000&&hooks.attributes==54000);}
+ for(unsigned i=0;i<54000;i++){std::ifstream f(base/"wide-saved"/("file-"+std::to_string(i)));std::string value;f>>value;assert(value=="data");}noStaging(base);
  // Deterministic barrier inside readdir processing, not a timed large-file
  // guess: cancellation must release the worker and join without enumeration.
  {lt_directory::ProducerTestHooks hooks;hooks.pauseEnumeration=true;
@@ -28,16 +36,13 @@ static void enumerationTests(const fs::path &base){
   assert(hooks.names==1&&hooks.attributes==0);sink.cancel();
  }
  assert(!fs::exists(base/"wide-cancelled"));noStaging(base);
- // Inclusive boundary: root + 4095 children succeeds, not an off-by-one reject.
- for(unsigned i=4095;i<4100;i++)fs::remove(wide/("file-"+std::to_string(i)));
- {lt_directory::ProducerTestHooks hooks;lt_directory::Producer p(wide.string(),fd,&hooks);assert(drain(p)==8);assert(hooks.names==4095&&hooks.attributes==4095);}
  close(fd);
  // Reservation is global across pending parent lists and nested siblings.
  auto nested=base/"budget-tree";fs::create_directories(nested/"a");fs::create_directories(nested/"b");
  for(const auto *name:{"a","b"})for(unsigned i=0;i<2050;i++)std::ofstream(nested/name/("file-"+std::to_string(i)));
  fd=lt_file_paths::openDirectory(nested.string());assert(fd>=0);
- {lt_directory::ProducerTestHooks hooks;{lt_directory::Producer p(nested.string(),fd,&hooks);lt_directory::Sink sink((base/"nested-rejected").string(),"budget-tree");assert(drain(p,&sink)==6);assert(!sink.finish());}assert(hooks.names==4096&&hooks.attributes<=2052);}
- close(fd);assert(!fs::exists(base/"nested-rejected"));noStaging(base);
+ {lt_directory::ProducerTestHooks hooks;{lt_directory::Producer p(nested.string(),fd,&hooks);lt_directory::Sink sink((base/"nested-rejected").string(),"budget-tree");assert(drain(p,&sink)==8&&sink.finish());}assert(hooks.names==4102&&hooks.attributes==4102);}
+ close(fd);assert(fs::exists(base/"nested-rejected"));noStaging(base);
 }
 int main(int argc,char **argv){
  std::ofstream capture;if(argc==2){capture.open(argv[1]);assert(capture);capture<<"# Actual Mac original sendDirectory/formatter via bounded producer; selected temporary fixtures; plaintext tree, not encrypted capture\ntree.stream ";}

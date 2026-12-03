@@ -1,7 +1,8 @@
 """Independent directory receive peer: actual Windows header fixture composition.
 Uses the actual captured Windows SendDirFile tree. Only isolated loopback data.
 """
-import socket,time,os
+import socket,time,os,threading
+from contextlib import contextmanager
 from pathlib import Path
 from OriginalCoreFileOracle import FileOracle
 from ChatPeerTests import LOCAL,open_envelope,parse,Cipher,algorithms,modes
@@ -18,7 +19,14 @@ class DirectoryOracle(FileOracle):
   for line in (Path(__file__).parents[1]/'protocol/windows-directory-stream-reference.txt').read_text().splitlines():
    if line and not line.startswith('#'):
     k,v=line.split(' ',1);fields[k]=bytes.fromhex(v)
-  self.tree=fields['tree.stream'];at=0;self.partial=0
+  self.tree=fields['tree.stream']
+  # Keep actual Windows captured headers and append a wide set inside its root.
+  def header(body):
+   value=('0000:'+body).encode();return f'{len(value):04x}'.encode()+value[4:]
+  root_end=int(self.tree[:4],16)
+  self.tree=self.tree[:root_end]+b''.join(header(f'large-{i}:0:1:') for i in range(5000))+self.tree[root_end:]
+  self.expected_total=65575
+  at=0;self.partial=0
   while at<len(self.tree):
    n=int(self.tree[at:at+4],16);parts=self.tree[at+5:at+n].decode('utf8').split(':');size=int(parts[1],16);kind=int(parts[2],16)&255;at+=n
    if kind==1 and size:self.partial=at+min(3,size);break
@@ -32,7 +40,7 @@ class DirectoryOracle(FileOracle):
    self.peer.v1(3|0x03e40000,b'Independent Windows-like peer');n=self.peer.key.public_key().public_numbers();self.peer.v1(0x73,f'65920006:{n.e:X}-{n.n:0512X}'.encode());self.offline=False;self.restored=True
   if self.stage+1<len(self.triggers) and (self.root/self.triggers[self.stage+1]).exists():
    assert self.connection is None
-   self.stage+=1;self.wire=self.offer(0x884400+self.stage);self.last_send=0
+   self.stage+=1;self.expected_total=65575 if self.stage==0 else 0;self.wire=self.offer(0x884400+self.stage);self.last_send=0
   now=time.monotonic()
   if self.wire is not None and now-self.last_send>=.3:
    self.peer.sock.sendto(self.wire,self.peer.target);self.last_send=now
@@ -63,18 +71,38 @@ class DirectoryOracle(FileOracle):
  def close(self):
   if self.connection is not None:self.connection.close()
 
+ @contextmanager
+ def sending_presence(self):
+  # download() blocks the outer UDP pump while reading thousands of entries.
+  # Keep the independent sender test peer online during that bounded operation;
+  # deliberate receive-phase capability withdrawals never enter this helper.
+  stop=threading.Event();errors=[]
+  def announce():
+   while not stop.wait(2):
+    try:self.peer.v1(3|0x03e40000,b'Independent Windows-like peer')
+    except OSError as error:errors.append(error);return
+  worker=threading.Thread(target=announce);worker.start()
+  try:yield
+  finally:stop.set();worker.join()
+  assert not errors,errors
+
  def download(self,offer):
   raw=offer[b'FILE'];colon=raw.index(b':');item=dict(parse(b'IP2:'+raw[:colon]+b':'+raw[colon+1:]+b':Z'))
   name=item[b'FN'].decode()
   if not name.startswith('outgoing-') or name in self.downloaded:return
-  assert int(item[b'FA'],16)==2 and int(item[b'FS'],16)==0
+  assert int(item[b'FA'],16)==2
+  assert int(item[b'FS'],16)==(32*1024*1024 if 'cancel' in name else 85554)
   encoding='hex' if 'hex' in name else 'base64';packet=930000+len(self.downloaded);key=os.urandom(32)
   body=f"{int(offer[b'PKT'],16):x}:{int(item[b'FI'],16):x}:900000:{key.hex()}:{packet:x}".encode()
   legacy=LegacyFileOracle(self.peer);request=legacy.request(body,packet,0x62,encoding)
   decoder=Cipher(algorithms.AES(key),modes.CTR(str(packet).encode().ljust(16,b'\0'))).decryptor()
-  with socket.create_connection(self.peer.target,timeout=3) as connection:
+  files={}
+  with self.sending_presence(), socket.create_connection(self.peer.target,timeout=3) as connection:
    connection.settimeout(5);connection.sendall(request)
-   def read(n):return decoder.update(legacy.read(connection,n))
+   def read(n):
+    try:return decoder.update(legacy.read(connection,n))
+    except (AssertionError,OSError) as error:
+     raise AssertionError(f'{name}: stream stopped reading {n} bytes; completed_files={len(files)}') from error
    if 'cancel' in name:
     prefix=read(4);length=int(prefix,16);read(length-4)
     (self.root/'directory-send-started').touch();end=time.monotonic()+5
@@ -83,7 +111,10 @@ class DirectoryOracle(FileOracle):
     while connection.recv(32768):pass
    else:
     stack=[];files={};empty=False
+    header_delay=float(os.environ.get('LANTRANS_TEST_DIRECTORY_HEADER_DELAY','0'))
+    assert 0<=header_delay<=.01
     while True:
+     if header_delay:time.sleep(header_delay)
      prefix=read(4);length=int(prefix,16);assert 8<=length<=8192
      header=(prefix+read(length-4)).decode('utf8').split(':');n,size,kind=header[1],int(header[2],16),int(header[3],16)&255
      if kind==2:
@@ -96,7 +127,9 @@ class DirectoryOracle(FileOracle):
      else:
       assert kind==1 and stack;files[tuple(stack[1:]+[n])]=read(size)
     assert connection.recv(1)==b''
-    assert files=={('嵌套','中文17.bin'):b'directory fixture',('zero.bin',):b'',('multi.bin',):bytes(i%256 for i in range(65537))} and empty
+    expected={('嵌套','中文17.bin'):b'directory fixture',('zero.bin',):b'',('multi.bin',):bytes(i%256 for i in range(65537))}
+    expected.update({(f'large-{i}',):b'data' for i in range(5000)})
+    assert files==expected and empty
   legacy.rejected(request)
   self.downloaded.add(name)
   print(f'PASS actual original directory producer -> authenticated {encoding} continuous CTR, tree/body parsing and replay refusal: {name}',flush=True)

@@ -54,6 +54,10 @@ int main(){
  std::thread sender([&]{assert(barrier.sendCurrent(leased.transfer,leased.offer,leased.epoch,[&]{inside.set_value();permission.wait();}));});inside.get_future().wait();
  std::thread terminal([&]{terminalStarted.set_value();assert(barrier.fileEvent(1,6,1,3,0,nullptr,0,0,0));terminalDone.set_value();});terminalStarted.get_future().wait();
  assert(done.wait_for(std::chrono::milliseconds(20))==std::future_status::timeout);release.set_value();sender.join();terminal.join();assert(!barrier.outboundCurrent(leased.transfer,leased.offer,leased.epoch));
+ // Unknown directory totals preserve actual done; ordinary file validation stays strict.
+ CoreFileHost unknown(47);assert(unknown.fileEvent(1,3,0,0,123,nullptr,0,0,2));assert(unknown.take(e)&&e.total==0&&e.done==123);
+ CoreFileHost mismatch(48);assert(mismatch.fileEvent(1,7,0,10,11,nullptr,0,19,2));assert(mismatch.take(e)&&e.error==19);
+ CoreFileHost invalidProgress(49);assert(!invalidProgress.fileEvent(1,3,0,10,11,nullptr,0,0,1));
  CoreFileHost capacity(43);
  {Engine engine(capacity,"unused","unused",nullptr,nullptr,0,0,0,-1,false);
   for(unsigned i=0;i<65;i++){lt_session::Command c(lt_session::Command::FileCancel);c.request=i+1;engine.command(c,0);}
