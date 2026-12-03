@@ -45,7 +45,8 @@ map<ULONG, string> outgoingFiles;
 map<ULONG, string> outgoingSourceErrors;
 map<ULONG, int> outgoingFileCount;
 map<ULONG, set<int>> completedFiles, failedFiles;
-map<ULONG, int64> outgoingImages, outgoingTotals, sentBytes;
+map<ULONG, int64> outgoingImages, outgoingTotals;
+map<ULONG, map<int, int64>> terminalFileBytes;
 uint64 receivedPackets = 0;
 ULONG lastMode = 0;
 map<string, ULONGLONG> lastSeen;
@@ -155,7 +156,7 @@ void EngineService::Reset() {
     outgoingFileCount.clear();
     completedFiles.clear();
     failedFiles.clear();
-    outgoingImages.clear(); outgoingTotals.clear(); sentBytes.clear();
+    outgoingImages.clear(); outgoingTotals.clear(); terminalFileBytes.clear();
     controlPackets.clear(); printFlags = 0; visible = true;
     receivedPackets = 0;
     lastMode = 0;
@@ -190,7 +191,8 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
 }
 void EngineService::SentFile(ULONG packet, int fileId, bool success, long long bytes, const string &sourceError) {
     lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,packet,0,0,0,0,0,0,0,0,0,success?0:1,bytes,0,1);
-    if (success) { sentBytes[packet]+=bytes; completedFiles[packet].insert(fileId); failedFiles[packet].erase(fileId); }
+    terminalFileBytes[packet][fileId]=bytes;
+    if (success) { completedFiles[packet].insert(fileId); failedFiles[packet].erase(fileId); }
     else failedFiles[packet].insert(fileId);
     if (!sourceError.empty()) outgoingSourceErrors[packet]=sourceError;
     if (success && failedFiles[packet].empty()) outgoingSourceErrors.erase(packet);
@@ -287,7 +289,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
             ULONG packet = message->PacketNo();
             if (!controlPackets.count(packet) || !message->IsSendFinish()) return false;
             if (outgoingImages.count(packet) && completedFiles[packet].size() < outgoingFileCount[packet]) return false;
-            controlPackets.erase(packet); outgoingFiles.erase(packet); outgoingFileCount.erase(packet); completedFiles.erase(packet); failedFiles.erase(packet); outgoingImages.erase(packet);
+            controlPackets.erase(packet); outgoingFiles.erase(packet); outgoingFileCount.erase(packet); completedFiles.erase(packet); failedFiles.erase(packet); outgoingImages.erase(packet); terminalFileBytes.erase(packet);
             return true;
         }), outgoing.end());
         return Ok();
@@ -343,8 +345,11 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                         }
                     }
                 }
-                int64 progress=sentBytes[message->PacketNo()];
-                for(auto active=engine->sendFileList.TopObj();active;active=engine->sendFileList.NextObj(active)) if(active->packetNo==message->PacketNo()) progress+=InterlockedCompareExchange64(&active->payloadBytes,0,0);
+                // Retain failed attempt bytes; an active retry replaces its previous
+                // attempt rather than counting retransmitted bytes twice.
+                auto perFile=terminalFileBytes[message->PacketNo()];
+                for(auto active=engine->sendFileList.TopObj();active;active=engine->sendFileList.NextObj(active)) if(active->packetNo==message->PacketNo()) perFile[active->fileInfo->Id()]=InterlockedCompareExchange64(&active->payloadBytes,0,0);
+                int64 progress=0;for(const auto &file:perFile) progress+=file.second;
                 string files = outgoingFiles[message->PacketNo()];
                 if (ShareInfo *share = engine->shareMng->Search(message->PacketNo())) {
                     files.clear();

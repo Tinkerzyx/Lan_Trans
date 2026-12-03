@@ -205,6 +205,80 @@ def main():
             synthetic_json = synthetic_json.ljust(900, b' ')
             peer_to_windows(peer, public, Path(directory), synthetic_json, 10, mac_style=True)
             peer_to_windows(peer, public, Path(directory), b'', 11, mac_style=True)
+            # Independently decrypt the production offer: directory FS already
+            # carries the precomputed recursive total; no new wire field needed.
+            folder=Path(directory)/'directory-known-total';folder.mkdir()
+            (folder/'nested').mkdir()
+            (folder/'nested'/'data.bin').write_bytes(bytes(range(256))*7)
+            (folder/'empty').mkdir()
+            sent=win.call('SEND',contact.get('id'),'directory-FS-oracle','0',folder)
+            assert sent.get('ok')=='1'
+            files=receive_offer(peer,public,int(sent.get('packet')))
+            assert len(files)==1 and int(files[0][b'FA'],16)&255==2
+            assert int(files[0][b'FS'],16)==1792
+            print('PASS independently decrypted directory offer FS contains precomputed recursive 1792-byte total',flush=True)
+            # Simulate a peer stopping mid-body after a valid directory request.
+            (folder/'nested'/'large.bin').write_bytes(b'x'*(64*1024*1024))
+            sent=win.call('SEND',contact.get('id'),'directory-partial-progress','0',folder)
+            packet=int(sent.get('packet'));files=receive_offer(peer,public,packet)
+            file_id=int(files[0][b'FI'],16);expected=1792+64*1024*1024
+            assert int(files[0][b'FS'],16)==expected
+            request_packet=0x2345f0;key=os.urandom(32)
+            body=f'{packet:x}:{file_id:x}:900000:{key.hex()}:{request_packet:x}'.encode()
+            request=peer.seal(inner(request_packet,0x62,0x00c00800,body),public)
+            with socket.socket(socket.AF_INET,socket.SOCK_STREAM) as connection:
+                connection.settimeout(5)
+                connection.setsockopt(socket.SOL_SOCKET,socket.SO_RCVBUF,4096)
+                connection.connect(('127.0.0.1',win.PORT))
+                connection.sendall(request)
+                read_all(connection,65536)
+            # Snapshot's public message id encodes the packet, not a packet attribute.
+            def stopped():
+                return next((m for m in win.call('STATE').find('messages') if m.get('id','').startswith('s-'+str(packet)+'-') and m.get('transfer')=='error'),None)
+            failed=win.wait_for(stopped)
+            assert 0<int(failed.get('bytes'))<expected and int(failed.get('totalBytes'))==expected, (failed.attrib,expected)
+            print('PASS failed directory sender retains partial bytes and fixed total instead of resetting progress to zero',flush=True)
+            request_packet+=1
+            body=f'{packet:x}:{file_id:x}:900000:{key.hex()}:{request_packet:x}'.encode()
+            request=peer.seal(inner(request_packet,0x62,0x00c00800,body),public)
+            decoded=bytearray();decoder=cryptor(key,request_packet)
+            parsed=0;remaining=0;depth=0;closed=False
+            with socket.create_connection(('127.0.0.1',win.PORT),timeout=5) as connection:
+                connection.sendall(request)
+                while not closed:
+                    chunk=connection.recv(65536)
+                    assert chunk,'unexpected EOF before directory root closure'
+                    decoded.extend(decoder.update(chunk))
+                    assert len(decoded)<expected+65536
+                    while parsed<len(decoded):
+                        if remaining:
+                            n=min(remaining,len(decoded)-parsed);parsed+=n;remaining-=n
+                            if remaining:break
+                        else:
+                            if len(decoded)-parsed<4:break
+                            length=int(decoded[parsed:parsed+4],16)
+                            if len(decoded)-parsed<length:break
+                            fields=decoded[parsed:parsed+length].split(b':');parsed+=length
+                            kind=int(fields[3],16)&255
+                            if kind==1:remaining=int(fields[2],16)
+                            elif kind==2:depth+=1
+                            else:
+                                assert kind==3;depth-=1
+                                if depth==0:closed=True;break
+            assert parsed==len(decoded) and remaining==0
+            offset=0;actual=0
+            while offset<len(decoded):
+                length=int(decoded[offset:offset+4],16)
+                fields=decoded[offset:offset+length].split(b':');offset+=length
+                if int(fields[3],16)&255==1:
+                    size=int(fields[2],16);data=decoded[offset:offset+size];offset+=size;actual+=size
+                    assert len(data)==size
+                    if fields[1]==b'large.bin':assert data==b'x'*(64*1024*1024)
+                    else:assert fields[1]==b'data.bin' and data==bytes(range(256))*7
+            assert actual==expected
+            complete=win.wait_for(lambda:next((m for m in win.call('STATE').find('messages') if m.get('id','').startswith('s-'+str(packet)+'-') and m.get('transfer')=='complete'),None))
+            assert int(complete.get('bytes'))==expected and int(complete.get('totalBytes'))==expected
+            print('PASS retry of same directory offer counts current attempt once, exact decrypted bodies and stable final total',flush=True)
     finally:
         peer.sock.close()
 
