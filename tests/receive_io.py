@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 case = sys.argv[1]
-phase = {'write': 4, 'flush': 5, 'cancel': 4}.get(case, 0)
+phase = {'write': 4, 'flush': 5, 'metadata': 8, 'cancel': 4}.get(case, 0)
 os.environ['LT_TEST_IO_PHASE'] = str(phase)
 os.environ['LT_TEST_IO_DELAY_MS'] = '2500'
 import ipdict_file_pair as ref
@@ -80,6 +80,10 @@ def run():
                 key = bytes.fromhex(fields[3])
                 encoder = ref.cryptor(key, packet)
                 tree = header(name, 0, 2) + header('payload.bin', len(data), 1) + data + header('.', 0, 3)
+                if case == 'dense':
+                    # 257 small ordinary files; header lengths never contribute to done.
+                    data = bytes(range(256)) * 257
+                    tree = header(name, 0, 2) + b''.join(header(f'item-{i}.bin',256,1)+bytes(range(256)) for i in range(257)) + header('.',0,3)
                 if case == 'truncate':
                     tree = header(name, 0, 2) + header('payload.bin', len(data), 1) + data[:513]
                 encrypted = encoder.update(tree) + encoder.finalize()
@@ -103,7 +107,11 @@ def run():
                     wait(lambda: message().get('transfer') == 'error')
                 else:
                     wait(lambda: message().get('transfer') == 'complete')
-                    assert (destination / name / 'payload.bin').read_bytes() == data
+                    if case == 'dense':
+                        assert len(list((destination/name).iterdir())) == 257
+                        assert all((destination/name/f'item-{i}.bin').read_bytes()==bytes(range(256)) for i in range(257))
+                    else:
+                        assert (destination / name / 'payload.bin').read_bytes() == data
                 wait(lambda: (state(), next((t for t in traces.values() if t.get('category') == '26'), None))[1])
                 summary = next(t for t in traces.values() if t.get('category') == '26')
                 assert int(summary['offer']) == number and int(summary['packet']) == packet
@@ -111,6 +119,15 @@ def run():
                 assert summary['error'] == ('1' if case in ('cancel', 'truncate') else '0')
                 if phase:
                     assert int(summary['io_max_ms']) >= 2400 and summary['io_max_phase'] == str(phase)
+                assert int(summary['io_recv_count']) >= 2
+                assert int(summary['io_gap_end_tick'])-int(summary['io_gap_start_tick']) == int(summary['io_gap_max_ms'])
+                assert 0 <= int(summary['io_gap_start_done']) <= int(summary['io_gap_end_done']) <= len(data)
+                if case in ('network','write','metadata'):
+                    assert int(summary['io_gap_max_ms']) >= 1000
+                if case in ('write','metadata'):
+                    assert summary['io_gap_phase'] == str(phase)
+                if case == 'metadata':
+                    assert int(summary['io_metadata_ms']) >= 2400
                 if case not in ('cancel', 'truncate'):
                     assert int(summary['done']) == len(data)
                 body_events = [t for t in traces.values() if t.get('category') == '10' and int(t.get('offer', 0)) == number]
