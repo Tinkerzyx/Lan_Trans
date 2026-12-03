@@ -10,6 +10,7 @@
 	======================================================================== */
 
 #include "ipmsg.h"
+#include "../../../core/FileCapabilities.h"
 #include "../../../core/EngineService.h"
 #include "../../../core/DeviceIdentity.h"
 #include <process.h>
@@ -132,6 +133,12 @@ TRecvDlg::SelfStatus TRecvDlg::Init(MsgBuf *msgOrg, const char *rep_head, ULONG 
 		shareInfo = new ShareInfo(msg.exBuf, share_flg);
 	}
 	if (shareInfo) {
+		fileOfferTick=GetTickCount64();
+		Host *peer=hosts->GetHostByName(&msg.hostSub);
+		if(!peer)peer=cfg->priorityHosts.GetHostByName(&msg.hostSub);
+		fileOfferVerified=lt_file_caps::Prepare(msg,peer,fileOfferKey);
+		lt_transfer::Record(lt_transfer::Offered,msg.packetNo,0,msg.command,0,
+			peer?peer->hostStatus:0,peer?peer->pubKey.Capa():0,0,fileOfferVerified?fileOfferKey.Capa():0);
 		if (shareInfo->fileCnt > 0) {
 			fileObj = new RecvFileObj;
 		}
@@ -1338,6 +1345,7 @@ bool TRecvDlg::TcpEvent(SOCKET sd, LPARAM lParam)
 	if (fileObj == NULL || fileObj->conInfo == NULL || sd != fileObj->conInfo->sd)
 		return	false;
 	if (int error = WSAGETSELECTERROR(lParam)) {
+		lt_transfer::Record(lt_transfer::SocketFailure,msg.packetNo,0,0,0,0,0,0,0,0,0,error);
 		SetTransferError("无法连接发送方的文件传输端口，请检查发送方的局域网防火墙设置", error);
 		fileObj->status = FS_ERROR;
 		EndRecvFile();
@@ -1361,6 +1369,7 @@ bool TRecvDlg::TcpEvent(SOCKET sd, LPARAM lParam)
 
 bool TRecvDlg::ConnectRecvFile(void)
 {
+	lt_transfer::Record(lt_transfer::Connecting,msg.packetNo);
 	fileObj->conInfo->addr = msg.hostSub.addr;
 	fileObj->conInfo->port = msg.hostSub.portNo;
 
@@ -1377,11 +1386,13 @@ bool TRecvDlg::ConnectRecvFile(void)
 
 bool TRecvDlg::StartRecvFile(void)
 {
+	lt_transfer::Record(lt_transfer::Connected,msg.packetNo);
 	char	cmdbuf[MAX_PATH_U8];
 	DynBuf	tcpbuf(MsgMng::RECV_REQUEST_CAPACITY);
 	Host	*encryptHost = NULL;
 	int		cmd = fileObj->isDir ? IPMSG_GETDIRFILES : IPMSG_GETFILEDATA;
 	int		pkt_no = msgMng->MakePacketNo();
+    fileRequestPacket=pkt_no;
 	int		pkt_len = 0;
 
 	sprintf(cmdbuf, "%x:%x:", msg.packetNo, fileObj->fileInfo->Id());
@@ -1391,6 +1402,24 @@ bool TRecvDlg::StartRecvFile(void)
 		host = cfg->priorityHosts.GetHostByName(&msg.hostSub);
 	}
 
+	Host selectedHost;
+	if(DeviceIdentity::IsToken(msg.hostSub.u.userName)&&(msg.version==3||(msg.command&IPMSG_ENCRYPTOPT))) {
+		lt_transfer::Record(lt_transfer::CacheRead,msg.packetNo,0,msg.command,0,host?host->hostStatus:0,host?host->pubKey.Capa():0);
+		if(fileOfferVerified) {
+			if(!lt_file_caps::TakeAttempt(fileAttempts,fileObj->fileInfo->Id())){lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,0,0,0,0,0,0,3);SetTransferError("此附件的有限重试次数已用尽，请使用新的附件邀请");return EndRecvFile(),false;}
+			if(!lt_file_caps::Current(msg,host,fileOfferKey,fileOfferTick,GetTickCount64(),fileOfferCancelled)) {
+				lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,0,0,0,0,0,0,1);
+				SetTransferError("文件授权已过期、能力已撤销或设备密钥/来源已变化，请使用新的附件邀请");
+				return EndRecvFile(),false;
+			}
+			selectedHost.hostSub=host->hostSub;selectedHost.pubKey=fileOfferKey;
+			selectedHost.hostStatus=host->hostStatus;selectedHost.active=host->active;host=&selectedHost;
+		} else if(msg.version==3||!host||!lt_file_caps::Complete(host->pubKey.Capa())||!(host->hostStatus&IPMSG_CAPFILEENCOPT)) {
+			lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,0,0,0,host?host->hostStatus:0,host?host->pubKey.Capa():0,0,0,0,0,2);
+			SetTransferError("发送方未提供可验证的文件加密能力，已停止协商以避免使用旧能力或明文请求");
+			return EndRecvFile(),false;
+		}
+	}
 	if (host && (GetUserNameDigestField(host->hostSub.u.userName)
 		|| DeviceIdentity::IsToken(host->hostSub.u.userName)) && host->pubKey.Key()
 		&& (host->hostStatus & IPMSG_CAPFILEENCOPT)) {
@@ -1432,6 +1461,7 @@ bool TRecvDlg::StartRecvFile(void)
 	}
 
 	if (msg.command & IPMSG_UTF8OPT) cmd |= IPMSG_UTF8OPT;
+	lt_transfer::Record(lt_transfer::Selected,msg.packetNo,pkt_no,cmd,0,host?host->hostStatus:0,host?host->pubKey.Capa():0,0,host?host->pubKey.Capa():0);
 
 	if (!tcpbuf.Buf() || !msgMng->MakeRecvPacket(encryptHost, pkt_no, cmd, cmdbuf,
 		tcpbuf, tcpbuf.Size(), &pkt_len)) {
@@ -1439,6 +1469,9 @@ bool TRecvDlg::StartRecvFile(void)
 		return EndRecvFile(), false;
 	}
 	msgMng->ConnectDone(hWnd, fileObj->conInfo);
+	uint32_t suite=0;if(encryptHost){const char *body=strchr(tcpbuf.s(),':');for(int i=0;body&&i<4;i++)body=strchr(body+1,':');if(body)suite=strtoul(body+1,NULL,16);}
+    fileRequestCommand=cmd;fileRequestSuite=suite;
+	lt_transfer::Record(lt_transfer::RequestBuilt,msg.packetNo,pkt_no,cmd,suite,host?host->hostStatus:0,host?host->pubKey.Capa():0,0,host?host->pubKey.Capa():0);
 
 //fileObj->offset = fileObj->woffset = OFFSET;
 
@@ -1457,6 +1490,7 @@ bool TRecvDlg::StartRecvFile(void)
 		SetTransferError("文件接收请求未能发送到对方", WSAGetLastError());
 		return	EndRecvFile(), false;
 	}
+	lt_transfer::Record(lt_transfer::RequestSent,msg.packetNo,pkt_no,cmd,suite);
 
 	if (!fileObj->isDir) {
 		fileObj->curFileInfo = *fileObj->fileInfo;
@@ -1520,7 +1554,8 @@ UINT WINAPI TRecvDlg::RecvFileThread(void *_recvDlg)
 	FD_ZERO(&rfd);
 	FD_SET(fileObj->conInfo->sd, &rfd);
 
-	for (int waitCnt=0; waitCnt < 120 && fileObj->hThread; waitCnt++) {
+	int waitCnt=0;
+	for (; waitCnt < 120 && fileObj->hThread; waitCnt++) {
 		timeval	tv =  { 1, 0 };
 		int		sock_ret;
 		if ((sock_ret = ::select((int)fileObj->conInfo->sd + 1, &rfd, NULL, NULL, &tv)) > 0) {
@@ -1542,6 +1577,7 @@ UINT WINAPI TRecvDlg::RecvFileThread(void *_recvDlg)
 			break;
 		}
 	}
+	if(waitCnt>=120){lt_transfer::Record(lt_transfer::Timeout,recvDlg->msg.packetNo,recvDlg->fileRequestPacket,recvDlg->fileRequestCommand,recvDlg->fileRequestSuite);recvDlg->SetTransferError("等待文件数据超时");}
 	if (!recvDlg->CloseRecvFile(fileObj->status == FS_COMPLETE)) fileObj->status = FS_ERROR;
 	if (fileObj->status != FS_COMPLETE) {
 		if (!*fileObj->transferError) recvDlg->SetTransferError("发送方中断或拒绝了文件传输，请确认源文件仍存在、双方在线后重试");
@@ -1555,6 +1591,7 @@ UINT WINAPI TRecvDlg::RecvFileThread(void *_recvDlg)
 
 void TRecvDlg::SetTransferError(const char *reason, DWORD code)
 {
+	lt_transfer::Record(lt_transfer::Stopped,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,code);
 	if (!*fileObj->transferError) {
 		if (code) snprintfz(fileObj->transferError, sizeof(fileObj->transferError), "%s（错误 %lu）", reason, code);
 		else strncpyz(fileObj->transferError, reason, sizeof(fileObj->transferError));
@@ -1670,6 +1707,7 @@ bool TRecvDlg::RecvDirFile(void)
 		if (fileObj->infoLen == 0) {
 			if ((size = ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
 								PEEK_SIZE - (int)fileObj->offset, 0)) <= 0) {
+				lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 				return	false;
 			}
 			if (fileObj->aes.IsKeySet()) {
@@ -1682,12 +1720,14 @@ bool TRecvDlg::RecvDirFile(void)
 			fileObj->info[fileObj->offset] = 0;
 			fileObj->infoLen = strtoul(fileObj->info, 0, 16);
 			if (fileObj->infoLen >= sizeof(fileObj->info) -1 || fileObj->infoLen <= 0) {
+				lt_transfer::Record(lt_transfer::Rejected,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,4);
 				return	false;	// too big or small
 			}
 		}
 		if (fileObj->offset < fileObj->infoLen) {
 			if ((size = ::recv(fileObj->conInfo->sd, fileObj->info + (int)fileObj->offset,
 								fileObj->infoLen - (int)fileObj->offset, 0)) <= 0) {
+				lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 				return	false;
 			}
 			if (fileObj->aes.IsKeySet()) {
@@ -1804,7 +1844,9 @@ bool TRecvDlg::OpenRecvFile(void)
 
 	if ((fileObj->hFile = CreateFileU8(path, GENERIC_WRITE, FILE_SHARE_READ|FILE_SHARE_WRITE,
 			0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0)) == INVALID_HANDLE_VALUE) {
-		SetTransferError("无法在所选目录创建文件，请检查权限、磁盘空间和同名项目", GetLastError());
+		DWORD error=GetLastError();
+		SetTransferError("无法在所选目录创建文件，请检查权限、磁盘空间和同名项目", error);
+		lt_transfer::Record(lt_transfer::DiskFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,error);
 		return	false;
 	}
 
@@ -1830,8 +1872,10 @@ bool TRecvDlg::RecvFile(void)
 	}
 
 	if ((size = ::recv(fileObj->conInfo->sd, fileObj->recvBuf + wresid, (int)remain, 0)) <= 0) {
+		lt_transfer::Record(size==0?lt_transfer::PeerClosed:lt_transfer::SocketFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,size==0?0:WSAGetLastError());
 		return	false;
 	}
+	if(fileObj->offset==0)lt_transfer::Record(lt_transfer::BodyStarted,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,0,size,fileObj->curFileInfo.Size());
 	if (fileObj->aes.IsKeySet()) {
 		fileObj->aes.DecryptCTR((const BYTE *)fileObj->recvBuf + wresid,
 								(BYTE *)fileObj->recvBuf + wresid, size);
@@ -1849,7 +1893,9 @@ bool TRecvDlg::RecvFile(void)
 		DWORD	wsize;
 		if (!::WriteFile(fileObj->hFile, fileObj->recvBuf, wresid, &wsize, 0)
 			|| wresid != (int)wsize) {
-			SetTransferError("无法写入接收文件，请检查磁盘空间和目录权限", GetLastError());
+			DWORD error=GetLastError();
+			SetTransferError("无法写入接收文件，请检查磁盘空间和目录权限", error);
+			lt_transfer::Record(lt_transfer::DiskFailure,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite,0,0,0,0,0,0,error);
 			return	false;
 		}
 		fileObj->woffset += wresid;
@@ -1948,6 +1994,7 @@ BOOL RecvTransEndDlg::EvCommand(WORD wNotifyCode, WORD wID, LPARAM hwndCtl)
 
 bool TRecvDlg::EndRecvFile(bool manual_suspend)
 {
+	if(manual_suspend){fileOfferCancelled=true;lt_transfer::Record(lt_transfer::Cancelled,msg.packetNo,fileRequestPacket,fileRequestCommand,fileRequestSuite);}
 	if (fileObj->hThread) {
 		HANDLE	hThread = fileObj->hThread;
 		fileObj->hThread = 0;	// 中断の合図

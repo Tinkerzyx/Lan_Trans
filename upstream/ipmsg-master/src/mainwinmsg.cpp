@@ -10,6 +10,8 @@
 	======================================================================== */
 
 #include "ipmsg.h"
+#include "../../../core/FileCapabilities.h"
+#include "../../../core/DeviceIdentity.h"
 #include "install/instcmn.h"
 #include <process.h>
 
@@ -336,6 +338,7 @@ void TMainWin::MsgGetPubKey(MsgBuf *msg)
 	int		capa = strtoul(msg->msgBuf.s(), 0, 16);
 	int		local_capa = cfg->GetCapa();
 	char	buf[MAX_BUF];
+	lt_transfer::Record(lt_transfer::KeyQuery,0,msg->packetNo,msg->command,capa);
 
 //	if (!VerifyUserNameExtension(cfg, msg)) return;
 
@@ -401,8 +404,20 @@ void TMainWin::MsgAnsPubKey(MsgBuf *msg)
 			cfg->priorityHosts.AddHost(host);
 		}
 	}
+	if(host)lt_transfer::Record(lt_transfer::KeyReply,0,msg->packetNo,msg->command,capa,host->hostStatus,host->pubKey.Capa(),0,0,host->pubKey.Capa(),host->pubKey.Capa());
+	if(host&&DeviceIdentity::IsToken(msg->hostSub.u.userName)&&host->pubKey.Key()) {
+		if(!lt_file_caps::LegacyReplyMatches(host,msg->hostSub,key,key_len,e)) {
+			lt_transfer::Record(lt_transfer::KeyReplyRejected,0,msg->packetNo,msg->command,0,host->hostStatus,host->pubKey.Capa(),0,0,0,0,1);
+			return;
+		}
+		// Legacy ANSPUBKEY is unsigned: same material is not authenticated
+		// capability authority. Signed file offers select a per-offer suite.
+		capa=host->pubKey.Capa();
+	}
 	if (host && (!host->pubKey.Key() || host->pubKey.Capa() != capa)) {
+		uint32_t before=host->pubKey.Capa();
 		host->pubKey.Set(key, key_len, e, capa);
+		lt_transfer::Record(lt_transfer::CacheUpdated,0,msg->packetNo,msg->command,0,host->hostStatus,host->pubKey.Capa(),0,0,before,host->pubKey.Capa());
 
 	}
 

@@ -1,0 +1,59 @@
+{
+  "runtimeHead": "81fc076141b3cd7d2e81478247ff4f4426dbb38e",
+  "ciRun": 46869145972,
+  "ciAttempt": 1,
+  "status": "BIDIRECTIONAL_CHAT_AND_FILES_USER_REPORTED_SUCCESS",
+  "mac": {
+    "pid": 9260,
+    "runtimeSha256": "904d76b519abf0cf21aebcf5827458f41b718147892a41790be45a38206014ab",
+    "session": "5EA3501D-B25D-419F-87DF-BBDA7322CFC5",
+    "automaticContactObserved": true,
+    "manualIPEntered": false,
+    "contactClicked": true,
+    "connected": true,
+    "fileLaneReady": true,
+    "postConnectBaseline": {
+      "state": 3,
+      "admitted": 40,
+      "dropped": 0,
+      "fileRequests": 0,
+      "journal": "ok",
+      "memoryEvicted": 0,
+      "logPath": "docs/references/task-013f2-r1-connected-baseline.jsonl",
+      "lastSequence": 16
+    }
+  },
+  "windowsReady": {
+    "receipt": "https://github.com/Tinkerzyx/Lan_Trans/issues/130#issuecomment-7344892799",
+    "pid": 19416,
+    "runtimeSha256": "cbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b",
+    "session": "a5aa9726-60bf-4809-81e2-91a52694bcef"
+  },
+  "chat": {
+    "macToWindows": {
+      "text": "R1.1 Mac → Windows 中文 👋",
+      "countSentByAgent": 1,
+      "macUI": "DELIVERED_DRAFT_EMPTY",
+      "windowsReceiptCount": "PENDING"
+    },
+    "windowsToMac": {
+      "expectedText": "R1.1 Windows → Mac 收到 👋",
+      "macReceived": "NOT_YET_OBSERVED"
+    }
+  },
+  "files": "NOT_RUN_AWAIT_IMMEDIATE_RECEIVE_ACK",
+  "nextOwner": "Windows execution agent",
+  "nextAction": "Observe the existing fixed Mac text once, reply fixed text once and return immediate GUI900 save readiness; Mac then sends one file within coordinated window",
+  "evidenceLimits": [
+    "Only current-session baseline log published; cross-start old session ignored.",
+    "Text delivered was directly observed in Mac GUI, not yet independently observed in Windows GUI.",
+    "No file offer or strict hash result in this R1 iteration yet."
+  ],
+  "userFollowup": {
+    "date": "2026-12-02",
+    "chatBothDirections": "SUCCESS_USER_REPORTED",
+    "filesBothDirections": "SUCCESS_USER_REPORTED",
+    "fixedSampleHashes": "NOT_ESTABLISHED_BY_USER_REPORT",
+    "next": "Contact-first sidebar with small plus opening manual IPv4 dialog; no repeat of successful user transfers requested"
+  }
+}

@@ -43,6 +43,16 @@ if ($ExternalVectors) {
 }
 if ($LASTEXITCODE) { throw 'Independent reference verification failed.' }
 if (!$ExternalVectors) {
+    $directory = "$PSScriptRoot\protocol\directory-header-reference.txt"
+    & "$output\ExportCrypto.exe" directory-verify $keys $directory
+    if ($LASTEXITCODE) { throw 'Actual Windows directory header reference verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_directory_headers.py" $directory
+    if ($LASTEXITCODE) { throw 'Independent directory header reference verification failed.' }
+    $freshDirectory = "$output\directory-header-reference.txt"
+    & "$output\ExportCrypto.exe" directory-generate $keys $freshDirectory
+    if ($LASTEXITCODE) { throw 'Actual Windows directory header generation failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_directory_headers.py" $freshDirectory
+    if ($LASTEXITCODE) { throw 'Independent fresh directory header verification failed.' }
     & "$output\ExportCrypto.exe" verify $keys $peer
     if ($LASTEXITCODE) { throw 'Actual Windows engine rejected the independent Python peer frames.' }
     $capabilities = "$PSScriptRoot\protocol\crypto-capability-reference.txt"
@@ -55,4 +65,15 @@ if (!$ExternalVectors) {
     if ($LASTEXITCODE) { throw 'Actual Windows file-offer metadata verification failed.' }
     & $Python "$PSScriptRoot\protocol\verify_file_reference.py" $files
     if ($LASTEXITCODE) { throw 'Independent file-offer metadata verification failed.' }
+    $capabilityFiles = "$PSScriptRoot\protocol\file-capability-reference.txt"
+    & $Python "$PSScriptRoot\protocol\verify_file_capabilities.py" $capabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent fixed file capability verification failed.' }
+    $freshCapabilityFiles = "$output\file-capability-reference.txt"
+    & "$output\ExportCrypto.exe" file-capabilities $keys $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Production file capability generation failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_file_capabilities.py" $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent fresh file capability verification failed.' }
+    & $Python "$PSScriptRoot\protocol\verify_request_branches.py" $freshCapabilityFiles
+    if ($LASTEXITCODE) { throw 'Independent Windows request branch/cache verification failed.' }
+    & "$PSScriptRoot\export-directory-stream.ps1" -Python $Python
 }

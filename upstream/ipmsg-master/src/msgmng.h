@@ -111,6 +111,10 @@ struct MsgBuf {
 	U8str	body;
 	U8str	group;	// only entry/notify
 	U8str	nick;	// only entry/notify
+    // File authority only when signature used an already-known key at the
+    // observed socket source. Not part of SavePacket's fixed prefix.
+    bool knownFileSource = false;
+    uint64_t fileCapabilityEpoch = 0;
 };
 
 

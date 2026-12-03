@@ -1,0 +1,14 @@
+# B3B2B2 自动就绪与checked文件命令
+
+交接标识 `Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B2::WINDOWS-REVIEW`。
+base完整04de68a9941a7fe30b89b9c98d2868f670f30004，PR99已正式接收，CI46673928031双端成功。新SHA及Issue/PR见发布回执。
+
+适配器io队列持有LT_ICFileContext，100ms轮询及每次文件事件/动作前调用真实FilesPrepare。仅实际监听/能力/确认/在线检查成功签发非零context才发布kind13 source；失效发布nil并清适配器cache。事件只解码当前context，旧Facade排队context不匹配直接丢弃。卡片与source实际携带context，Offer/Save/Cancel/Reject统一FileCommandInContext，在原核actor核ticket/revision/context原子准入。状态改变可能发生在Prepare之后，最终native命令仍拒绝旧snapshot。模型按前增量撤销旧卡，避免同generation ID复用。
+
+生产不再使用默认context0 decoder或raw文件命令。旧experimental集成入口/零context回放仅LANTRANS_ORIGINAL_CORE_TEST编译可用；filesGeneration变量也仅测试。没有生产identity覆盖。图片发送继续独立false，未实现目录/图片意图迁移、能力广告或实体互通验收。
+
+新增独立Python进程真实TCP占用/释放原端口，声明实际Windows EC65920006和host文件位。Swift新handle自动Ready后走实际Offer；对端撤销host位时主队列不交付UI通知，io同步轮询观察native失效并提交旧Cancel拒绝，随后交付撤销清卡。恢复同native generation新context，拒旧source/保存panel/直接Offer，新context实际Offer/Cancel成功。此前同代次同transfer模型/decoder确定性序列继续执行；本轮未声称新context下真实入向transfer复用或所有已排队事件竞争窗口已实测。
+
+限制：本轮新增真实checked路径测Offer/Cancel及撤销恢复；既有live Save/Reject/重连/H1矩阵仍使用测试raw上下文，不把它们当checked Save/Reject的新覆盖。下一B3B2B3需以真正checked上下文跑独立入向Save/Reject和同代次入向ID复用/旧事件回放，以及冲突期间完整文字回执；本轮聊天独立回归继续保持。UI普通文件在能力及本机监听就绪时可用，但不等同完整文件迁移验收。
+
+Windows审production/test边界、刷新/事件FIFO与context过滤、最终checked命令、缓存撤销以及精确head双端全steps。Issue和PR双处反馈完整SHA/结论/阻塞项/实际检查/CI，无需生产客户端或用户操作，不重复W1。接收后Mac做B3B2B3扩大checked入向与竞争窗口覆盖；后续目录图片/实机/12E2/13F。原92源/Windows/版本0.3.4、用户三项tests/files不变，历史准备态/last-card和B4F补证保持。不合并关闭发行。

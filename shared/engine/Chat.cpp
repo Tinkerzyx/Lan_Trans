@@ -100,3 +100,12 @@ extern "C" int32_t LT_ChatTick(LT_Chat *c,uint64_t now){return guard([&](){timeO
 extern "C" int32_t LT_ChatPeek(const LT_Chat *c,LT_ChatEvent *e,uint8_t *p,uint32_t cap,uint32_t *n){if(e)*e={};if(n)*n=0;if(p)lt_crypto::wipe(p,std::min<uint32_t>(cap,LT_C_MAX_FRAME));return guard([&](){need(c&&e&&n&&(!cap||p),LT_C_ARGUMENT);need(!c->events.empty(),LT_C_ARGUMENT);const auto &v=c->events.front();*n=static_cast<uint32_t>(v.data.v.size());if(p||cap)need(cap>=*n,LT_C_BUFFER);*e={v.kind,v.packet,*n};if(p&&*n)std::memcpy(p,v.data.v.data(),*n);return int32_t(LT_C_OK);});}
 extern "C" int32_t LT_ChatConsume(LT_Chat *c){if(!c||c->events.empty())return LT_C_ARGUMENT;c->events.erase(c->events.begin());return LT_C_OK;}
 extern "C" int32_t LT_ChatStatus(const LT_Chat *c,LT_ChatStats *out){if(out)*out={};if(!c||!out)return LT_C_ARGUMENT;*out=c->stats;out->pending=static_cast<uint32_t>(c->pending.size());out->recent=static_cast<uint32_t>(c->recent.size());out->events=static_cast<uint32_t>(c->events.size());return LT_C_OK;}
+
+extern "C" int32_t LT_ChatPendingUntil(const LT_Chat *c,uint32_t packet,uint64_t *until){
+ if(until)*until=0;if(!c||!until)return LT_C_ARGUMENT;
+ const auto found=std::find_if(c->pending.begin(),c->pending.end(),[&](const Pending &p){return p.packet==packet;});
+ if(found==c->pending.end())return LT_C_ARGUMENT;
+ if(found->started>UINT64_MAX-10000)return LT_C_LIMIT;
+ const uint64_t deadline=found->started+10000;if(c->stats.clock_ms>=deadline)return LT_C_ARGUMENT;
+ *until=deadline;return LT_C_OK;
+}

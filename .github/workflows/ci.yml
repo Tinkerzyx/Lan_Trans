@@ -3,7 +3,10 @@ name: Platform baseline
 on:
   push:
     branches: [main]
+  # Development steps use local checks. Label the consolidated milestone PR
+  # ci:full only when the whole branch is ready for cross-platform acceptance.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   windows:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: Windows build and core regression
     runs-on: windows-2022
     timeout-minutes: 25
@@ -76,9 +80,10 @@ jobs:
           retention-days: 7
 
   macos:
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: macOS arm64 toolchain and Swift C++ bridge
     runs-on: macos-15
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -88,6 +93,15 @@ jobs:
         run: python -m pip install -r tests/requirements.txt
       - name: Compile and run native language-boundary check
         run: bash tools/check-macos.sh --swift
+      - name: Build extracted upstream Mac core and verify providers C11 Swift events
+        run: bash tools/check-ipmsg-core.sh
+      - name: Build original-core UI candidate and offline adapter smoke
+        run: bash tools/check-original-core-ui.sh
+      - name: Render original-core window with offline fixture
+        timeout-minutes: 6
+        run: bash tools/check-original-core-window.sh
+      - name: Verify original-core Swift model loopback integration
+        run: LANTRANS_CRYPTO_PYTHON="$(command -v python)" bash tools/check-original-core-integration.sh
       - name: Verify portable v1 and IPDict fixtures and C11 ABI
         run: bash tools/check-portable.sh
       - name: Verify bounded discovery UDP loopback

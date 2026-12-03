@@ -1,0 +1,21 @@
+--- a/MessageCenter.m
++++ b/MessageCenter.m
+@@ -12,0 +13 @@
++#include "CoreDirectoryWriter.h"
+@@ -2620 +2621,2 @@
+-	NSArray<NSString*>* files = [fm contentsOfDirectoryAtPath:path error:NULL];
++	NSArray<NSString*>* files = LTIPDirectoryChildren(fm, path);
++	if (!files) return NO;
+@@ -2624 +2626,2 @@
+-		NSDictionary*	childAttrs	= [fm attributesOfItemAtPath:child error:NULL];
++		NSDictionary*	childAttrs	= LTIPDirectoryAttributes(fm, child);
++		if (!childAttrs) return NO;
+@@ -2656 +2659 @@
+-	if (send(sock, dat, strlen(dat), 0) < 0) {
++	if (LTIPDirectoryWrite(sock, dat, strlen(dat), 0) < 0) {
+@@ -2687 +2690 @@
+-	if (send(sock, dat.bytes, dat.length, 0) < 0) {
++	if (LTIPDirectoryWrite(sock, dat.bytes, dat.length, 0) < 0) {
+@@ -2723 +2726 @@
+-		if (send(sock, data.bytes, data.length, 0) < 0) {
++		if (LTIPDirectoryWrite(sock, data.bytes, data.length, 0) < 0) {

@@ -12,12 +12,6 @@ struct ChatMessage: Identifiable {
     let date: Date
     var delivery: String
 }
-struct TrustOffer: Identifiable {
-    let generation: UInt64
-    let fingerprint: String
-    let peer: String
-    var id: UInt64 { generation }
-}
 struct FileCard: Identifiable {
     let id: UInt64
     let generation: UInt64
@@ -27,8 +21,10 @@ struct FileCard: Identifiable {
     var state: UInt32
     let outgoing: Bool
     var image = false
+    var directory = false
     var previewKey: String { "\(generation)-\(id)" }
     var failure: Int32
+    var binding: FileBinding? = nil
     var active: Bool { state <= 3 }
     var label: String {
         switch state {
@@ -51,6 +47,7 @@ struct ImagePreviewItem: Identifiable {
 @MainActor final class ChatModel: ObservableObject {
     @Published private(set) var previews: [String: ImagePreviewItem] = [:]
     @Published private(set) var previewNotes: [String: String] = [:]
+    @Published private(set) var fileContextNotice: String?
     @Published var expandedPreview: ImagePreviewItem?
     private var previewOrder: [String] = []
     private(set) var previewBytes = 0
@@ -63,10 +60,24 @@ struct ImagePreviewItem: Identifiable {
     @Published var fileSubmitting = false
     @Published var ip = ""
     @Published var draft = ""
+    @Published var discoveredContacts: [PresenceContact] = []
     @Published var contact: Contact?
     @Published var messages: [ChatMessage] = []
     @Published var status = "未连接"
     @Published var active = false
+    @Published private(set) var browsing = false
+    @Published private(set) var visible = true
+    @Published private(set) var changingVisibility = false
+    func setVisible(_ value: Bool) {
+        guard !closed, !changingVisibility, visible != value else { return }
+        changingVisibility = true
+        client.setVisible(value) { [weak self] code in
+            guard let self, !self.closed else { return }
+            self.changingVisibility = false
+            if code == 0 { self.visible = value }
+            else { self.error = "在线状态未能切换，请查看诊断详情。" }
+        }
+    }
     @Published var ready = false
     @Published var error: String?
     @Published var trustOffer: TrustOffer?
@@ -76,8 +87,12 @@ struct ImagePreviewItem: Identifiable {
     private var disconnecting = false
     private var closed = false
     private var outstandingTrust: TrustOffer?
+    private enum ConnectionTarget { case browse, manual(String), contact(PresenceContact) }
+    private var queuedTarget: ConnectionTarget?
+    private var currentSelection: PresenceContact?
     private var quitCompletion: (() -> Void)?
     private var pendingRequests: [UInt64: String] = [:]
+    private var fileSourceBinding: FileSourceBinding?
     private let client: SessionClient
     init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService()) {
         self.imageClient = images
@@ -85,25 +100,66 @@ struct ImagePreviewItem: Identifiable {
         client.onEvent = { [weak self] event in self?.apply(event) }
     }
     var draftBytes: Int { draft.utf8.count }
-    var canSend: Bool { ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
+    var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
+    var supportsDiscovery: Bool { client.supportsDiscovery }
+    var canSelectContact: Bool { !closed && !disconnecting && !fileBusy }
+    func startDiscovery() {
+        guard supportsDiscovery, !active, !closed else { return }
+        start(.browse)
+    }
+    func selectContact(_ row: PresenceContact) {
+        guard supportsDiscovery, row.online, discoveredContacts.contains(row), canSelectContact else { return }
+        if contact?.id == row.id, ready, let selected = currentSelection,
+           selected.address == row.address, selected.port == row.port { return }
+        changeTarget(.contact(row))
+    }
+    func connectManually() {
+        let address = ip.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        changeTarget(.manual(address))
+    }
+    private func changeTarget(_ target: ConnectionTarget) {
+        guard canSelectContact else { return }
+        guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
+        if active { queuedTarget = target; disconnect(preservingTarget: true) }
+        else { start(target) }
+    }
     func connect() {
         guard !active, !closed else { return }
-        clearPreviews(); generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
-        let ip = ip.trimmingCharacters(in: .whitespacesAndNewlines)
-        client.connect(ip) { [weak self] gen, result in
+        start(.manual(ip.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+    private func start(_ target: ConnectionTarget) {
+        guard !active, !closed else { return }
+        clearPreviews(); fileSourceBinding = nil; generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
+        switch target {
+        case .browse: browsing = true; currentSelection = nil; contact = nil; messages.removeAll(); files.removeAll(); pendingRequests.removeAll()
+        case .contact(let row):
+            browsing = false
+            currentSelection = row
+            messages.removeAll(); files.removeAll(); pendingRequests.removeAll()
+            contact = nil
+        case .manual: browsing = false; currentSelection = nil
+        }
+        let completion: (UInt64, Int32) -> Void = { [weak self] gen, result in
             guard let self, !self.closed else { return }
             if result == 0 { self.generation = gen; if self.disconnecting { self.client.disconnect(gen) } }
-            else { self.active = false; self.status = "连接未开始"; self.error = "无法开始连接，请检查 IPv4 地址及用户缓存目录是否可写。" }
+            else { self.active = false; self.browsing = false; self.status = "连接未开始"; self.error = "无法启动局域网连接，请查看诊断详情。" }
+        }
+        switch target {
+        case .browse: client.browse(completion: completion)
+        case .manual(let address): client.connect(address, completion: completion)
+        case .contact(let row): client.connectContact(row, completion: completion)
         }
     }
-    func disconnect() {
+    func disconnect(preservingTarget: Bool = false) {
         guard active else { return }
-        clearPreviews(); fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
+        if !preservingTarget { queuedTarget = nil }
+        clearPreviews(); fileSourceBinding = nil; fileSubmitting = false; disconnecting = true; ready = false; trustOffer = nil; outstandingTrust = nil; status = "正在断开…"
         client.disconnect(generation)
     }
     func confirm(_ offer: TrustOffer, accept: Bool) {
         guard active, !disconnecting, generation == offer.generation, outstandingTrust?.id == offer.id else { return }
-        trustOffer = nil; outstandingTrust = nil; client.trust(offer.generation, accept: accept)
+        trustOffer = nil; outstandingTrust = nil; client.trust(offer, accept: accept)
     }
     func send() {
         guard canSend else { return }
@@ -119,12 +175,16 @@ struct ImagePreviewItem: Identifiable {
         if disconnecting && e.kind != 10 { return }
         switch e.kind {
         case 1:
+            if browsing { status = "正在发现局域网联系人…"; break }
+#if LANTRANS_ORIGINAL_CORE
+            if e.phase == 8 { status = "原内核接入候选：已确认，发送接线待完成"; break }
+#endif
             status = ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"].indices.contains(Int(e.phase)) ? ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"][Int(e.phase)] : "正在连接…"
         case 2:
-            if let previous = contact, previous.id != e.peerID { clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
+            if let previous = contact, previous.id != e.peerID { fileSourceBinding = nil; fileSupported = false; clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
-        case 3: ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备"); outstandingTrust = trustOffer
-        case 4: fileSupported = e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
+        case 3: withdrawFileContext(); ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
+        case 4: fileSupported = !client.requiresBoundFileSource && e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
         case 5:
             append(ChatMessage(id: "\(e.generation)-out-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: true, text: e.text, date: Date(), delivery: "待发"))
             if draft == pendingRequests[e.request] { draft = "" }
@@ -134,25 +194,63 @@ struct ImagePreviewItem: Identifiable {
             if let index = messages.firstIndex(where: { $0.generation == e.generation && $0.packet == e.packet && $0.outgoing }) { messages[index].delivery = e.kind == 7 ? "送达" : "超时未送达"; if e.kind == 8 && draft.isEmpty { draft = messages[index].text } }
         case 9: error = "消息未发送，请稍后重试。草稿已保留。"; pendingRequests[e.request] = nil
         case 11:
+            if let source = fileSourceBinding, source.context != 0, e.fileBinding?.context != source.context { return }
+            // Checked-context events require the currently published source.
+            // Context zero preserves the separate legacy/test contract.
+            if let bound = e.fileBinding, bound.context != 0 {
+                guard let source = fileSourceBinding, source.context == bound.context,
+                      source.nativeGeneration == bound.nativeGeneration,
+                      source.peer == bound.peer, ready else { return }
+            }
+            if let bound = e.fileBinding {
+                guard bound.generation == generation, bound.transfer == e.transfer,
+                      bound.nativeGeneration != 0, bound.peer == e.peerID, bound.peer == contact?.id else { return }
+            }
+            if let old = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }), old.binding != e.fileBinding { return }
             fileSubmitting = false
-            if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].completed = e.completed; files[i].failure = e.exitCode }
-            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, failure: e.exitCode)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
+            if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].total = e.total; files[i].completed = e.completed; files[i].failure = e.exitCode }
+            else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, directory: (e.attribute & 255) == 2, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
             if let card = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }) {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
                 if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }
             }
+        case 13:
+            guard client.requiresBoundFileSource, ready else { return }
+            guard let source = e.fileSourceBinding, source.generation == generation,
+                  source.nativeGeneration != 0, source.peer.utf8.count == 68, source.peer == contact?.id else {
+                withdrawFileContext(); return
+            }
+            if fileSourceBinding != source {
+                withdrawFileContext()
+                if source.context != 0 { clearPreviews(); files.removeAll() }
+            }
+            fileSourceBinding = source; fileSupported = true
+        case 12:
+            discoveredContacts = e.contacts
+            if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
             clearPreviews()
-            fileSubmitting = false; fileSupported = false
+            fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
-            active = false; ready = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
+            if queuedTarget == nil { discoveredContacts = [] }
+            active = false; ready = false; browsing = false; disconnecting = false; trustOffer = nil; outstandingTrust = nil; status = "已断开"
             for i in messages.indices where messages[i].generation == e.generation && messages[i].delivery == "待发" { messages[i].delivery = "未确认送达" }
             pendingRequests.removeAll()
             if e.exitCode == 1 { status = "连接失败"; error = friendly(e.text) }
             if e.text == "trust_declined" { status = "已拒绝公钥，未建立聊天" }
             if quitCompletion != nil { finishQuit() }
+            else if let target = queuedTarget { queuedTarget = nil; start(target) }
         default: break
         }
+    }
+    private func withdrawFileContext() {
+        // Remove old cards before admitting reused transfer IDs in a new context.
+        // Captured panels retain their immutable old binding and cannot act anew.
+        if fileSourceBinding?.context != nil && fileSourceBinding?.context != 0 {
+            if files.contains(where: { $0.active }) { fileContextNotice = "连接信息已变化，原文件传输已终止。请先核对诊断，不要重复发送。" }
+            clearPreviews(); files.removeAll()
+        }
+        fileSourceBinding = nil; fileSupported = false; fileSubmitting = false
     }
     private func append(_ message: ChatMessage) {
         guard !messages.contains(where: { $0.id == message.id }) else { return }
@@ -169,34 +267,87 @@ struct ImagePreviewItem: Identifiable {
     }
     var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
-    func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil) {
+    var canOfferDirectory: Bool { canOfferFile && client.supportsDirectorySend }
+    var canOfferImage: Bool { canOfferFile && client.supportsImageSend }
+    func captureFileSource() -> FileSourceBinding? {
+        guard canOfferFile else { return nil }
+        if client.requiresBoundFileSource { return fileSourceBinding }
+        return FileSourceBinding(generation: generation, nativeGeneration: 0, peer: contact?.id ?? "")
+    }
+    func offerSelectedFile(_ path: String, source: FileSourceBinding) {
+        guard canOfferFile, source.generation == generation, source.peer == (contact?.id ?? "") else { return }
+        guard client.requiresBoundFileSource else { fileAction(1, path: path); return }
+        guard source == fileSourceBinding else { return }
+        fileSubmitting = true
+        client.offerFile(path, binding: source) { [weak self] _, code in
+            guard let self, self.generation == source.generation, self.fileSourceBinding == source else { return }
+            if code != 0 { self.fileSubmitting = false; self.error = "文件未发送，请检查连接后重试。" }
+        }
+    }
+    func fileAction(_ operation: UInt32, card: FileCard, path: String? = nil) {
+        guard card.generation == generation,
+              let current = files.first(where: { $0.id == card.id && $0.generation == card.generation }),
+              current.binding == card.binding else { return }
+        fileAction(operation, id: card.id, path: path, binding: card.binding)
+    }
+    func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil, binding: FileBinding? = nil) {
         guard ready, !disconnecting, !closed else { return }
-        if operation == 1 { guard canOfferFile else { return }; fileSubmitting = true }
-        else { guard files.contains(where: { $0.id == id && $0.generation == generation && $0.active }) else { return } }
+        if operation == 1 { guard !client.requiresBoundFileSource, canOfferFile else { return }; fileSubmitting = true }
+        else {
+            guard let card = files.first(where: { $0.id == id && $0.generation == generation && $0.active }), card.binding == binding else { return }
+            if operation == 2 || operation == 4 { guard card.state == 2, !card.outgoing else { return } }
+            else { guard operation == 3 else { return } }
+        }
         let key = "\(generation)-\(id)"
         if operation == 2, let path, files.contains(where: { $0.previewKey == key && $0.image }) { savePaths[key] = URL(fileURLWithPath: path) }
         if operation == 3 || operation == 4 { discardPreview(key) }
         let gen = generation
-        client.file(operation, transfer: id, path: path, generation: gen) { [weak self] _, code in
+        let completion: (UInt64, Int32) -> Void = { [weak self] _, code in
             guard let self, !self.closed, self.generation == gen else { return }
+            if let binding, binding.context != 0 {
+                guard self.fileSourceBinding?.context == binding.context else { return }
+            }
             if code != 0 { self.savePaths[key] = nil; self.fileSubmitting = false; self.error = "文件操作未开始，请检查连接后重试。" }
         }
+        if let binding {
+            if binding.context != 0 {
+                guard let source = fileSourceBinding, source.context == binding.context,
+                      source.nativeGeneration == binding.nativeGeneration, source.peer == binding.peer else { return }
+            }
+            client.file(operation, binding: binding, path: path, completion: completion)
+        }
+        else { client.file(operation, transfer: id, path: path, generation: gen, completion: completion) }
     }
+    func captureImageSelection() -> FileSourceBinding? {
+        guard canOfferImage, !closed else { return nil }
+        return captureFileSource()
+    }
+    // Immediate programmatic action. Delayed panels must pass their opening snapshot.
     func sendImage(_ url: URL) {
-        guard canOfferFile, !closed else { return }
-        let gen = generation, ticket = UUID()
+        guard let selection = captureImageSelection() else { return }
+        sendImage(url, selection: selection)
+    }
+    func sendImage(_ url: URL, selection source: FileSourceBinding) {
+        guard canOfferImage, !closed, source.generation == generation,
+              source.peer == (contact?.id ?? "") else { return }
+        guard !client.requiresBoundFileSource || source == fileSourceBinding else { return }
+        let gen = source.generation, ticket = UUID()
         selectionTicket = ticket; fileSubmitting = true; error = nil
         imageClient.request(url, expectedName: url.lastPathComponent) { [weak self] result in
             guard let self, !self.closed, self.ready, !self.disconnecting, self.generation == gen, self.selectionTicket == ticket else { return }
             self.selectionTicket = nil
+            if self.client.requiresBoundFileSource, source != self.fileSourceBinding { self.fileSubmitting = false; return }
             switch result {
             case .failure(let failure): self.fileSubmitting = false; self.error = failure.message
             case .success(let thumbnail):
-                self.client.file(5, transfer: 0, path: url.path, generation: gen) { [weak self] id, code in
+                let completion: (UInt64, Int32) -> Void = { [weak self] id, code in
                     guard let self, !self.closed, self.generation == gen, self.ready, !self.disconnecting else { return }
+                    if self.client.requiresBoundFileSource, source != self.fileSourceBinding { return }
                     if code == 0 { self.storePreview(thumbnail, key: "\(gen)-\(id)") }
                     else { self.fileSubmitting = false; self.error = "图片未发送，请检查连接后重试。" }
                 }
+                if self.client.requiresBoundFileSource { self.client.offerImage(url.path, binding: source, completion: completion) }
+                else { self.client.file(5, transfer: 0, path: url.path, generation: gen, completion: completion) }
             }
         }
     }
@@ -237,7 +388,7 @@ struct ImagePreviewItem: Identifiable {
     func loadDiagnostics() { client.report { [weak self] text in self?.diagnostics = text } }
     func prepareToQuit(_ completion: @escaping () -> Void) {
         guard quitCompletion == nil else { return }
-        quitCompletion = completion
+        quitCompletion = completion; queuedTarget = nil
         if active {
             disconnect()
             DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.finishQuit() }

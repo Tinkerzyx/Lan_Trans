@@ -1,0 +1,105 @@
+{
+  "runtime_head": "a0704c63a078da9caefbca19bb38cf3174d801b4",
+  "mac_materials_head": "5b3a38962cd957c34183e52081c6e1b9eb89cf11",
+  "ci_run": 46846280269,
+  "ci_attempt": 2,
+  "status": "BIDIRECTIONAL_BASIC_PASS_USER_CONFIRMED_AND_BOTH_NATIVE_CORRELATED",
+  "windows": {
+    "pid": 14632,
+    "sha256": "67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62",
+    "session": "6535b08b-fdbe-4846-bab9-2ff563fa299b",
+    "alive": true,
+    "responding": true,
+    "tcp_owner": 14632,
+    "udp_owner": 14632,
+    "fresh_ui_terminal": "NOT_CAPTURED_WINDOW_NOT_EXPOSED",
+    "history": "both exact-offer records complete with bytes=total"
+  },
+  "transfers": [
+    {
+      "direction": "mac_to_windows",
+      "offer": "300913195",
+      "request_packet": "1796207910",
+      "bytes": 1874,
+      "command": "0x00c00862",
+      "suite": "0x41900004",
+      "cached_host_status": "0x03640000",
+      "cached_key_capa": "0x40500004",
+      "authenticated_ec": "0x41d00004",
+      "selected_capa": "0x41d00004",
+      "native_sequence_range": [
+        120,
+        139
+      ],
+      "managed_sequence_range": [
+        121,
+        141
+      ],
+      "done": 1874,
+      "error": 0,
+      "source_sha256": null,
+      "destination_sha256": "40b188cff003e8852975e8206b1f71a1486cc74904d5a1552628494b485cc044",
+      "destination_stat_hash": "VERIFIED_FROM_EXACT_HISTORY_METADATA",
+      "native_ring_overwrite_at_completion": 11
+    },
+    {
+      "direction": "windows_to_mac",
+      "offer": "1796207926",
+      "request_packet": "133367118",
+      "bytes": 1948,
+      "command": "0x00c00860",
+      "format": 2,
+      "suite": null,
+      "suite_note": "IPDict request; sender suite0 not a legacy CBC value",
+      "native_sequence_range": [
+        142,
+        156
+      ],
+      "managed_sequence_range": [
+        144,
+        158
+      ],
+      "done": 1948,
+      "error": 0,
+      "source_sha256": null,
+      "source_path_status": "NOT_RETAINED_IN_HISTORY_NO_PRIVATE_SEARCH",
+      "candidate_source_bytes": 1948,
+      "candidate_source_sha256": "fc68b95f92e897f87ea9c77e1afb6029ae0709762d44c54c9eed3efe2a9a66cc",
+      "candidate_basis": "Known pretest numeric report; display name and size match, original full source path not proven",
+      "destination_sha256": null,
+      "native_ring_overwrite_at_completion": 28
+    }
+  ],
+  "journal": {
+    "capture_method": "Read-only preservation of existing default rolling files",
+    "managed_records": 466,
+    "managed_sequence_range": [
+      1,
+      466
+    ],
+    "native_records": 464,
+    "native_sequence_range": [
+      1,
+      464
+    ],
+    "native_sequence_gaps": 0,
+    "native_ring_overwrite": 336,
+    "posttest_gui_export": "NOT_CAPTURED_WINDOW_NOT_EXPOSED",
+    "posttest_managed_memory_evicted": null,
+    "posttest_disk_dropped": null,
+    "posttest_write_failures": null
+  },
+  "published_log": {
+    "path": "docs/references/task-013f3-d9-windows-transfers.jsonl",
+    "sha256": "1b440daf7a57b603dce96457971818b102ff6758e30ec811c4163c1274cefeac",
+    "records": 21,
+    "transfer_records": 20,
+    "discovery_context_managed_sequence": 116,
+    "discovery_context_peer_binding": "UNKNOWN_NO_OFFER_OR_IDENTITY"
+  },
+  "hash_integrity": "PENDING_COUNTERPART_VALUES_AND_ORIGINAL_REVERSE_SOURCE_PATH",
+  "gui900": "NOT_COVERED_ACTUAL_TRANSFERS_1874_AND_1948",
+  "remaining_matrix": "NOT_RUN",
+  "next": "Mac correlate both offers and compare known source/saved file hashes; then schedule only uncovered synthetic cases",
+  "historical_failures": "PRESERVED"
+}

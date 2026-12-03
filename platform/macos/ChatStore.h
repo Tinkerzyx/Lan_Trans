@@ -13,6 +13,11 @@ struct StoreError:std::runtime_error {
 using Key=std::unique_ptr<LT_CKey,decltype(&LT_MacCryptoKeyFree)>;
 std::vector<uint8_t> exportPublic(const LT_CKey *);
 std::string fingerprint(const std::vector<uint8_t> &);
+// Existing v1 key-exchange codec shared by the old session and original-core adapter.
+Key parsePublicAnswer(const uint8_t *,uint32_t);
+Key parsePublicAnswer(const uint8_t *,uint32_t,uint32_t *capabilities);
+std::string publicAnswer(const LT_CKey *,uint32_t capabilities);
+bool publicRequestSupported(const uint8_t *,uint32_t);
 // Descriptor-relative, no-follow store; path supplied internally by production
 // entry or an isolated test harness, never by a production CLI/environment.
 class Store {

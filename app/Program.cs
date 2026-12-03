@@ -72,11 +72,14 @@ namespace LanTrans {
         private bool historyDirty;
         private bool composingText;
         private string selectedId, contactSignature = "", messageSignature = null, nickname = "", notificationPeer, localDeviceId = "";
+        private readonly TransferJournal fileJournal;
+        private bool localVisible = true, changingVisibility, syncingVisibility;
         private DateTime lastSaved = DateTime.MinValue;
         private Contact Selected { get { Contact contact; return selectedId != null && contacts.TryGetValue(selectedId, out contact) ? contact : null; } }
 
         public Shell(int port, bool preview, string renderPath, string startupNotice = null) {
             this.port = port; this.preview = preview; this.renderPath = renderPath;
+            fileJournal = new TransferJournal(preview ? null : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanTrans", port.ToString(), "Diagnostics"));
             core = new NativeEngine();
             storage = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LanTrans", port.ToString(), "history.xml");
             settingsPath = Path.Combine(Path.GetDirectoryName(storage), "settings.xml");
@@ -109,9 +112,12 @@ namespace LanTrans {
         private void Text(string name, string value) { Find<TextBlock>(name).Text = value; }
         private void Wire() {
             Find<Button>("SendButton").Click += async delegate { await Send(); };
-            Find<Button>("RefreshButton").Click += async delegate { if (await RunOperation(() => core.Refresh())) Notice("已发送发现请求；对方需在同一局域网内运行 LanTrans。"); };
+            Find<Button>("RefreshButton").Click += async delegate { if (await RunOperation(() => core.Refresh())) Notice(localVisible ? "已发送发现请求；对方需在同一局域网内运行 LanTrans。" : "隐身中仍可接收联系人公告；切回在线后可主动发现。"); };
             Find<Button>("AddPeerButton").Click += delegate { AddPeer(); };
             Find<Button>("SettingsButton").Click += delegate { Settings(); };
+            Find<ComboBox>("VisibilitySelector").SelectionChanged += async delegate {
+                if (!syncingVisibility) await SetVisibility(Find<ComboBox>("VisibilitySelector").SelectedIndex == 0);
+            };
             Find<Button>("FileButton").Click += delegate {
                 var chooser = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "选择要发送的文件" };
                 if (chooser.ShowDialog(window) == true) AddFileAttachments(chooser.FileNames);
@@ -228,6 +234,8 @@ namespace LanTrans {
         }
         private static string Attribute(XElement node, string key) { return (string)node.Attribute(key) ?? ""; }
         private void ApplyState(XElement state) {
+            fileJournal.Observe(state);
+            if (!changingVisibility) localVisible = Attribute(state, "visible") != "0";
             nickname = Attribute(state, "nick");
             localDeviceId = Attribute(state, "deviceId");
             if (!String.IsNullOrEmpty(localDeviceId)) {
@@ -274,13 +282,37 @@ namespace LanTrans {
                     notifications.Add(() => NotifyPeer(peer, senderName, transfer == "complete" ? "文件传输完成" : "文件传输失败或已取消", true));
                 }
             }
-            Text("ConnectionLabel", "● 局域网已就绪");
+            UpdateVisibility();
             Text("LocalLabel", "端口 " + port + " · " + (String.IsNullOrEmpty(nickname) ? Environment.UserName : nickname));
             Text("PeerCount", contacts.Values.Count(value => value.Online) + " 台设备在线 · " + contacts.Count + " 位联系人");
             UpdateContacts(false); UpdateConversation();
             foreach (var notification in notifications) notification();
             if (historyDirty && (DateTime.UtcNow - lastSaved).TotalSeconds > 2) SaveHistory();
             firstState = false;
+        }
+        private void UpdateVisibility() {
+            syncingVisibility = true;
+            try {
+                var selector = Find<ComboBox>("VisibilitySelector");
+                if (!changingVisibility) selector.SelectedIndex = localVisible ? 0 : 1;
+                selector.IsEnabled = !changingVisibility && !quitting && (preview || core.IsRunning);
+                if (preview) Text("ConnectionLabel", localVisible ? "● 界面预览（在线）" : "● 界面预览（隐身）");
+                else if (core.IsRunning) Text("ConnectionLabel", localVisible ? "● 局域网已就绪" : "● 隐身中 · 局域网就绪");
+            } finally { syncingVisibility = false; }
+        }
+        private async Task SetVisibility(bool value) {
+            if (changingVisibility || quitting || (!preview && !core.IsRunning)) { UpdateVisibility(); return; }
+            if (value == localVisible) return;
+            changingVisibility = true;
+            Find<ComboBox>("VisibilitySelector").IsEnabled = false;
+            try {
+                if (!preview) {
+                    var result = await core.SetVisible(value);
+                    localVisible = (string)result.Attribute("visible") == "1";
+                } else localVisible = value;
+                fileJournal.Record("action",new Dictionary<string,ulong>{{"operation",5},{"direction",2},{"result",localVisible?1u:0u}});
+            } catch (Exception error) { Notice("在线状态未能切换：" + error.Message); }
+            finally { changingVisibility = false; UpdateVisibility(); }
         }
         private void UpdateContacts(bool force) {
             string filter = Find<TextBox>("SearchBox").Text.Trim();
@@ -482,6 +514,7 @@ private void UpdateAttachments() {
             return true;
         }
         private async Task Receive(XElement node) {
+            fileJournal.Record("action", new Dictionary<string,ulong>{{"operation",2},{"direction",0}});
             try {
                 string directory = preferences.ReceiveDirectory;
                 if (preferences.AskDirectory) {
@@ -492,7 +525,7 @@ private void UpdateAttachments() {
                 }
                 Directory.CreateDirectory(directory);
                 if (await RunOperation(() => core.ReceiveFiles(Attribute(node, "id"), directory))) { messageSignature = ""; await Poll(); }
-            } catch (Exception error) { Notice("无法接收附件：" + error.Message); }
+            } catch (Exception error) { fileJournal.Record("local_failure",new Dictionary<string,ulong>{{"operation",2},{"direction",0},{"error",1}}); Notice("无法接收附件：" + error.Message); }
         }
         private async Task<bool> RunOperation(Func<Task> operation) {
             if (preview) { Notice("这是界面预览，实际收发请启动 LanTrans.exe。"); return false; }
@@ -508,7 +541,7 @@ private void UpdateAttachments() {
             panel.Children.Add(Button("发现设备", async delegate {
                 int value;
                 if (!Int32.TryParse(portBox.Text, out value) || value < 1 || value > 65535) { Notice("端口必须在 1 到 65535 之间。"); return; }
-                if (await RunOperation(() => core.Discover(address.Text.Trim(), value))) { dialog.Close(); Notice("发现请求已发出；设备响应后会出现在左侧。"); }
+                if (await RunOperation(() => core.Discover(address.Text.Trim(), value))) { dialog.Close(); Notice(localVisible ? "发现请求已发出；设备响应后会出现在左侧。" : "已记住该地址；切回在线后会发送发现请求。"); }
             }));
             dialog.ShowDialog();
         }
@@ -597,6 +630,13 @@ private void UpdateAttachments() {
                 CreateAboutWindow(dialog).ShowDialog();
             }));
             panel.Children.Add(Button("退出 LanTrans", async delegate { dialog.Close(); await Quit(); }));
+            panel.Children.Add(Button("导出传输诊断…", async delegate {
+                var journalSave = new Microsoft.Win32.SaveFileDialog { FileName = "LanTrans-transfer-diagnostics.txt", Filter = "文本报告|*.txt" };
+                if (journalSave.ShowDialog(dialog) == true) {
+                    try { string report = await Task.Run(() => fileJournal.Report()); File.WriteAllText(journalSave.FileName,report,new UTF8Encoding(false)); }
+                    catch { Notice("无法导出传输诊断，请选择可写入的位置。"); }
+                }
+            }));
             return dialog;
         }
         private TextBlock Section(string title) { return new TextBlock { Text = title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 18, 0, 4) }; }
@@ -625,9 +665,12 @@ private void UpdateAttachments() {
             if (printingImage || configuringPrint || choosingPrint || requestingPrint > 0 || (remotePrint != null && (remotePrint.IsSubmitting || remotePrint.IsReceiving))) { Notice("图片正在提交打印、补传或配置，请稍候再退出。"); return; }
             quitting = true;
             timer.Stop(); SaveHistory();
+            try { if (!preview && core.IsRunning) fileJournal.Observe(await core.Snapshot()); } catch { }
             try { if (!preview && core.IsRunning) await core.Stop(); }
             catch (Exception error) { quitting = false; Notice("引擎停止失败：" + error.Message); return; }
             core.Dispose();
+            fileJournal.Record("action",new Dictionary<string,ulong>{{"operation",4},{"direction",2}});
+            await Task.Run(() => fileJournal.Flush());
             window.Close(); Application.Current.Shutdown();
         }
         private void LoadHistory() {
@@ -672,7 +715,7 @@ private void UpdateAttachments() {
             };
             foreach (var node in examples) history[Attribute(node, "id")] = node;
             selectedId = "studio"; UpdateContacts(true); UpdateConversation();
-            Text("ConnectionLabel", "● 界面预览（示例数据）"); Text("PeerCount", "3 台设备在线 · 示例数据");
+            UpdateVisibility(); Text("PeerCount", "3 台设备在线 · 示例数据");
             Notice("界面预览 · 此窗口中的联系人和消息为示例；正常启动使用真实局域网数据。");
         }
         private void Render(string path) {

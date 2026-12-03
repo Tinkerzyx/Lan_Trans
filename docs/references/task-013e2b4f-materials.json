@@ -1,0 +1,22 @@
+{
+  "runtime_source_sha": "4cd1ac4480da3808a0e26a7877b0f46b37335dd0",
+  "version": "0.3.4",
+  "window_title": "LanTrans Ver. 0.3.4",
+  "executable_path": "/Users/max/Developer/LanTrans/build/task13b4f/4cd1ac4480da3808a0e26a7877b0f46b37335dd0/LanTrans.app/Contents/MacOS/LanTrans",
+  "executable_sha256": "6ebaa802ce90839dfdd42e0bebd7588ebc174207939a1ea717619257d97cda29",
+  "zip_path": "/Users/max/Developer/LanTrans/build/task13b4f/4cd1ac4480da3808a0e26a7877b0f46b37335dd0/LanTrans-macOS.zip",
+  "zip_sha256": "e2ef4e68edc647693b4d7228cd6a14be57bc1e8025e6829051fd4603011c7867",
+  "signature": "local ad-hoc, verified codesign --verify --deep --strict",
+  "symbol_check": "LT_ICStart/ConfirmPeer present; LT_MS/LT_ICTest/testReplaceEndpoint absent",
+  "execution_status": "user reports discovery/text pass; Mac observed connected delivery/incoming, reconnect-reject and quit/port release; Windows independent receipt pending",
+  "mac_port_preflight": "old IPMessenger PID46819 holds UDP/TCP2425; normal quit required before candidate Connect",
+  "windows_source_sha": "851d8d98e5d4c2649497800d0f515796bd27570b",
+  "windows_executable_path": "C:\\360Sync\\hobbies\\Vibe_coding\\lan_trans\\build\\task13c2b\\windows-baseline\\dist\\LanTrans-0.3.4.exe",
+  "windows_executable_sha256": "b4fa87031c75b4ac3ee98d02725f36c9aa568e55599f4372460197def3aff73d",
+  "windows_evidence": "Issue52 Windows preparation receipt; current owner/path/hash must be rechecked before execution",
+  "current_windows_ipv4": "192.168.1.7",
+  "availability": "user confirmed available and later reports mutual discovery/text success",
+  "mac_execution_pid": 93046,
+  "mac_current_ipv4": "192.168.1.2",
+  "mac_cleanup": "App quit via Cmd-Q; PID93046 absent; lsof shows no UDP/TCP2425 owner"
+}

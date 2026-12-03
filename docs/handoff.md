@@ -843,3 +843,1038 @@ Agent读取指定验收目录的清单/合成材料并核对退出0：sourceSha�
 用户确认直接复用可用模块、减少重复实现，并要求总任务/子任务编号与逐步交接。本轮新增任务13总计划及13A任务卡，roadmap已链接；阶段13A来源基线→13B独立构建→13C兼容验证→13D组合决策→13E集成→13F验收分发。当前只派发13A，未执行源码导入、构建、网络测试或GitHub写入。直接复用优先，必要时薄适配；不自行设计密码学、不削弱现有保护或规避工具限制。
 
 实际命令：pwd、git status --short、读取现有任务/roadmap/handoff/development与write-page技能；首次用python写更新因默认解释器编码报错，改用python3成功。写入上述任务文档后执行git diff --check和相对链接核对。保留原有三个tests/files修改及上轮handoff分析，不改产品代码/版本，不提交推送。下一接手方为Mac开发端，执行docs/tasks/task-013a-source-baseline.md并提交编号回执；任务12未完成项原样保留。
+
+
+## 13A执行与GitHub交接（2026-11-30，America/Los_Angeles）
+
+用户授权上传任务并继续执行。任务计划d89c3a2已成功推送main；GitHub总任务#1、13A交接任务按编号建立，本仓库Issue/PR作为交接收件箱，不新建外部邮箱。Mac在codex/task-013a-source选择性提交源码和文档，原有三个测试文件未提交修改原样保留；未声明其归属或覆盖它们。13A原始导入92文件，逐文件清单、完整BSD许可、复用清单与回执已准备。Python普通HTTPS下载官方gzip包，与用户tar解包内容的路径集合/全部SHA256一致；两个封装各自哈希见来源文档。
+
+实际执行git add/commit/push文档、git switch -c、tarfile安全路径核对及字节导入、urllib官方下载/内容比较；完成后核验导入树、git diff --check。未构建或运行应用，不改版本/产品入口/Windows源码。第三方Sparkle具体版本许可及Acknowledgement条款留13B核对，不算分发已就绪。13A交Windows做静态PR审阅，不需Windows重建/发送文件；下一Mac任务13B独立构建，先检查工具链。
+
+
+13A发布确认：实现提交6273552已推送codex/task-013a-source，PR https://github.com/Tinkerzyx/Lan_Trans/pull/3；总Issue #1、交接Issue #2均已创建。Windows端静态审阅范围见PR，不派发构建或网络现场任务。使用仓库名与LanTrans/13A标识隔离交接，无外部邮箱或跨仓库消息。
+
+顺带进行13B工具链预检：xcode-select -p返回/Library/Developer/CommandLineTools；xcrun --find xcodebuild失败（unable to find utility），/Applications/Xcode*.app无匹配，SDK版本27.2。尚无可用完整Xcode证据，未尝试构建、安装、切换路径或启动应用。13B下一步需先具备完整Xcode，再按原工程解析依赖并构建；本预检不标13B完成。
+
+
+## 13B Xcode已就绪，依赖下载受阻（2026-11-30，America/Los_Angeles）
+
+用户反馈已安装打开，实测完整Xcode27.2/27B52、首次初始化检查退出0、arm64、SDK27.2，系统选择路径为/Applications/Xcode.app/Contents/Developer。新分支codex/task-013b-build，以a589cff为基线。执行原项目xcodebuild -list，停在Sparkle解析/获取，未进入编译；build/task13b/project-list.log保留。同期git ls-remote未返回，curl正常GitHub HTTPS检查15秒退出28，未据此断言原因。停止本轮等待进程，无网络设置/上游代码/产品版本变更。
+
+新增13B任务卡和阶段回执，下一步GitHub连通后继续依赖解析与独立arm64构建；Xcode不用重复安装。Windows继续13A静态审阅，本轮无新Windows运行任务。原三个测试修改未合入。远程同步状态以实际push结果为准。
+
+13B本地记录提交67f0ff4；本次push亦持续未返回，已停止该次推送，未确认远程分支创建或发布成功。下一轮先核对远程实际状态再补传，不将本地提交当作上传成功。清理本轮工程列举命令遗留的下载子进程；原始源码92文件哈希再次核对一致。
+## 接收Windows 13A反馈并修正文档（2026-11-30，America/Los_Angeles）
+
+通过gh issue view 2 --comments及gh pr view 3取得实际反馈。Windows已审阅a589cff并接收来源/92文件原样快照/许可记录/复用清单，PR仍OPEN；合流前要求更新发布状态和diff检查范围。已同步总任务、13A任务/回执与图片复用边界；上游剪贴板图片仅确认接收显示，双向语义留13C。
+
+Mac复核：git diff --check d89c3a2...HEAD -- docs退出0；上游差异检查及全量退出2，仅.gitignore:54、AppControl.m:140、Config.m:536/600四处既有空白诊断。此前“git diff --check通过”的笼统记录仅适用于当时文档范围，在此明确更正；保留上游字节不改。Windows同样记录docs=0、全量=2。
+
+本轮GitHub读取成功，但git fetch普通入口超时（低速15秒）；不把API可读等同Git传输恢复。Mac另分支已有13B预检：Xcode27.2就绪，Sparkle下载受阻，13B未通过。Windows当前无需新增构建/发送任务；后续接手是13B依赖/独立构建。原有测试修改保留。
+
+
+## 13B本机构建与窗口观察完成（2026-11-30，America/Los_Angeles）
+
+已将13A修正8cf4bbc合入codex/task-013b-build，handoff追加段冲突保留两侧记录解决；现有三个测试文件未纳入。SparkleGit获取完成，锁2.10.1/ab7d712；原生框架下载无进展后从manifest官方URL正常取得zip，SHA256匹配4c2e48a3…，按SwiftPM实现放入正常缓存后成功。上游快照/依赖manifest不改，构建只在build副本。
+
+Xcode27.2不支持原11.5部署目标，首轮失败，命令行覆写实验目标12.0后Debug/arm64构建退出0；新增tools/build-ipmessenger-baseline.sh和锁文件/许可/说明，再次运行亦退出0。产物及zip位置、hash、警告、实际命令和界限详见13B回执。原92文件及路径集合再次核验一致，VERSION.txt仍0.3.4；文档/脚本diff及bash语法通过。
+
+lsof确认LanTrans占2425，选择空闲34259启动原版；确认原版进程/UDP/TCP监听、LanTrans原端口保持。CUA两次窗口检查超时；用户先确认只有图标，随后按源码确定的⌘N入口明确确认新消息窗口出现。基础启动观察成立，证据为进程/监听和用户反馈，不冒称Agent直接看见。原版可产生自身配置/密钥及独立端口上线广播；无消息/文件发送、无双端互通验收，未停原客户端。
+
+13B本机执行完成待静态接收，GitHub任务#4；交Windows只审阅入口、锁/许可及证据范围，下一步13C离线兼容对照后再派实机任务。PR#3仍未合并，本项以13A分支为base独立PR；最终链接及提交以发布结果为准。
+
+
+13B发布确认：实现4a7789f已推送，PR https://github.com/Tinkerzyx/Lan_Trans/pull/5，base为codex/task-013a-source；GitHub交接Issue#4。新增LICENSE文本副本只去除行尾空白，原依赖及上游文件未变。最终增量文档/脚本git diff --check退出0；未提交的原三个测试文件仍保留。Windows按PR做静态接收，下一Mac阶段13C离线对照。
+
+
+## 13B静态接收与13C1离线对照（2026-11-30，America/Los_Angeles）
+
+已通过gh读取Issue#4及PR#5审阅，Windows接收c98e78b的13B增量，无阻塞项；未合并或关闭任务。补充Sparkle2.10.1自身要求macOS12已纳入构建说明。新分支codex/task-013c-compat，以13B为基础。
+
+13C1直接链接13B原始对象（排除main.o）和自有离线测试main，调用原NSData/NSString及MessageCenter附件解析，不创建NSApplication或调用startupServer/密钥/文件流接口。tools/check-ipmessenger-offline.sh先刷新原对象；Python从既有公开Windows参考生成独立Base64/预期字段，数据留build/task13c。实际执行两次，第二次含刷新构建，均退出0：60向量四方向Hex/Base64一致，6组legacy附件ID/中文emoji/64位大小/类型/数量匹配；image.legacy为普通文件、clipboard=0。
+
+静态矩阵覆盖发现/身份/聊天/请求/目录/图片及12E2已知缺口。纠正潜在误解：Windows Peer对非LT3有fallback，原版不一定无法出现联系人；图片语义与现代加密附件不能据元数据通过而算兼容。13C整体未完成，尚未实体测试或正式选型；交Windows静态核对后另派13C2。回执和任务卡已新增，原三个测试修改未合入，不改产品版本或上游。bash语法、增量diff、原92文件核验通过；无新网络测试。
+
+
+## 13C2A操作卡与统一交接格式（2026-11-30，America/Los_Angeles）
+
+用户明确要求完整交接：任务/对象/状态、PR链接、40位SHA、范围、是否运行/发送、Issue与PR双处反馈、下一方/下一步。已写入任务13通用约定，新增13C2任务卡和全未执行的阶段记录。13C1审阅851d8d9已接收无阻塞，当前只交Windows审阅端13C2A；接收后Mac协调端分别派两端13C2B准备，均就绪后13C2C仅发现和两条合成中文文字。
+
+材料固定源851d8d98e5d4c2649497800d0f515796bd27570b；Win LanTrans0.3.4与原Mac IPMessenger0.14.3，同端口2425。原Mac34259不算就绪，旧Mac LanTrans由用户正常退出；不强退、不覆盖身份。静态检查Windows旧启动卡发现任务12 JSON提示，本新任务预先用已核验EXE正常打开，不运行旧卡或在策略拒绝后换入口。附件和图片不测，身份/加密不可直接核验单列。
+
+实际命令：git status/log/branch，读development/handoff及任务/启动器源码，创建codex/task-013c2-plan并编辑文档，检查链接和增量diff。未构建/启动/端口探测/现场发送，不改版本/上游/产品，三个既有测试修改保留。后续发布完整SHA和PR由Issue/PR正文载明。
+
+## 13C2A接收及13C2B派发（2026-11-30，America/Los_Angeles）
+
+实际gh读取Issue#8/PR#9：Windows接收46bd6934f4f28710a3d576e2ad3804fbbbd8574a，无阻塞；提示已正确启动的唯一实例应复用。用户确认旧Mac两应用已退出、两端同网可配合。创建codex/task-013c2-prepare，git archive固定851d8d9的Mac原版/脚本/锁/清单至build/task13c2/baseline；重建退出0，92原文件哈希一致，app0.14.3/arm64，主程序hash/大小见Mac回执。
+
+pgrep/lsof先确认旧进程与2425/34259监听无匹配，再按已审参数正常启动新app2425。实际唯一IPMessenger进程及UDP/TCP2425成立，无LanTrans进程；不改策略/防火墙/身份，不强退，不读私有内容。正常启动可有自身上线广播；未发送文字/文件或派现场13C2C，新窗口尚未直接观察。
+
+新增13C2B Windows执行卡与Mac准备回执。Windows接手是执行准备，不再重复静态审阅A。允许固定源核验、必要正常构建、直接EXE启动及唯一2425检查，不发消息/附件。反馈Issue与对应PR，完整head及固定受测SHA分开，Mac接收双方回执后派13C2C。原三个测试修改未纳入，不改产品或版本。首次批量状态编辑遇脚本文本编码错误后改用补丁完成；最终文档链接/diff检查通过。
+
+## 13C2C单向发现与身份显示限制（2026-11-30，America/Los_Angeles）
+
+已读Windows最新13C2B回执ed54b165bc3a512aec5c6d97cd457aa36cb1f896：同固定源重建、版本/内嵌引擎/hash及唯一2425就绪，旧策略失败是历史，用户自行更新后解除。接收评论已同步Issue#10/PR#11。用户随后按卡发现时报告Mac可见Windows、Windows不见Mac，依卡停止，未报告文字/附件发送。
+
+Mac本轮pgrep/lsof复核仍唯一原IPMessenger占UDP/TCP2425。静态检查固定851d8d9发现app/Program.cs:49/241/247的device-格式联系人/消息过滤，原生Peer的非LT3 fallback不满足；先前13C1只看底层遗漏此界面门槛，已在矩阵更正。确定GUI兼容阻断与现场现象相符，但没有包/实时快照，不声明包已到达或唯一网络根因。
+
+新分支codex/task-013c2-discovery-gap，交Windows13C2C-F1只静态确认身份展示链路及最小适配建议，不要求改代码/放宽过滤/伪造身份/关闭保护。不构建/启动/发探针/抓包/读取私密内容。接收后Mac汇总13C3并交13D选型，不让用户重复失败测试。原测试修改保留，版本/产品未改。
+
+## F1接收、13C3综合与13D决策派发（2026-11-30，America/Los_Angeles）
+
+已通过gh读取Issue#12/PR#13正式审阅：Windows接收9d828e8ce9d8caeaa31389a34c36b7f8f14e3720，无阻塞项，确认完整身份显示链路；没有包/运行时快照证据，不扩大现场原因结论。新分支codex/task-013c3-summary，新增13C3综合与13D决策卡。
+
+13C3推荐组合A：保留MacIdentity/ChatStore/MacSession/共享协议及附件授权，原Mac优先复用附件解析、目录遍历/流头流程和原生交互；现有SwiftUI入口先保留，不强制改语言或整UI重写。原版整体接管和Windows新增旧IPMsg展示不作为默认。目录需接现有加密流/路径/取消合同，不能直接生产使用明文socket；12E2仍采用路径必须收口。
+
+已明确评估完成不等于全部互通通过，不要求重复原版现场测试才能13D。交Windows审阅端静态决定A或具体需改项；接收后Mac执行13E1。实际本轮只读任务/反馈/现有头文件并写docs，检查链接和diff，不构建/启动/端口检查/抓包/发送，不改产品/版本/上游，三个既有测试修改保留。完整head/PR/Issue发布在交接正文。
+
+## 用户修正最终架构与13D更新（2026-11-30，America/Los_Angeles）
+
+用户明确终极任务为原Mac IPMessenger内核基础加LanTrans原有界面，不交付原版UI来适配Windows。此前13C3推荐现MacSession为主体仅借模块偏离目标，已承认并重写13C3/13D。原版UI只用于先前实验；目标原MessageCenter发现/收发/附件生命周期经必要UI解耦/身份与协议适配接LanTrans界面，现有身份/信任/协议资产复用，不能变成两引擎/两密钥库并行。
+
+本次在原PR#15/Issue#14上更新，不新开一轮选产品路线。旧head f03e47a9a55d4fb9ca338d19e85a4ca11a25f9d1相反建议不再有效；Windows改审用户确定方向的最小实施边界，接收后Mac13E1交付原内核独立目标/离线事件桥接代码，后续在LanTrans界面完成发现/聊天/文件目录图片。未构建/启动/发送，无产品改动，版本/上游/三个既有测试修改保留。
+
+## 13D新路线接收与13E1代码实施（2026-11-30，America/Los_Angeles）
+
+最初gh只返回旧f03e47a审阅，未误记新路线接收；按用户授权先做离线独立目标，随后读到Windows正式接收0a5b15d28f49651f469330d670f8c5ec424c5ec4，无阻塞。新分支codex/task-013e1-core，真实代码见platform/macos/ipmsg-core及工具/测试。
+
+派生目标直接编译原MessageCenter等18源，5文件最小补丁剥离AppControl/PortChange/Notice/NSAlert/NSApp与Sparkle，源92文件先逐字节验证、只在build副本打补丁。真实网络流程保留，公开离线C门面在Config/密钥/socket前明确NOT_READY，不并启旧MacSession或替换生产入口。Config/单例/密钥提供器及真实异步回调归属仍需13E2接线。
+
+本机构建/链接+C11/Swift最终全退出0，覆盖原6组Windows元数据到Swift、64位/UTF8、容量/坏输入无部分事件、128队列、Stop/代次/旧代次/销毁与独立句柄；nm无原UI/更新依赖。首次链接遗漏NoticeControl及临时生成脚本错误已修正，原弃用警告保留。bash语法、增量diff和92源验证通过；新检查已接Mac CI，远端结果不预填。无构建Windows/联网/启动客户端/读密钥/发送或用户操作，原三个测试修改未纳入，不升版。
+
+交Windows13E1代码审阅/CI；接收后Mac13E2先接原内核的真实身份/单一配置密钥/单例线程归属，再在LanTrans界面做发现/文字。12E2仍采用路径需回归，替换要等价映射。完整head/PR/Issue发布在交接正文。
+
+13E1发布/CI确认：PR https://github.com/Tinkerzyx/Lan_Trans/pull/17，Issue#16；实现f455f96c9e98a650f2912429cc84dd6c1b99c9ab。gh run view独立核对CI46401087364精确head、completed/success，Windows/Mac两job及全部步骤成功，新增原内核C11/Swift离线步骤success。未下载逐行CI日志，不虚构远端具体输出；原生产Mac app artifact不是换内核产品。本补记录只文档，代码不变，skip ci；审阅head与实现/CI SHA在交接正文分别列明。
+
+## 13E1接收及13E2A身份存储和串行事件（2026-11-30，America/Los_Angeles）
+
+已gh读取Issue#16/PR#17，Windows按b9f55b61247888e57cc2df985873800484869c67明确接收13E1离线范围，无阻塞；要求先提供器/线程/事件数据接线。新分支codex/task-013e2a-providers，实际接CoreProviders到现MacIdentity/ChatStore生产路径，Prepare原MessageCenter绑定token，进程内单准备owner，失败/Stop/Free释放；没有调用生产Prepare读用户存储。
+
+C API及CoreHost回调统一串行队列，旧32字节ABI保持，新64字节V2含code/text/peer/status和代次序号，Stop/Free拒旧回调；完整文本不再丢失，未核验消息不能经旧布局读成认证消息。隔离test库固定身份与路径入口不进入生产，nm检查无测试符号。Start仍NOT_READY；原Config/UserManager/CryptoManager和原线程/定时器待13E2B，未简单打开旧引擎。
+
+实际检查入口最终退出0，旧C11/Swift参考及新增真实Store临时密钥复用/单owner/原身份绑定/并发事件/延迟回调完成后隔离/资源上限通过；提供器程序再运行3次均0。Mac bash空数组与测试/var链接路径初始化失败已修正，生产Store规则未改。语法/diff和92源验证通过，CI接同入口待实际核对。无联网/客户端重启/消息文件发送/系统设置改动，三个原测试修改保留，版本不变。交Windows13E2A代码审阅，接收后Mac13E2B接原配置/密码学/单例线程及发现文字；完整head/PR/Issue在发布正文。
+
+## 13E2A Windows P2测试竞态修正（2026-11-30，America/Los_Angeles）
+
+定时检查读Issue#18/PR#19，Windows对263a7a提出并发末事件Pop可返回EMPTY而测试未接受。已修正测试正常处理EMPTY，保留只有成功消费计数及64条完整唯一集合；新增确定性单事件双Read/双Pop，依次OK/EMPTY，生产合同不变。完整check-ipmsg-core.sh退出0，日志check-e2-review-fix.log。旧实现CI46419041577精确SHA双端success已核实，不代替新修正CI。真实任务捕获代次与pending投递有界准入留13E2B，当前不联网/不改产品，三个原测试修改保留。
+
+## 13E2A P2源码接收及13E2B实施编排（2026-11-30，America/Los_Angeles）
+
+已读取Windows最新Issue#18/PR#19：P2在c8bd3d6612f8b3299ec9453e8007986f64f0129c源码复审通过，无新增修改项；最终接收仅待CI46421603697精确该SHA成功。当前独立查询仍in_progress，不预填通过。
+
+新增13E2B Mac实施卡，分B1任务开始时代次和pending投递有界准入、B2原配置/单例线程归属、B3同一ChatStore密码学信任/协议、B4 LanTrans界面实际接线及有界联网验证。不是另派Windows重审计划；Mac下一步B1交代码，Windows之后审实际增量。用户不重启/发送；原内核网络/配置尚未接好不开放ready。
+
+本轮只文档编排及GitHub核对，diff/相对链接检查，未构建/联网/读私密存储，不改生产或原三个测试修改。任务13E2整体仍未完成，完整head和发布位置由对应Issue正文记录。
+
+## 13E2B1订阅代次与pending准入代码（2026-11-30，America/Los_Angeles）
+
+13E2A P2源码及精确CI46421603697/c8bd3d6双端success已核对；按其条件接收已在Issue#18/PR#19回报。用户要求Mac继续实施，分支codex/task-013e2b1-admission。
+
+真实MessageCenter host换创建时代次固定的LTIPSubscription，pending在复制/dispatch之前按128条/单条64KiB/1MiB锁定预留；事件数组128/4MiB独立上限。超限关准入、单终止block，Stop/Free关准入，finally和复制异常归还预算，不递归重试。原网络/定时器仍未启用，不冒称已全部接线。
+
+完整check-ipmsg-core.sh退出0，新增暂停实际串行队列灌256条的数量/字节准入确定性用例，实际预留128/17条、恢复后0预算；停止后0准入、真实订阅延迟完成隔离通过，原C11/Swift/提供器回归继续通过。无用户存储/联网/客户端操作，原三个测试修改保留。交Windows审B1实现和新精确CI，接收后MacB2配置/单例线程，再B3密码学/B4界面。回执task-013e2b1-callback-admission.md，完整SHA及PR由发布正文列出。
+
+## 13E2B2配置/对象归属实现（2026-11-30，America/Los_Angeles）
+
+用户要求继续，基于已接收B1/705cf8e5cbd367410127337b452688765785aeb8新分支codex/task-013e2b2-context。真实MessageCenter共享Config/Users读取改实例注入，Facade每会话纯内存Config/原UserManager，旧NSUserDefaults初始化和save禁用，全局中心/用户/包号入口拒绝，发送/请求包号改实例；通知用固定订阅，Stop断通知和上下文，释放对象。
+
+实际check-ipmsg-core.sh最终退出0，原发现编码器输出两个隔离显示名、原UserManager添加/通知、联系人1/0隔离、四旧入口拒绝和Stop互不污染验证通过，原C11/Swift/Store/B1回归仍通过。nullable属性编译错误已修正。没有联网/用户存储/客户端操作，三个原测试修改保留，不升版。原thread/timer/延迟应答/取消尚未完成，Start仍关，不把本配置子范围写成B2/13E2整体完成；下一Mac代码段继续原任务生命周期，再密码学/界面。交Windows只审实际代码范围与新CI，完整发布SHA/链接见Issue/PR。
+
+## 13E2B2配置CI接收条件满足及R1延迟任务实现（2026-11-30，America/Los_Angeles）
+
+实际gh读取Issue#24/PR#25及run46428660565：Windows配置源码静态通过无修改项；首次Mac runner未获分配被取消，Windows原生重试，attempt2精确530ac94762168ed7a10d5f4700a28de4ec12690c completed/success，两job success，满足其CI条件。未虚称首次Mac测试执行失败或下载逐行日志。
+
+用户要求继续，在codex/task-013e2b2-delayed-runtime实现原broadcastEntry补发及延迟ANSENTRY的实例调度：64待执行/执行中预留、注册/Stop竞争关闭、系统timer取消、执行屏障、创建时宿主票据、异常归还预算。Facade在清Config/Users/Store前关闭并等待。原92文件原样，build派生补丁维持原发送块/延迟值。
+
+实际bash tools/check-ipmsg-core.sh退出0，新增正式archive离线RuntimeTests截获原broadcastEntry发送入口，验证真实延迟登记、64/65、取消/幂等、实际执行、执行中Stop等待、异常清理、取消释放捕获对象、20轮32并发登记/停止；旧C11/Swift/Store/B1/B2回归保持。首次新增模块-Werror符号比较错误及文档脚本编码错误已修正。未调用生产Prepare/用户Store或启动客户端/联网发送，版本不变，三个原tests/files修改保持且不提交。
+
+本子段交Windows代码审阅端，完整SHA/新PR/Issue见发布正文。B2仍剩原监听/连接/下载/消息后台线程及retry/trash NSTimer；后续Mac继续，B3密码学/B4统一界面/附件目录图片和13F实体验收未完成。用户当前无需操作。
+
+## 13E2B2-R1接收及R2监听/收信任务实现（2026-11-30，America/Los_Angeles）
+
+Windows在Issue#26/PR#27正式接收完整3e26998a2e8e52e32665ba5d0656a596797bb770，无阻塞项；Mac独立核对CI46435403183 completed/success、双job success，已双处回执/更新Issue#1。用户要求继续，创建codex/task-013e2b2-workers。
+
+新增16个queued/running worker准入与共同关闭/等待，实际原UDP/TCP监听和收信方法换实例登记；原select轮询runtime停止、finally释放原锁，shutdown等所有已登记任务结束才close fd，修原tryLock遗漏尚未入锁任务。真正启动部分失败清理、单次尝试，ready门槛仍关；Facade调用实际shutdown后才释放Config/Users/Store。原连接/下载worker显式拒绝、接受fd拒派发即关闭、自动剪贴板下载禁用且报告，未宣告未接附件能力。
+
+实际bash tools/check-ipmsg-core.sh退出0，新增WorkerTests链接正式archive，16/17准入/执行屏障、AF_UNIX两原空闲select循环及fd关闭、测试子类局部启动失败清理、原收信宿主投递、附件worker拒绝、40轮24并发登记/停止、自身Stop异常回收通过；旧C11/Swift/Store/B1/B2/R1保持。未执行真实IP绑定或收发数据、生产Prepare/用户Store/客户端。bash语法和diff检查通过，构建92源校验通过。
+
+R2本子范围交Windows代码审阅与新CI，完整SHA/新Issue/PR见发布正文；并非全B2完成，原retry/trash NSTimer待下一段，连接/下载待实际授权和socket取消适配；B3/B4、文件目录图片/12E2路径回归与13F待。版本不变、三个既有tests/files修改保留不提交。当前无需用户或Windows客户端操作。
+
+## 13E2B2-R3定时器接线（2026-11-30，America/Los_Angeles）
+
+本轮心跳用户新增“核对后继续下一步，不停住”授权。起始R2尚无审阅、CI queued，不伪造接收，在其后建codex/task-013e2b2-timers实施；随后收到Windows对完整d01638eb6845b7c4c6f559ae63a36f03cf44feb2静态通过无阻塞，Mac再查CI46439783889 completed/success、双job success，接收条件满足。
+
+R3复用R1 dispatch source，增加LTIPTimer周期/单次/失效句柄，与延迟任务共享64槽，保留原0.75秒三次重试及24h过期。RetryInfo/SendAttachment派生类型改句柄；原ACK解析直接取消，替换键隔离旧timer，ACK早于发布不重插；失败清本记录并报告。取消不在原集合锁内等待，Stop仍等执行完再清retry/attach记录。未适配附件发送在文件读取前拒绝，连接/下载门槛和Start未开放。
+
+实际bash tools/check-ipmsg-core.sh退出0，正式archive TimerTests覆盖无RunLoop周期/自取消、64/65共享上限、Stop执行屏障、原sendMessage/retry三次耗尽、原合成RECVMSG解析与下一周期无重试、旧键替换、ACK早于发布、容量拒绝清记录、过期/外持附件移除取消。旧C11/Swift/Store/B1/B2/R1/R2回归保持；构建验证92源及生产符号，语法/diff通过。没有IP socket、客户端、数据发送或生产Store访问。此前rg一个未存在头路径返回2后改为实际源码路径读取，不改产品依赖。
+
+新完整SHA/Issue/PR由发布正文固定；Windows只审实际增量/新CI，不要求用户操作。Mac下一实施B3离线密码学/信任提供器，R3阻塞项优先回修，不因待审停止独立实现，也不把未审/CI写成通过。B2真实并发/可中断I/O及B3/B4、附件/12E2/13F仍未整体完成；版本及三个既有tests/files修改保持。
+
+## R3 Windows P2优先修正（2026-11-30，America/Los_Angeles）
+
+继续B3期间读到Issue#30 Windows反馈：042d5a0耗尽回调可能删除同key并发替换的新RetryInfo，暂不接收。按用户优先回修要求，将未提交B3文件定向stash（只CoreProviders、派生补丁、B3测试和检查脚本；三个原tests/files修改不stash），切回原R3分支独立修复。
+
+耗尽报告后同sendList锁内比较对象身份再remove，记录已替换则返回，不清新记录。实际TimerTests宿主暂停已进入耗尽的旧tick，再另一线程实际sendMessage替换同key，确认替换完成后放行旧tick；新记录存活、timer能实际重发、合成原ACK取消成功。完整check-ipmsg-core.sh退出0，日志check-r3-review-fix.log；diff通过，无网络/生产Store。修正单独上传原PR#31/Issue#30完整新SHA及新CI，B3不混入，R3仍未接收。随后恢复B3独立工作，不因复审停止。
+
+## 13E2B3A内部离线密码学提供器（2026-11-30，America/Los_Angeles）
+
+R3 P2修正4e55f8f独立提交/上传原PR#31后，B3未提交改动从定向stash恢复，分支codex/task-013e2b3-crypto-provider先快进新R3再pop，补丁自动合并无冲突；三个原tests/files始终未stash/提交。R3修正CI46444954661当前in_progress，不预填已接收。
+
+同LT_ICProviders/既有Store新增内部CheckPeer/ConfirmPeer/Transform。明确指纹确认、canonical LT3/DER、每次检查pin、未知/变化/自钥拒绝；直接复用已有LT_CSign/Verify/Seal/Open和MacCrypto，不导出Store私钥，不新增生产身份/Store。派生旧CryptoManager共享入口抛拒绝、直接startup返回NO。公开C门面/原网络尚未接新原语，Start不开放，不把低层验签当语义身份/端点/重放已认证。
+
+实际check-ipmsg-core.sh退出0，新增测试真实临时Store/临时对端密钥：未知不写pin/指纹确认/重开密钥pin复用/变钥自钥拒绝、同Store签验封装打开与已有接口交叉、合法帧SIGN篡改/查询及短输出清理/坏封装、旧启动入口拒绝。全旧C11/Swift/Store/B1/B2/R1/R2/R3含P2确定性回归保持，92源/正式符号/旧UI依赖验证、语法/diff通过。测试ADL data重载编译错误已修正；初读误用.h为.hpp/glob不存在路径后按rg --files定位，未安装依赖。
+
+新完整SHA/Issue/PR由发布正文列出。Windows只审B3A内部提供器增量/新CI，R3原PR另复审；下一MacB3B原MessageCenter身份/协议/信任实际接线及单状态队列，再B4原LanTrans界面。无生产Prepare/用户密钥Store/IP绑定或数据发送，未升版，不标B3/B2/13E2全部完成。当前用户无需操作。
+
+## 13E2B3B1原入口可信会话状态（2026-11-30，America/Los_Angeles）
+
+已读GitHub正式接收：R3修正4e55f8f/CI46444954661和B3A fe8468f5/CI46446101890双端success，Mac独立核对同head。用户要求继续，在codex/task-013e2b3b-session-lane接同Store/peer pin的LT_Chat工厂及独立串行CoreChatLane，不重写语义算法。
+
+实际派生MessageCenter破坏性解析前路由IP2及配置后v1回执，验签后身份/端点/重放/回执沿用现有Chat；已验证Incoming经固定Subscription入V2认证正文，旧回调仍unverified。Facade Prepare创建未配置lane，close先等runtime worker/socket，再stop lane，最后free Store；无lane同步反调coreQueue。SEND只排128包/4MiB有界队列，无真实发送，活动peer不能替换，公共C门面/Start未开放。
+
+实际check-ipmsg-core.sh退出0：新真实隔离Store/peer Chat生成包经原入口，端点/密文/签名正确但UID错均拒，重复不交正文、ACK排队；出包/真实回执往返纯内存，64并发状态、输出上限、在途认证回调暂停时Stop等待/晚包拒绝通过。原C11/Swift/Store/B1/B2/R1/R2/R3含P2/B3A保持，92源/生产符号/旧UI依赖、语法/diff通过。无IP socket、客户端、用户Store或数据发送。三个旧tests/files未提交，版本不变。
+
+完整新SHA/Issue/PR由发布正文固定；交Windows代码审阅端与精确CI。下一MacB3B2发现/公钥交换和用户确认控制入口、有界多peer/端点/生产CSPRNG、取包到原socket及重试tick与真实I/O/状态归属；再B4原UI。不能把单peer/纯内存包接线当B3B/B3/13E2完成，附件/12E2/13F仍待，用户无需操作。
+
+## 13E2B3B2A确认控制与多peer（2026-11-30，America/Los_Angeles）
+
+用户“继续b2b3”按上轮下一步B3B2执行并已告知。读取Issue#34 Windows正式接收B3B1完整1720faf1，独立核CI46451331159同head、Windows/Mac两job success；创建codex/task-013e2b3b2-peer-control。
+
+新增单Store CorePeerDirectory串行控制多lane：32总/8配置、120秒待确认提议，进程内不复用票据绑定key/peer/端点，精确指纹确认，活动换key/改址/端点复用拒绝，已知pin不自动激活。系统CSPRNG生产起始包号无回落，总未发送队列128包/4MiB且目的地/轮询取包。真实Facade新增固定C快照/Offer/Confirm/Counts/SendTo控制与public-key同目录归属；原入口路由协议选peer，Start/真实发送仍关。
+
+实际check-ipmsg-core.sh退出0，新公共C API集成检查覆盖stale ticket/错误指纹、活动冲突、两peer出包目的地、原入口到真实V2认证正文/ACK、32/8/总输出上限与排空恢复、先拒容量再写pin、Stop/重开Store及跨句柄旧票据拒绝；C11 sizeof/offset和全部旧基线保持。首次block捕获autoreleasing输出参数-Werror已改强持结果/返回后写输出。原92源/生产符号/旧UI依赖、语法/diff通过。无IP socket/客户端/生产Store或数据发送，版本及三个原tests/files修改保持未提交。
+
+完整新SHA/Issue/PR由发布正文固定，交Windows代码审阅端/新CI；这仅B3B2A，原发现GETPUBKEY/自动Offer/确认UI/原socket pump及tick、真实I/O与Config/Users归属仍待B3B2B，再B4原UI。目录内部方法供未来worker使用，不可反向同步调用core公共门面，关闭顺序runtime→目录子lane→Store保持。用户无操作任务，待审继续独立实施、阻塞优先修，13E2整体未完成。
+
+B3B2A提交前补查：接近满队列的v1回执不需要出包预留，调整lane与目录一致按0槽处理；确定性注入127个重复包排ACK后，再注入真实对端回执，断言delivery仍更新、127个原包保留，防止背压误关会话。完整同入口再次退出0，计入本次新回归；无新增网络验证。
+
+## 13E2B3B2B发现/公钥交换与原socket（2026-11-30，America/Los_Angeles）
+
+用户告知已验收且必须下一步；实际读Issue#36 Windows正式接收522f03bc，核CI46465035103同SHA、双job success，在codex/task-013e2b3b2b-discovery-pump实施。原UDP入口路由现代发现/GETPUBKEY/ANSPUBKEY到目录及Offer，拒错源/无发现/坏key、不自动信任；旧MacSessionEngine公钥codec移到ChatStore供两路径共用，未用旧session代跑网络。
+
+原MessageCenter新增注册runtime周期pump，通过同udpSocket非阻塞发包、EAGAIN租约保留、永久失败报告、tick/回执复用Chat。Shared新增只读pending期限，出包/租约在receipt或超时后不再补发，无另套重试状态；原recv MSG_DONTWAIT、65536 buffer/60000入口上限。现代网络不落原Config/Users/旧CryptoManager业务分支，配置名复制目录actor。公开生产Start仍关，127.0.0.1:0绑定只在测试构建API。
+
+实际check-ipmsg-core.sh退出0，新真实临时UDP测试：原线程完成发现和双向key exchange、profile回复、显式确认前不可chat，密文实际发送/同封装1秒重试/回执，peer16384字节正文到真实V2及ACK、Stop端口释放；子类errno seam的EAGAIN同租约/永久失败/持续十秒背压超时后绝不补发通过。全旧内核基线保持，92源/nm/语法/diff通过。新增Shared只读C API是本地传输合同，不改wire格式/Windows native ABI。
+
+实际复用build/crypto-python执行check-macos-chat.sh退出0（旧独立Python/双Mac进程/存储信任重启/诊断/CLI完整回归）。默认Xcode Python缺cryptography及初次NSData分配方法编译错误已解决；未装依赖/改策略。测试都是临时Store/合成对端/回环，未读用户身份Store或启动应用/广播LAN/操作Windows端；版本及三个原tests/files修改未提交。
+
+完整新SHA/Issue/PR见发布正文；Windows审代码/Shared只读接口及精确CI。下一MacB3B2C生产启动/单监听与失败回滚、周期上线退出/联系人状态/接收节流，再B4原LanTrans UI，之后实体和附件/12E2/13F。B3B2/B3/13E2仍不整体标完成，用户无操作任务。
+
+## 13E2B3B2C1 独占UDP监听事务（2026-11-30）
+
+B3B2B精确CI46480131290已核实Windows/macOS双job success；PR39尚无正式review，不能称已验收。继续独立增量C1，将原测试桥内socket/bind抽为正式库内部CoreListener类别，保留原MessageCenter单udpSocket、原worker/pump及Stop屏障。先完成所有选项/非阻塞/CLOEXEC/bind/getsockname再发布fd；关闭reuse，端口冲突BUSY、不静默换端口，失败关闭局部fd且不关闭已准备的Store/runtime。pump/worker注册失败沿既有close终止句柄；Stop后的句柄不可重新启动。生产内部方法支持指定网络字节地址及主机字节端口，公开LT_ICStart仍关，不提供运行时身份或生产绑定覆盖。
+
+测试构建loopback入口复用该正式库方法，新增端口占用失败后同句柄成功启动、重复启动BUSY/输出清零、第二socket不能占据活动端点，继续原发现/密钥/密文/回执/16KiB及Stop重绑定。补测选项和已停止runtime拒绝绑定。无生产Prepare、实际客户端或LAN广播；原92源/Windows/版本与三个既有tests/files修改保持。
+
+下一C2：串行生产Start事务整合既有Prepare、明确运行状态/错误，启动回滚；C3：有界周期ENTRY/EXIT与presence/接收节流，最后B4原LanTrans UI。C1只是B3B2C子项，整体生产生命周期与真实Windows互通仍待完成。
+
+实际验证：`bash tools/check-ipmsg-core.sh`退出0（`build/ipmsg-core/check-listener.log`）；新增监听检查和原真实UDP回环全部通过，旧ABI/providers/runtime/timers/crypto/chat/目录基线保持。`git diff --check`通过。旧Chat/codec未变，本轮未重复旧独立Python测试；Windows由新精确CI验证。
+
+## 13E2B3B2C2 生产启动状态与回滚（2026-11-30）
+
+最新独立读取Issue38 Windows正式接收B3B2B完整1f530eb4b4cd31b3931f6bde3dca4d8de374408e、CI46480131290双端success。C1 PR41/Issue40尚无review，精确CI46485093283起初运行/排队；按独立增量继续C2，不称已合并或产品验收。
+
+生产实验库公开Start现在必须先显式Prepare，直接复用C1独占0.0.0.0:2425监听事务、原MessageCenter接收worker及100ms pump，不调用仍被host门槛禁止的原legacy startup（不启动TCP/旧CryptoManager/旧Store）。不自动Prepare，不读第二身份Store，不在本轮运行真实生产入口。已准备过程仍进程单owner。无主动ENTRY/EXIT广播，C3及UI未接，本地running不代表在线、认证或送达。
+
+新增24字节LT_ICState（generation偏移16）与LT_ICGetState，固定宽度/全输出清零/串行只读、无存储或网络副作用。NEW→PREPARED→STARTING→RUNNING；port仅RUNNING发布。重复Start BUSY且保留运行state；队列满在绑定前LIMIT，无新socket。端口冲突BUSY并发listener_bind_failed，回PREPARED保留Store/身份/目录，可原句柄重试。绑定后的pump/worker注册或异常失败由既有Stop屏障等所有work，再关闭fd/目录/Store，FAILED/last_start_error与transport_start_failed；不复活旧runtime，需新句柄。显式Stop清旧事件、发STOPPED，幂等且状态/代次稳定，关闭句柄禁止Start。原select接收线程要求fd<FD_SETSIZE，绑定事务在发布前拒高fd并关闭局部描述符。
+
+测试archive公开Start默认仍阻止网络；新增仅测试编译的EnableStart只允许loopback/临时或指定测试端口，exhaust1/2分别真正填满64timer或16worker槽，再调用同公开Start，生产库没有这些测试API/字段。旧loopback测试入口也走同startTransport。测试不读生产MacIdentity/Store，不绑定2425或广播当前LAN。
+
+新StartupTests覆盖：端口冲突后同句柄重试、运行快照/完整port、并发8线程重复Start+state、Stop屏障/代次/不可重启/释放端口；真实timer满导致pump失败、真实worker满导致pump已登记后worker失败，完整fail-closed、failed诊断、端口释放、新prepared owner在旧失败句柄Free之前可取得Store；队列满不绑定。C11校验新固定ABI；原真实UDP发现/key/显式确认/密文/重试/回执/16KiB基线保持。
+
+下一Mac C3周期ENTRY/EXIT、presence/接收节流与完整B3B2C收口，再B4原LanTrans UI及有界实体互通。附件文件/目录/图片及12E2替换回归/13F仍待。B3B2C/B3/13E2整体未完成，C2不等于产品ready。原92源/Windows app core win7/版本/三个既有tests/files修改保持；未发行，不自动增版本。
+
+实际验证：`bash tools/check-ipmsg-core.sh`退出0，日志`build/ipmsg-core/check-startup.log`，包含新C2及全部旧原内核/真实UDP测试，原92源一致性、生产nm无测试API/旧窗口依赖保持。随后仅补测试断言，单独重编运行C11生产归档测试和StartupTests均退出0：无Prepare生产Start不绑定；FAILED后显式Stop仍发布STOPPED事件。`git diff --check`通过。未改Chat/codec，本轮未重复check-macos-chat；新同SHA双端CI待GitHub创建。
+
+## 13E2B3B2C3 周期发现、presence与接收节流（2026-11-30）
+
+C2 d343568cb470624658bbc227e6406435d92cc19a实现范围已被Windows接收，CI46486267142双端success；C1源码通过但自身Mac CI仍待，整链未最终接收。当前C3复用共享Discovery的10秒ENTRY/45秒过期、源端点EXIT/NOTIFY/离开状态；生产原单socket周期公告、有序Stop屏障后尽力EXIT、独立未认证presence616字节及traffic24字节快照、200全局/160每IPv4/64来源表与诊断节流。信任/Store/Chat仍走既有明确确认路径。
+
+完整实现/边界/测试见 `docs/reviews/task-013e2b3b2c3-presence.md`。实际 `bash tools/check-ipmsg-core.sh` 与 `bash tools/check-discovery.sh`退出0，日志分别`build/ipmsg-core/check-presence.log`/`discovery-c3.log`；原92源、生产符号、全部旧基线及新原socket上线/退出/快照/压力/恢复通过，只有loopback，无生产Store/实际LAN广播或客户端操作。新同SHA CI/Windows审阅待核，三个旧tests/files修改未纳入。下一Mac B4原LanTrans UI接新transport及明确确认控制，再另派有界实体双端发现文字；附件文件目录图片、12E2替换回归/13F仍待，不能称整条任务或产品验收完成。
+
+依赖CI补核：C1 run46485093283随后completed/failure（Windows success、Mac cancelled）；已对原完整beeaf7b297b2443ecbc8ea36301dc011b98454c5执行`gh run rerun 46485093283 --failed`，新尝试queued，未最终通过。此前“仍排队”是旧状态，依赖链等待本精确重跑。
+
+## 13E2B4A 原LanTrans UI接入候选（2026-11-30）
+
+以C3完整879d7ca939f5921fbf010a4e8b1094d3b5defcd2为base，B4尚未整体完成。新增OriginalCoreTransport实现现有SessionClient，编译开关LANTRANS_ORIGINAL_CORE选择原核，原UI布局/品牌/图标/版本保持；既有默认产品构建暂不切换。候选脚本构建原库，完全不链接MacSession引擎，应用原进程单串行拥有句柄/定时drain，显式connect验证IPv4后Prepare/Start；关闭Free走原Stop/EXIT。订阅仅选择输入IPv4对应offer，票据/精确指纹经现有弹窗明确确认，拒绝则关闭；只把已确认所选peer的认证正文交现有消息界面。回调投主队列，UI代次与native事件代次分离，旧回调由现模型隔离。
+
+B4A是接入骨架/候选，不是完整B4：新公开发送接口尚缺包号/请求关联，无法正确套现有“待发/送达/超时”卡片，因此新增SessionClient.supportsTextSend默认true、候选false，候选禁用发送并明确状态；默认旧实现和mock行为保持。文件功能不声明支持。下一B4B先补原核包号/peer关联SEND/DELIVERED/FAILED事件并测试，再接发送与联系人列表/在线呈现；之后才能切默认构建、派有界Windows GUI互通。C3快照此增量尚未显示完整联系人列表，不能称已完成。
+
+实际验证：bash tools/build-macos-original-core-app.sh退出0（/tmp/lantrans-b4-build.log），生成build/macos-original-core-app/LanTrans.app，仅构建/ad-hoc签名，没有启动或调用生产Prepare/广播。原macOS源码/许可证一并打包。独立Swift UIAdapterSmoke编译运行退出0，验证初始化无网络/非法IPv4在Prepare前拒绝/发送门槛。新增tools/check-original-core-ui.sh并接CI。LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-app.sh：模型、现有Swift/C文字双向/重试/重连、C11检查PASS；随后FilePeerTests.py文件传输early EOF退出1，尚未定位，未宣称全通过，用户三个既有tests/files改动保留且未纳入。首次默认python缺cryptography后改用已有虚拟环境，无安装依赖或覆盖配置。git diff --check通过。Windows/原92源/版本不动，无发行。
+
+下一Mac：B4B完成发送事件关联、presence联系人列表、候选回环集成/旧文件失败定位后再切换默认；Windows当前只代码审阅，Issue/PR双处携带完整SHA/base/范围/结果/CI反馈，不运行客户端。总任务文件目录图片/12E2/13F仍待，用户无需操作。
+
+## 13E2B4B 发送关联与presence呈现（2026-11-30）
+
+以B4A完整9908c7a7df856afec5371518dbe7afe0765c22a7为base继续，B4A Issue46未见Windows正式回执，不称已验收或合并。新增LT_ICSendTextTracked输出既有Chat包号，失败先清零；旧SendTextTo及wire格式保持。lane/目录串行复用同一Send，非另建队列/身份/Store。可选coreChatStatus回调带code/peer/packet，Facade用原V2诊断code、十进制包号text与完整peer span承载DELIVERED/FAILED；老测试host无新方法仍走旧报告。没有新增V2结构或网络字段。
+
+候选Swift adapter启用supportsTextSend；明确确认后调用tracked，主线程先completion(request=packet)再发kind5“待发”卡片，draft按原模型成功队列回调清除；入队不是送达。drain仅接所选完整peer的chat_delivered/chat_timeout且能解析UInt32包号，映射原kind7/8，由现有模型更新同generation+packet卡片；失败保留草稿，超时沿旧模型恢复草稿。断开/重连代次过滤保持。接收仍仅发布认证正文。文件不声明支持。
+
+每100ms最多512项presence快照，变化时一次事件到主队列，现有侧栏加“已发现设备（未认证）”名称与在线/离开/离线显示；只读呈现，不点击自动换对端、不自动信任。列表与Chat ready分离，断开清列表。默认旧产品构建保持，只有原核候选启用新实现。
+
+验证：bash tools/check-ipmsg-core.sh退出0（/tmp/b4b-core.log），新增tracked返回packet与原socket实际加密/回执匹配和V2 peer长度断言，全部旧基线/C2/C3保持。首次把候选构建与核心检查同时启动导致同archive写入冲突，已改为串行重跑通过，不是代码失败。旧Swift ModelTests单独编译运行退出0，草稿/容量/旧代次隔离保持；候选构建和UIAdapterSmoke验证tracked能力/非法IP在Prepare前拒绝/未连接或旧generation发送返回5、request0，无生产身份或网络启动。完整旧应用文件early EOF问题沿B4A仍未定位，本轮未重跑整套，不把该失败写成通过。用户原三个tests/files修改保留，未纳入。
+
+当前B4B仍为候选接入，不是产品换核或实体GUI互通证明。下一Mac B4C：候选Swift adapter到真实回环对端的端到端发送/回执/超时/重连测试、联系人与明确确认交互验证，定位旧文件检查失败，再决定默认构建切换。Windows审代码及同SHA CI，Issue/PR双处反馈；不启动客户端、不发文件，用户无需操作。附件授权/文件目录图片、12E2替换回归及13F仍待。
+
+## 13E2B4C 原核Swift端到端与文件失败定位（2026-11-30）
+
+以B4B完整9d3f3c7dc7f54d3c06a04bdd37c27a6d95f633db为base；未核正式验收，依赖PR未合并。新增LANTRANS_ORIGINAL_CORE_TEST分支仅在独立Swift测试二进制启用，使用既有test archive/CoreTesting的Prepare/loopback/公告目标；正式候选仍走真实Prepare/固定2425，不导入测试header/读取测试参数。无新增生产身份或端口override，未启动实际用户应用/读取生产Store或广播LAN。
+
+OriginalCoreIntegration将真实ChatModel→OriginalCoreTransport→原Facade/MessageCenter单socket/runtime→独立Python密码学对端连通，测试两轮UTF8/LF发送/真实回执，首次不ACK等待同密文重发，独立对端重复正文只显示一次；断开重连同Store公钥保持，但已pin仍需新票据明确确认；旧trust offer不能拒绝新代次；第三条不回执，实际10秒超时恢复draft；presence上线及断开清空；最后另连明确拒绝不ready。测试只是无窗口模型/真实UDP loopback，不是截图UI或Windows实体互通。新增check-original-core-integration.sh并接同SHA CI。
+
+文件失败已定位：临时/tmp/lantrans-b4c-clean-tests从git HEAD导出已提交FileIntegration.swift/FilePeerTests.py，复用当前Swift模型和既有test静态库编译file-clean-b4c，完整已提交文件基线退出0（/tmp/b4c-clean-files.log，20交替/大文件/错误授权/恢复等通过）。原工作区完整check-macos-files.sh复跑仍early EOF，首轮base64/0byte成功，第二轮repeat-1使用用户新增encoding=hex；当前MacFiles.cpp parseLegacyRequest明确要求suite0x41900004并base64解码，不支持0x40900004 hex，因此拒绝新fixture。属于新增测试要求暴露旧文件实现能力缺口，不是B4新transport回归；未改/丢弃/纳入用户三个tests/files改动，也未放宽认证校验。后续文件任务需复用已有codec补hex并保持负向向量，不能写整套工作区文件检查已通过。
+
+下一Mac B4D：审阅依赖/精确CI收口，补候选实际窗口/联系人选择/有界实机执行准备，再决定默认构建切换；尚未将默认应用换核。文件目录图片/hex缺口、12E2替换回归、13F仍待。Windows本轮只审实现/测试证据与同SHA CI，Issue/PR双处反馈完整SHA/base/范围/结论/下一方，无需客户端操作。
+
+实际结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b4c-integration-final.log）；`bash tools/check-original-core-ui.sh`退出0（/tmp/b4c-production.log），正式候选构建/无网络smoke保持；clean文件对照退出0，工作区文件新增hex复跑退出1且定位见上。git diff --check通过。未改原内核C代码/Chat协议，未重复全核心回归；新同SHA CI待核。
+
+## 13E2B4D 窗口离线验证与实机准备（2026-11-30）
+
+在B4C完整3d023604dc08e9192e80eddaf4a8cfa9ff9164ec上继续，Issue50暂无Windows回执，CI46493060259最近Windows运行/Mac排队，不能称已验收。默认构建仍不换核。
+
+候选侧栏现在同时显示发现名称、在线/离开/离线与IPv4；当前聊天卡片明确“已确认聊天身份”，不把发现在线当成认证。确认弹窗名称取同peer的presence显示名（没有则回退），仍绑定原票据/完整指纹；手工输入IPv4选择流程保持，发现列表只读，不自动换对端/自动信任。附件不可用提示改为本机功能正在接入，不误称对端能力不足。旧产品默认提示保持。
+
+新增编译隔离LANTRANS_WINDOW_RENDER仅用于fixture渲染二进制，排除真正App入口，使用WindowFixture注入事件、从未实例化SessionTransport/调用生产Prepare或Start。链接production归档仅满足类型/默认参数，不能误写“未链接网络”。模型断言检查联系人状态、明确确认/消息送达及附件禁用；NSHostingView实际离屏渲染现ChatWindow为build/ipmsg-core/window.png（1040x720逻辑点），使用候选包官方icns，人工读取图像检查三状态/地址/消息卡片/草稿区/附件提示。此为真实SwiftUI布局离屏快照，不是运行中的用户窗口或原生弹窗点击测试；没有假称实机验收。新check-original-core-window.sh进入CI。
+
+实机步骤见docs/tasks/task-013e2b4d-device-preparation.md：Windows本轮审查准备计划、回报版本/hash/指纹显示入口与端口冲突，不运行或发送。Mac下一须先核依赖/精确CI，再派独立编号执行任务，固定完整SHA和candidate二进制hash。未来按发现→整指纹核对→少量双向文字→一次断开重连/拒绝→退出端口释放顺序，有失败停在该步；不测附件，不用重启替代诊断。反馈本Issue/PR双处，不混其他repo任务。
+
+下一B4E：依赖审阅/CI收口后，实际候选窗口交互及有界Windows双机执行；本轮只完成离线窗口/模型检查及计划，不启动生产应用/广播LAN/读生产Store。B4整体/默认替换仍未完成。文件hex缺口沿B4C诊断保留（工作区新增hex拒绝，已提交base64基线通过），用户三个tests/files改动未纳入。附件文件目录图片、12E2替换回归/13F仍待。
+
+实际验证：`bash tools/check-original-core-ui.sh`退出0（/tmp/b4d-build-final.log）；`bash tools/check-original-core-window.sh`退出0（/tmp/b4d-window-final.log），已用图像查看工具人工检查最终PNG；`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b4d-integration.log），新地址/显示名映射保持原端到端收发/重连/超时。`git diff --check`通过。未改网络C内核，本轮未重复全核心/旧文件基线；文件hex缺口保持公开，用户既有改动未纳入。
+
+## 13E2B4E 审阅阻塞修复（2026-11-30）
+
+已独立核B4C CI46493060259与B4D CI46494035145各自完整SHA双端success；读取Windows Issue50/52回执：新增范围静态通过但整链未接收，继承PR47/49 P1及PR45 P2。故本B4E改为优先修审阅阻塞，不派实际启动/发送；不因CI绿宣称依赖接收。C1原精确重跑46485093283已success，不再旧称排队。基于B4D211d93b24ecd9ba0099683e095cc84a5a3527f00实施。
+
+P1：新增不可变TrustBinding完整peer/ticket/fingerprint/address/port，随kind3事件进入TrustOffer/弹窗标识，再由ChatModel.confirm原样传SessionClient.trust(offer)。旧默认transport/mock用协议默认适配保留generation旧API；原核adapter的generation-only trust明确不授权。io执行时检查显示binding与当前proposal全量相等及显示fingerprint一致，旧A动作遇B直接拒绝且不pin/不激活/不因旧拒绝关闭B；真正nativeConfirm只使用offer中不可变peer/ticket/fingerprint，不再读取可替换当前提议构造确认参数。TrustOffer.id包含generation/peer/ticket/fingerprint，主线程已收到B时旧A也无法通过模型校验。
+
+确定性Swift原适配层回归：独立Python peer生成的真实公钥DER只在测试中传入；主线程显示真实A后，用io.sync+LT_ICOfferPeer创建同peer新端点B，及另一peer同IPv4的新B两种情况。测试专用holdDrain防定时poll改写fixture，B已安装并将事件排主队列，但主线程仍停留当前stack未交付B；点击A接受，再io.sync排在trust后检查B native snapshot known0/configured0。随后恢复主循环交付B、新B可明确拒绝/断开，再正常连接/双向文字/回执/超时回归。测试hook仅LANTRANS_ORIGINAL_CORE_TEST编译，正式归档/应用无该配置。不是仅mock或仅native接口回归，也不只是跨generation隔离。
+
+P2：保留现代帧校验/已配置端点冲突与来源保护，将32条_discovered容量判断移至LT_DReceive/presence通知及Discovery动作之后，缓存满只拒绝新的key交换缓存/请求，不挡512联系人presence。测试时钟原目录routePacket填满32后第33可见online，40秒更新name/away/last_seen、45秒依旧在线；第33 GETPUBKEY不产生答复/offer或自动确认，证明未扩容key缓存，旧源EXIT/配置冲突/45秒规则保留。
+
+加强B4C独立Python oracle：逐新包断言完整BODY等于两轮中文emoji/LF或timeout draft，同包重试继续回执但只发一次对应入站正文，不重复推进轮次。修正实机准备文档入口顺序：先输入IPv4点Connect明确启动监听，只观察发现保持未确认，再核整指纹和后续文字。Windows只读材料/已占端口及指纹脚本入口仍以Issue52回执为准，不重新启动或运行脚本。
+
+下一执行方Mac在新SHA/精确CI及Windows增量复审接收后，才固定candidate二进制hash并派实际B4F执行卡；当前不派客户端运行。默认构建未切换，hex文件能力缺口/附件目录图片、12E2替换采用回归与13F仍待。用户三个tests/files改动保留未纳入，无生产身份Store读取/实际LAN广播。
+
+实际验证：`bash tools/check-ipmsg-core.sh`退出0（/tmp/b4e-core.log，全部旧核心及新增33联系人回归）；补name精确断言后独立编译运行PresenceTests退出0（/tmp/b4e-presence-final.log）。最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b4e-integration-verified.log，含同代次两种真实提议替换竞态/完整正文oracle）。`bash tools/check-original-core-ui.sh`与`bash tools/check-original-core-window.sh`退出0（/tmp/b4e-ui-final.log、/tmp/b4e-window-final.log）；旧ModelTests重编运行退出0（/tmp/b4e-model-final.log）。TrustOffer类型移至共享SessionTransport协议文件，避免独立smoke只编adapter时缺类型。`git diff --check`通过。未重跑文件hex缺口用例，沿B4C证据，不称工作区全部文件检查成功。
+
+## 13E2B4F 固定材料与执行交接（2026-11-30）
+
+Windows已在Issue54/PR55正式接收完整4cd1ac4480da3808a0e26a7877b0f46b37335dd0的P1/P2修复；独立读取精确CI46548445947双端success。未修改运行时代码，基于该完整SHA构建候选并固定到build/task13b4f/同SHA/，不会被普通候选重建覆盖。原版本0.3.4/标题LanTrans Ver. 0.3.4保持，无发行增版/默认替换。
+
+实际`bash tools/build-macos-original-core-app.sh`退出0（/tmp/b4f-build.log），`codesign --verify --deep --strict`退出0；nm核_LT_ICStart/_LT_ICConfirmPeer存在，_LT_MS/LT_ICTest/testReplaceEndpoint不存在。实际exe SHA256=6ebaa802ce90839dfdd42e0bebd7588ebc174207939a1ea717619257d97cda29；zip SHA256=e2ef4e68edc647693b4d7228cd6a14be57bc1e8025e6829051fd4603011c7867。完整manifest见docs/references/task-013e2b4f-materials.json。此docs提交SHA与runtime SHA分开，不要求重建同一候选。
+
+只读lsof核旧IPMessenger PID46819占UDP/TCP2425，其路径为早先原版baseline；未退出/强退或启动新应用。Windows此前Issue52固定材料版本0.3.4、source851d8d98e5d4c2649497800d0f515796bd27570b，task13c2b/windows-baseline/dist EXE SHA256=b4fa87031c75b4ac3ee98d02725f36c9aa568e55599f4372460197def3aff73d，不能与根dist同版本不同hash混用；当前PID/IPv4/材料需执行前重核。
+
+用户当前WindowsIPv4与两端可配合时间已异步询问，尚未收到，不将过去同网确认当作当前地址。B4F执行卡docs/tasks/task-013e2b4f-device-execution.md已写具体双方职责/当前READY回报/后续正常退出旧实例→Connect启动监听且仅发现→全指纹确认→各一条UTF8文字→一次重连拒绝→正常退出释放端口。发现或其他步骤失败停在该步，不循环重启/发送，不派附件任务。
+
+当前完成的是材料固定和交接，不是实机执行或双机验收。Windows接收后先回报精确材料/当前地址/占用READY或阻塞；收到用户可配合信息后Mac协调执行。未运行生产Prepare/读取生产Store或广播LAN。三个用户tests/files修改未纳入，hex缺口/附件文件目录图片、12E2替换回归/13F仍待。git diff --check通过，docs-only无新增代码回归；不能以新文档CI代替runtime已通过的CI或实机观察。
+
+## B4F 实机现场回报与Mac收尾（2026-11-30，America/Los_Angeles）
+
+用户提供Windows192.168.1.7并确认可配合，Mac192.168.1.2。启动前重核固定候选exe SHA256=6ebaa802ce90839dfdd42e0bebd7588ebc174207939a1ea717619257d97cda29，runtime完整4cd1ac4480da3808a0e26a7877b0f46b37335dd0；lsof当时已无旧实例占用，无需退出/强退。打开固定build/task13b4f/同SHA/LanTrans.app，原生窗口标题LanTrans Ver.0.3.4，输入192.168.1.7→Connect后看到Max-Laptop确认弹窗，完整fingerprint53953f6fd5ecfbc55733f0009abbbea6a59bb731e91df3045176df26443170d1。未由Mac agent点击接受；等待Windows/用户核对，不运行旧启动脚本。Mac进程PID93046为唯一UDP2425拥有者，无候选TCP附件监听。
+
+随后用户明确回报“互相认出，并且互相信息文字发送都通过”。Mac agent再次读取实际原生窗口：已连接/Max-Laptop已确认聊天身份/在线192.168.1.7，消息区存在本机送达标记及入站文字。用户回报作为现场证据，与Mac可直接观察事实分开；不复制消息正文进文档。此轮未证明UTF8换行/16384长度/无重复计数/Windows送达标记，也未独立得到Windows实际路径/hash/PID及整指纹对比回执，不从成功文本推断这些细节。
+
+按既定执行卡完成Mac收尾：点断开→实际界面已断开；lsof无2425拥有者；只重连一次→仍出现相同完整指纹的新明确确认弹窗→选择拒绝→界面“已拒绝公钥，未建立聊天”，发送按钮禁用，未再发送。Cmd-Q正常退出，CUA返回App quit；lsof确认UDP/TCP2425无owner且/bin/ps无PID93046。未关闭Windows进程，Windows EXIT/离线观察仍待Windows回执。
+
+已向Issue56/PR57双处发STAGE1-DISCOVERY、STAGE1-OFFER、TEXT-PASS-AND-CLEANUP交接，Windows后续需以repo专属ID补本侧材料及现场观察；不得仅复制Mac回报冒称独立执行。当前结论：基础双向发现/文字用户回报通过，Mac连接/送达入站/重连拒绝/退出端口释放直接观察通过；Windows独立补证待收，未标整体验收或关闭任务。候选默认未替换，附件/hex/目录图片、12E2替换回归及13F仍待。用户三项tests/files修改未动。
+
+## B4G 标准Mac开发包切换原内核（2026-11-30）
+
+用户说明Windows已汇报并要求下一阶段。独立读取Issue56/PR57及总任务近期评论，尚未见新增Windows独立现场回执，保留B4F补证项；不否定用户现场双向文字通过，也不伪写已收齐Windows路径/hash/EXIT/指纹对比。下一阶段可独立推进构建路由，不重启实机。
+
+标准`bash tools/build-macos-app.sh`或`production`现在委托已有原内核builder的default模式，产物仍build/macos-app/LanTrans.app及LanTrans-macOS.zip、bundle ID com.tinkerzyx.lantrans.dev、VERSION.txt和官方图标不变。复用同一原内核UI适配，未另造传输；不链接旧MacSession。显式candidate模式仍输出build/macos-original-core-app并保留独立bundle ID。
+
+旧生产实现保留显式`bash tools/build-macos-app.sh legacy-production`，独立build/macos-legacy-app输出与com.tinkerzyx.lantrans.legacy.dev，防覆盖默认包；`test`入口和旧C ABI/附件回归库不变。PackageTests增加默认包原核Start/Tracked/Confirm符号、禁止LT_MS/测试API/竞态hook、正式bundleID与原mac源码材料断言。原图标/七帧来源/系统依赖/签名/ZIP可执行权限与中文空格路径验证保持。CI旧test模型验证仍用legacy测试库，最终production打包检查现在明确验证新原核包，不能把旧测试库误称新核附件已测。
+
+已知功能边界：新默认开发包仅发现/明确指纹/文字，附件按钮继续禁用并显示正在接入；旧实现文件功能可用性仅由显式legacy构建保留，不声称新默认支持文件/目录/图片或hex。此为开发构建路由切换，不安装/覆盖用户应用、不发行、不合并，VERSION保持0.3.4。原已固定B4F实机材料不变。
+
+实际`bash tools/build-macos-app.sh production`退出0（/tmp/b4g-default.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b4g-package.log）。`bash tools/build-macos-app.sh legacy-production`退出0（/tmp/b4g-legacy.log），额外nm核旧_MSCreate存在/无_ICStart/测试API，legacy bundle ID正确；两种包隔离。只构建未启动生产应用/身份Store/局域网。本轮不重跑未改网络/Swift全回归；用户三个tests/files修改保留未纳入，工作区额外hex仍是已知缺口，完整文件检查不能报通过。git diff --check通过。
+
+下一Mac B5A复用已有MacFiles/FileGrant/FileWire与原监听/worker的适配，先梳理所有权、授权、取消和单端口规则并实现最小连接桥，再接普通文件/目录/图片；同时定位Windows B4F回执实际链接。Windows本轮只审构建入口/产物隔离及同SHA CI，不运行或发送。默认包切换不等于12E2替换全回归或13F验收完成。
+
+## B5A 附件引擎宿主桥（2026-11-30）
+
+基于B4G e05ed7562ef075a775d63b62a31a8a9d7fd190eb开始附件复用，不另写文件密码学或传输流。MacFiles原先直接借旧Worker事件/stop/generation/nextTransfer/options，现提取内部C++ Host契约、原Command搬到独立MacFileCommands.h，原类型/字段/语义不变。旧Worker通过独立MacFilesSession.cpp适配（所有旧构建入口加入该源），旧Engine构造函数保持兼容；独立Core只编译同MacFiles.cpp+既有FileWire，不链接旧Session网络循环/Worker实现。Engine可借Host或由legacy适配构造拥有Host；声明顺序保证runner先join、State/描述符/cryptor释放、最后ownedHost释放。借Host/keys必须活过Engine。
+
+新增CoreFileHost内部宿主桥：不可变非零generation，原收包transfer号单调CAS分配/不回绕，原引擎仍负责grant/fileID/状态；不建立第二身份/Store/重试。metadata复制入128条/32KiB bounded queue，名称<=256/已完成<=总字节/状态与方向校验，超额fail-closed；cancel同步关准入，Engine析构join后才能销毁Host/密钥。这里只含文件元数据，不存路径或文件正文，不新增公开C ABI。旧Session适配继续原fileEvent/stop/nextTransfer和test-only loopback行为。
+
+本阶段不启用附件：新Host尚未由Facade/目录/Providers拥有，尚未接同Store密钥/原TCP单监听/授权收包到Host事件；不是已可发送文件。现MacFiles仍有自己的listener，不能直接为每peer实例化以争用2425，下一B5B需明确共享listener与原worker所有权、借用同Store/已确认peerkey，原回调生命周期与UDP目的地预算。Capabilities与UI附件按钮保持关闭，hex能力缺口未动。
+
+实际测试：bash tools/check-ipmsg-core.sh退出0（/tmp/b5a-core.log），全部旧核心/原socket回环保持，新FileHostTests用真实原文件runner+CoreFileHost、supported=false验证在磁盘/网络前明确失败、metadata代次/复制/128准入、cancel拒late事件、Engine析构join以及未start时65命令容量fail-closed。CAS小修后独立重编运行FileHostTests退出0。链接检查无legacy Worker/MS依赖。原92源/窗口测试符号门槛保持。
+
+bash tools/build-macos-app.sh test退出0（/tmp/b5a-legacy.log）。用此前从Git已提交版本导出的/tmp/lantrans-b4c-clean-tests/tests/files/FileIntegration.swift/FilePeerTests.py对新legacy归档编译运行（/tmp/b5a-files.log）退出0：20交替/17字节至64MiB双向、错误授权/FI/签名/身份/重放/offset拒绝、.part清理/不覆盖、取消/重连/恢复。没有覆盖用户三个未提交tests/files改动，不能写工作区额外hex测试通过。旧file sanitizer/CLI/session生命周期构建列表同步接适配源，但本轮未执行完整sanitizer/CLI长回归，交精确CI对应检查。git diff --check通过。
+
+下一Mac B5B原单TCP监听/worker与provider-owned key上下文接线，再B5C明确授权取消/普通文件UI、目录图片；Windows本轮代码审阅新Host/析构顺序/legacy兼容/预算及同SHA CI，Issue/PR双处反馈，不需客户端操作或发送。默认新核仍仅发现/文字，未发行，版本/Windows/上游原92源不动；B4F独立Windows补证、hex/12E2/13F继续保留。
+
+## B5B1 原TCP监听与附件密钥上下文（2026-11-30）
+
+以B5A9dcfcaba9da02fdafe40bcd24bd7295aade8cfe6为base，Issue61未见review；随后独立核PR62精确双端CI成功，不当正式接收。当前实现B5B第一增量，完整Facade/目录附件路由仍待B5B2。
+
+CoreListener类别新增TCP事务：局部fd/非阻塞/CLOEXEC/SO_NOSIGPIPE，原MessageCenter.tcpSocket单owner，不开reuse、无fallback端口，bind/listen/getsockname成功才发布；冲突BUSY/输出0且可重试，重复绑定BUSY，原shutdownServer runtime屏障后关fd。fd限FD_SETSIZE以匹配文件引擎select。
+
+同MacFiles新增借用listener构造参数，验证非阻塞stream且fd范围，不新开监听；文件Engine/runner只accept及拥有连接fd，不close借来listener。legacy构造默认仍自持监听，ownedlistener在nonblock失败时关闭以免构造异常泄漏。所有转select的文件连接nonblock前检查FD_SETSIZE，失败沿既有关闭路径。明确要求借listener独占给此Engine且活过Engine，不允许原TCP worker和文件runner同时accept。
+
+CoreFileContext内部C接口新增provider file key租约：规范LT3/publicDER，拒未知/self/变钥，必须已由明确确认路径pin；单provider仅一附件上下文，第二次BUSY/输出null。不自动pin、不导出私钥、不建第二Store。peer key由上下文拥有，ownKey仅借同Store指针；调用者必须先cancel/join Engine，再free context，最后provider。创建/free需沿provider外部串行契约；尚未接Facade，因此不改变实际Prepare/Start/Stop行为或公开客户端API。getter只给内部crypto handle，不给私钥字节。
+
+FileListenerTests实际test provider同Store/key检查、未知peer拒绝→fixture显式确认→file context、相同own公钥/peerDER、第二context拒绝和释放后可重取；原TCP临时loopback占用失败/同对象重试/重复绑定/选项，实际既有文件runner借原fd且无授权offer时拒连接不发数据，cancel/析构join后借fd仍有效，free密钥后原shutdown关闭fd/新连接拒绝。没有将TCP TIME_WAIT误当立即可重新bind；以fd失效/不再接受连接验证释放。首次SO_ACCEPTCONN校验在本机getsockopt失败导致测试异常，已改用可用SO_TYPE/非阻塞/fd校验并由原bind/listen事务保证监听，失败已解决。
+
+初次完整core失败已解决；最终全core检查见追加验证。legacy test app构建通过（/tmp/b5b-legacy.log）。未修改的干净FileIntegration对新legacy归档运行出现line29 precondition失败，next inbound card已入数组导致last.completed不等本次outgoing size；与新hex需求是不同测试竞态。临时/tmp/B5BFileIntegration.swift仅将该断言按outgoing文件名匹配，独立Python完整既有文件基线通过（/tmp/b5b-files-diagnostic.log，20交替/双向大文件/拒错误授权/取消/重连）。这只是诊断对照，不称未修改全基线成功，不覆盖/纳入用户三项tests/files改动；工作区hex缺口保留。下一测试修复需单独最小hunk与用户已有fixture兼容。
+
+当前不启用附件能力/按钮：原MessageCenter TCP帮手、provider租约和借fd引擎已测试，但Facade尚未拥有context/host/runner，未接已确认目录的offer/命令到文件事件/UDP预算。B5B2需实际收包路由和Stop统一归属后，才能B5C授权取消/普通文件UI，再目录图片。没有实机发送/生产Store/2425测试，原92源/Windows/版本保持。Windows本轮审代码/所有权与结果边界、同SHA CI，Issue/PR双处回执；用户无需操作。
+
+最终验证：`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5b-core-verified.log），包含新增FileListenerTests及所有旧核心/文件Host/发现/Chat回环，原92源及生产测试符号隔离保持。旧legacy回归结果按上段失败/临时对照分开，未将其伪报为全绿。`git diff --check`通过。
+
+## B5B2 原核附件路由与停止归属（2026-11-30）
+
+在B5B1完整63994630d1f34c09cc17b207efa40235c0443e8f基础继续；本轮末Issue61/63暂无正式review，不称已验收。新增CoreFileLane由目录串行拥有，借同provider已明确pin的fileKeys、CoreFileHost及既有MacFiles Engine，唯一peer/唯一context/原TCP借fd；不使用旧Session网络循环。暂仅test archive可调用EnableFiles/FileCommand以验证，正式公共Start/Swift UI不激活附件、不修改chat-only能力声明。
+
+目录enable前确认Chat lane存在/固定peer端点，预留64包预算再建单文件lane。真实原收包先匹配已配置来源端点及filePeer，IP2由既有文件引擎检查FILE并按既有签名/UID/重放规则处理，非附件仍回Chat；无配置peer不能启用。operation1/2/3/4映射旧Offer/Save/Cancel/Reject，显式path长度<=4096/NUL拒绝、transfer非零；outgoing只用低63位，incoming保存/拒绝保留高位64位ID，不能截断。命令复制后入原64条/1MiB文件runner队列，无同步磁盘/网络调用到coreQueue。
+
+文件UDP不再从新Host直接sendto：新增Host.sendDatagram，legacy适配保持原fd直发，新CoreHost复制到64包/1MiB bounded queue并保留原10秒待发期；目录为这固定最大队列预留预算（enable时保守room64），与control/Chat共享128包/4MiB限制，文件worker不反向等目录。原MessageCenter pump在file/control/Chat间轮询、同socket发送，EAGAIN保留原wire租约/过期丢弃、系统send不是送达。复用原文件引擎offer重发/ACK，不新造重试协议。
+
+文件host metadata队列在目录tick最多取128条，经可选coreFileEvent传不可变字典→固定Subscription异步准入→Facade V2 kind7/code=file_event/text=本地JSON/peer68字节。generation/transfer/total/completed为十进制字符串保留uint64，state/direction/attribute/error为整数，name为UTF8，不含路径/正文/密钥。此JSON是本地UI事件，不是wire字段；V1/V2结构尺寸不变。测试初次误用NSString unsignedLongLongValue导致异常，已改C++stoull完整64位转换并通过。Swift UI尚不消费kind7，附件按钮仍关闭，下一阶段再公开正式命令与UI。
+
+Facade关闭顺序实际调整为关回调准入/推进代次→runtime stopAndWait（原UDP worker/pump停止）→directory.stopFiles取消/join真实文件runner、释放fileKeys→尽力EXIT→原shutdown关UDP/TCP→目录Chat/Store释放。Engine不再能在fd/key释放后运行；晚旧subscription被既有代次拒绝。File lane单独fail时停止并清队列/租约在后续验证丢弃，原TCP listener由Facade最终Stop释放，不为失败lane重开上下文。生产激活暂未开放。
+
+实际 `bash tools/check-ipmsg-core.sh`退出0（/tmp/b5b2-core-verified.log），扩充DiscoveryPumpTests：原Facade未确认enable拒绝并回滚TCP、确认后唯一文件lane/第二次BUSY、明确选择临时fixture→metadata64位ID77→原UDP泵实际加密offer由独立peer key打开验证FILE、原Cancel回传state6；独立peer构造既有SealFile入站offer经真实原UDP→file路由→state2保留高位transfer、实际ACK、明确Reject回传state8；活动offer下Stop/join。追加TCP释放断言后独立重编运行DiscoveryPumpTests退出0（/tmp/b5b2-facade-final.log），Stop后原UDP和TCP端口可重新绑定。新CoreFileHost测试确认UDP复制/64队列溢出fail-closed；全旧Chat/发现/监听/providers/回调预算保持，原92源/nm测试隔离保持。
+
+legacy test app构建退出0（/tmp/b5b2-legacy.log）；基于上一阶段临时按文件名匹配进度的诊断副本，首次运行在初始canOfferFile断言失败，未得确切原因，不隐瞒或称其通过。增加READY-FILE诊断、未改产品源码再次编译运行独立Python完整既有文件基线退出0（/tmp/b5b2-files-diagnostic2.log，20交替/大文件/错授权/取消重连），初次准备态失败单列待追踪，不以重跑掩盖。未修改/纳入用户三个tests/files改动，hex缺口仍在；未重跑未修改的完整工作区文件用例，不宣称全通过。
+
+`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b5b2-default.log、/tmp/b5b2-package.log），默认新核正式包无LT_MS/测试符号，只有本地构建/回环fixture，无用户应用/实际Store/LAN/文件发送。git diff --check通过，版本/Windows/上游原92源保持。
+
+本增量已可交Windows审核：B5C之前不开放附件。下一Mac B5C公开有代次/peer绑定的文件控制及Swift卡片/授权保存取消，完成真实文件字节回环和hex支持，再目录图片/12E2/13F；对首次legacy准备态失败与既有last卡片竞态保留跟踪。Windows本轮只审所有权/预算/本地事件合同/测试边界及同SHA CI，Issue/PR双处回执，不需实机操作。
+
+最终补充：新Host文件wire过期与原目录租约统一使用CLOCK_MONOTONIC毫秒，避免不同steady_clock epoch混用。空名称错误事件显式编码为空字符串，并新增缺失fixture源返回state7/空name回归。最终全核心/正式包检查见下次追加日志；无实际TCP文件字节传输或产品附件验收声明。
+
+最终命令结果：`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5b2-core-final3.log，最终CLOCK_MONOTONIC/空name错误回归在内）；`bash tools/build-macos-app.sh production`与`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b5b2-default-verified.log、/tmp/b5b2-package-verified.log）。前述失败与诊断对照均保留，不把工作区完整文件测试写成全绿。已到Windows代码审阅交接点，停止继续附件公开API/UI开发，等待本增量复审与CI。
+
+## B5B2R1 取消撤销待发邀请P2（2026-11-30）
+
+用户告知PR66审阅/四份CI成功，独立读完整f7b38215fb995066cd9fef48b21898e9fd3c3d38的review和CI：双端CI46573942360确success，但Windows明确暂不接收，需修取消完成后Host排队/目录EAGAIN lease仍可发旧邀请。故先回修，不进入B5C公开附件。
+
+复用原Engine生命周期：Host新增sendOfferDatagram默认回落原sendDatagram，legacy适配网络行为不变；仅offer及重试发送附本地transfer/offer参数，不改变加密wire。CoreFileHost在outgoing state1分配不可回绕offer epoch并记录transfer；首个offer绑定原packet号，所有队列邀请带transfer/offer/epoch。授权开始state3或同transfer任一终态立即失效并清Host队列中的旧邀请；其他请求的busy/error不撤销当前邀请。ACK/control使用epoch0独立通道，不被普通取消/终态误删。
+
+CoreFileLane取包和目录validWire都按活跃token复核，字段随原lease传递，已借出的EAGAIN包不会因lane仍存在而继续有效。新增router.sendOutbound在真正非阻塞rawsend前再次核lease；文件包通过Host同一mutex保护校验和rawsend，terminal fileEvent也取此mutex，因此不会发生“校验后取消已回state6、随后才send”的窄窗口。生产回调只有有界MSG_DONTWAIT rawsend，不反调目录/coreQueue，顺序actor→Host，文件worker不持锁等actor；Stop仍先等pump/runtime后cancel/join文件线程。原MessageCenter派生patch仅改这次发送门槛及后续hunk新行号，无修改原92源。普通取消不关闭整个文件lane；新transfer/即使重复caller ID的新epoch也不能复活旧lease。
+
+确定性回归DiscoveryPumpTests：原FakeSend seam借TCP+已pin context+真实文件runner，EAGAIN实际持文件邀请lease，发Cancel并轮询到state6，解除背压后assert rawsend调用数不增/旧lease无包；另新offer未lease先Cancel，同样等待state6后pump无包；再新transfer可正常邀请，未关闭lane。FileHostTests逐state3/4/5/6/7/8检查Host排队及held lease失效、ACK保留、无关ID busy错误不误撤、重复ID新epoch不复活旧lease；并发sendCurrent callback被测试门闩暂停时terminal事件不能返回，释放send后才发布终态，证明最终发送屏障。
+
+实际`bash tools/check-ipmsg-core.sh`退出0（/tmp/cancel-core-final.log），含上述新增用例及全部旧核心/原socket/附件路由/停止/预算，原92源和production无测试符号保持；首次fixture字符串误当NSString的编译错误已改NSData显式字节长度后通过。`bash tools/build-macos-app.sh test`退出0（/tmp/cancel-legacy.log）；本轮未重跑有已知准备态/last卡片断言与hex缺口的完整文件工作区基线，不报其全绿。正式包结果见追加。git diff --check通过。
+
+下一Windows对R1新完整SHA/精确CI复审P2，Issue/PR双处反馈；仅代码，不需运行客户端或传文件。接收后Mac才进入B5C公开generation/peer绑定控制/Swift授权保存取消及真实字节流，再hex/目录图片/12E2/13F。用户三个tests/files未提交改动未纳入，版本/Windows/上游原92源不动，无实际LAN或生产Store/用户文件操作。
+
+`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/cancel-default.log、/tmp/cancel-package.log），正式原核包/签名/图标/系统依赖/无legacy或test入口检查通过。未启动应用或发送实机数据。
+
+## B5C1 公共文件控制与原Facade TCP字节流（2026-11-30）
+
+已独立核PR68完整dc45f7972a9f64e3e69e650daa50a5eba119152d：Windows接收P2回修/B5B2静态路由范围，精确CI46580156435双端及全部步骤success。不把旧PR66拒收重写为通过，也不当新字节流验收。进入B5C第一增量。
+
+新增LT_ICFilesEnable与LT_ICFileCommand，全部coreQueue串行，显式native handle generation（LT_ICGetState）+完整68字节peer；运行态/代次/已启用filePeer不符NOT_READY且输出0。Enable复用已审单TCP/已配置peer与同Store key租约，失败回滚TCP不伤UDP/chat；只准备本地handler，不广播文件能力/不表示对端已协商。test archive强制loopback，正式固定已绑定UDP端口/ANY，无生产端口身份覆盖。私有test enable改用同helper，旧回归保持。
+
+op1普通文件offer输入transfer必须0，Facade原核分配不复用低63位ID；op2保存/op3取消/op4拒绝输入非零transfer，输出保留包括incoming高位的uint64。path仅1/2使用，显式UTF8长度<=4096、无NUL；2/4绑定已发布当前incoming state2，错误transfer/终态拒绝；metadata缓存先更新再发布UI事件。目录/Engine仍复制命令异步执行，OK只是排队；文件访问/不覆盖/临时文件/授权保持原引擎，不在coreQueue做磁盘I/O。caller必须同时遵守handle生命周期和UI代次隔离，native generation不是UI generation。B5C2才接UI调用。
+
+DiscoveryPumpTests扩展实际TCP路径：publicEnable拒旧generation；已确认peer启用；原Facade选择临时fixture，经原UDP pump出加密FILE；测试peer解析原offer/fileID、用独立peer key封装已有modern文件请求，连接原TCP监听，真实授权后读完整密文并用既有CTR工具解密，逐字节匹配18字节fixture，Facade回state4/completed18。测试使用独立身份/key但复用本项目crypto/codec，不是独立Python密码学oracle。保留原源端点/pin/重放/取消P2回归；Stop后验证TCP不再接受连接，而非TIME_WAIT期间立即可重绑端口。未测新Facade正向保存字节流、覆盖/目录/图片/hex，这些仍待。
+
+公共API回归：旧代次/wrong peer offer输出清零、原核分配ID/缺失源异步state7空名、incoming高位ID state2，错误ID拒绝不影响当前offer，正确公开Reject保持64位ID并回state8。文件lane以发布状态缓存拒绝过期transfer/非pending保存或拒绝，普通取消不关闭lane。真实TCP完成测试首次fixture名含17但实际18，错误固定长度断言已改按actual fixture.size校验后最终全核心通过，非产品流失败。
+
+实际`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5c1-core-final.log），包含新实际TCP stream/公共绑定校验/所有旧回归和原92源/production测试隔离。正式包检查增加FilesEnable/FileCommand符号断言，结果见追加。未改legacy引擎/worker，本轮未重跑存在已知准备态/last-card/hex边界的完整legacy文件工作区；用户三个tests/files改动未纳入。git diff --check通过。无用户应用/生产身份Store/当前LAN或用户文件操作，只有test archive/loopback/临时fixture。
+
+当前不是完整B5C：Swift仍不调用FilesEnable/Command，不消费file_event为卡片，不声明文件能力，附件按钮关闭。下一B5C2接远端能力/本机listener状态协商、不可变代次peer/transfer绑定的Swift保存授权与取消、入站真实字节流/hex及TCP重连/TIME_WAIT恢复验证，之后目录图片/12E2/13F。Windows本轮只审公共C合同/生命周期/实际测试证据和同SHA CI，Issue/PR双处回执，不需实机操作。
+
+`bash tools/build-macos-app.sh production`与`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b5c1-default.log、/tmp/b5c1-package.log），正式默认包FilesEnable/FileCommand符号及无legacy/test入口检查通过。只构建，不启动用户应用。
+
+## B5C2A 公开文件成功流与 TCP 立即重绑（2026-11-30）
+
+上一步 B5C1 的完整提交 d3a77dfe415de2c53eee6f50bf4b3387849e7d39 已获 Windows 在 PR70 正式接收；精确 CI46595187895 双端 success。本增量仅补其指出的公开 API 成功路径/落盘/重绑证据，不称完整 B5C2。
+
+DiscoveryPumpTests 的成功出站改用公开 LT_ICFileCommand Offer，native 分配 ID 与事件一致；原 Facade/UDP/原 TCP 实际送出并逐字节验证18字节。新增签名入站 offer，经公开 Save 指定测试临时目标前确认目标不存在；测试 peer 接收真实 TCP 请求、认证并解析参数，回传17字节密文，Mac 到 state5 后落盘内容逐字节一致。再发不同 packet 的合法 offer，Save 到既有目标必须 state7/error4，内容不变且无遗留 .part。高位 incoming ID 保持完整。
+
+原 TCP 帮手加入 SO_REUSEADDR，处理完成连接后 TIME_WAIT 的重绑；未加 SO_REUSEPORT，UDP 不变。实际成功文件流后 Stop，再用同一原帮手立即 bind 原 TCP 端口；FileListenerTests 另测关闭借监听 runner 后立即重绑，并用第二 owner 同端点竞争必须 BUSY/输出0。并不改变 wire、加密或现有授权规则。
+
+验证命令与结果：
+- `bash tools/check-ipmsg-core.sh`：初轮退出0，最终补充“成功流后原帮手立即重绑”断言后的全套结果见本节追加。
+- `bash tools/build-macos-app.sh production`：退出0，/tmp/b5c2a-default.log。
+- `python3 tests/session/PackageTests.py "$PWD"`：退出0，/tmp/b5c2a-package.log。
+- `git diff --check`：提交前检查。
+
+仅 loopback、测试身份和临时文件。peer 用独立密钥但复用项目 crypto/codec，不是独立 Python 密码学 oracle；不是 Windows 实机文件互通。没有启动用户应用、读生产 Store 或向当前局域网发文件。原92源、Windows与 VERSION0.3.4 保持；用户已有三个 tests/files 改动不纳入。既有 legacy 准备态/last-card/hex 缺口仍保留，本轮未重跑完整 legacy 文件工作区，不称全通过。
+
+下一 Windows：只审本增量公开成功流、保存防覆盖、SO_REUSEADDR/单 owner 及精确 SHA 的双端 CI；无需运行客户端/传文件。在本 Issue 与对应 PR 双处回执。接收后下一 owner=macOS，B5C2B：Swift 不可变 UI/native generation、peer、transfer 绑定的附件卡片/明确保存授权/取消，远端能力与本机 listener 就绪；hex、目录/图片、12E2 替换回归、13F 最终验收随后。当前附件按钮仍关闭、不广播文件能力。未合并、关闭或发行。
+
+最终 `bash tools/check-ipmsg-core.sh` 退出0（/tmp/b5c2a-core-final.log），包含成功流后原帮手立即重绑与所有旧核心回归、原92源校验/生产测试符号隔离。`git diff --check` 退出0。正式构建与打包检查对应同一产品源码；最后只追加测试断言和交接文档。
+
+## B5C2B1 原核文件元数据到既有卡片（2026-11-30）
+
+已核 Issue71/PR72 Windows正式接收完整710cc13fda393503beec5e8cc59a9d51e105a8e4；精确CI46600567930双端/所有步骤success。下一B5C2B拆分为可审增量，本次先交事件/卡片身份合同，不称完整附件UI或文件动作接通。
+
+SessionEvent/FileCard增加不可变FileBinding（UI generation、native generation、完整peer、transfer），沿用现有卡片布局和有界100条集合。OriginalCoreTransport识别仅ready且选定peer的file_event，验证当前native运行态/代次，解析本地JSON后转既有kind11；元数据损坏则结束会话，不继续显示不确定卡片。JSON只是本地事件，不是wire。64位字段仅接受数字字符串并直接UInt64转换，不经Double；拒溢出/符号/指数/零ID，限制32KiB、名称4096UTF8字节/无NUL、state1..8、direction0..1（R1修正；原提交误写为1..2）及完成量<=total。
+
+ChatModel只接收当前contact匹配的绑定；已有卡片若native generation/peer/transfer/UI generation绑定不同（包括变回unbound），拒绝更新。legacy事件仍使用nil绑定，原legacy接口与行为保持。正式adapter尚不调用FilesEnable/FileCommand，不协商远端文件能力，附件按钮保持关闭。下一B5C2B2才接不可变动作、明确保存/取消和能力/listener就绪；本轮没有把generation-only旧命令当新核授权入口。
+
+测试在OriginalCoreIntegration增加离线合成metadata/card断言：UInt64.max、超过Double精度的total9007199254740993、中文/emoji保持，错误类型/溢出/格式/大小/旧native/peer/跨代次拒绝，以及同ID不同绑定不能改卡片、正确终态可更新。原独立Python对端继续真实Chat信任替换竞态/重试回执/重连/超时检查；新增文件卡片证据是合成事件，不声称真实native file_event到UI端到端、GUI点击或Windows实机文件互通。初次新增测试变量stale与既有信任fixture重名编译失败，已改名；最终结果见追加。
+
+只用test身份、loopback与临时fixture，未启动用户客户端/生产Store/当前LAN。原92源/Windows/版本0.3.4不变，用户三个tests/files改动未纳入。legacy完整文件基线已有准备态/last-card/hex缺口保留，不以本轮模型检查替代。
+
+下一Windows只审事件映射/64位解析、卡片绑定与legacy兼容、精确CI；在本Issue/PR双处回执，无需启动客户端/传文件。接收后owner=macOS继续B5C2B2，再hex/目录图片、12E2、13F；B4F独立Windows现场补证边界保留，不合并/关闭/发行。
+
+实际命令结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 最终退出0（/tmp/b5c2b1-integration-final.log）；`bash tools/build-macos-app.sh production`、`bash tools/check-original-core-window.sh`、`python3 tests/session/PackageTests.py "$PWD"` 均退出0（对应 /tmp/b5c2b1-default.log、window.log、package.log）；`git diff --check`通过。窗口是离线NSHostingView渲染，未运行网络transport，不是实机点击证据。
+
+`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-app.sh` 退出1（/tmp/b5c2b1-legacy-model.log）：前段Swift ModelTests、实际legacy聊天/重连和C11均PASS；随后已有用户修改的FilePeerTests在repeat-1的hex出站request读取报early EOF。保留已有hex支持缺口与失败，不删fixture、不纳入用户三项修改，也不称综合检查全通过。此轮只改Swift/本地事件，没有改legacy文件引擎或网络格式。
+
+## B5C2B1R1 真实原核方向合同修正（2026-12-01）
+
+Windows在Issue73/PR74审阅8380ef76bdbfb441e4c5a1aab456b0d40258c216发现P2并暂不接收：原MacFiles::State::event是receiving?0:1，CoreFileLane原样序列化，Swift误收1..2会把合法入站当坏metadata结束会话。精确CI46603091142虽双端成功，但原合成fixture同样写错，不是合同正确证据。本轮先回修，不进入B5C2B2。
+
+解码器按既有native合同仅接受0=incoming、1=outgoing，保留UI outgoing=(direction==1)，不更改引擎枚举/wire/ABI。合成fixture改入站0，非法2；保留精确64位/peer/代次/绑定及错误输入覆盖。
+
+新增同源跨语言回归：仅测试二进制DiscoveryPumpTests的fileEvent读取函数可把真实Facade V2 file_event JSON原文追加到测试输出。check-original-core-integration.sh先清空输出并运行完整check-ipmsg-core.sh，实际公共Offer/Save TCP测试产生JSON；再传路径给Swift集成测试，原文直接过生产OriginalFileMetadata.event及ChatModel。断言实际incoming0的pending/state2→progress/state3→saved/state5同完整绑定/17字节，实际outgoing1生成outgoing卡片。不是用decoder自身手写值产生“同源fixture”；新生成原文来自CoreFileLane/Facade的真实引擎事件。环境变量仅测试源使用，不是生产身份/能力覆盖；输出只在build下，未新增受版本控制build文件。
+
+证据范围：原核实际loopback文件测试与Swift卡片边界在同一检查链内，以JSON回放连接；不是在线adapter文件事件泵到窗口的实时端到端，也不是GUI/Windows实机文件验收。附件按钮仍关闭，尚无FilesEnable/Command UI调用/能力协商；合成图和真实边界分开。原92源/Windows/版本0.3.4不变，用户三个tests/files改动保留。已有hex/legacy综合early EOF失败未修、不报全绿。
+
+下一Windows复审R1新完整SHA及精确CI，反馈同时放本Issue/对应PR。仅审代码/CI，无需启动客户端或发文件；接收后Mac才继续B5C2B2明确动作/保存取消/能力/listener就绪，再hex/目录图片/12E2/13F，不合并/关闭/发行。实际最终命令结果见追加。
+
+最终验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5c2b1r1-integration.log），内部完整check-ipmsg-core.sh和实际Offer/Save TCP→原JSON输出、Swift回放边界、原独立Python聊天全通过。`bash tools/build-macos-app.sh production` 与 `python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5c2b1r1-default.log、/tmp/b5c2b1r1-package.log）；`git diff --check`通过。本轮未重跑已知hex失败的legacy综合文件用例，失败边界保持。
+
+## B5C2B1R2 云端执行预算收口（2026-12-01）
+
+Windows已核R1完整4fe4e9409eabb2b658c04a7e724c22b88686476f的方向P2及真实JSON→Swift/model回归修复正确、无新增源码阻塞，但Issue75/PR76整体暂不接收，需精确最终SHA双端完整CI。直接读取check-run142505607579 annotations确认“The job has exceeded the maximum execution time of 10m0s”；此前“取消原因未确证”现已查明为执行超时，arm64容量排队notice不能替代此原因。原样重跑的attempt2在本轮开始时仍进行中，不把重跑请求当收口。
+
+本增量只将ci.yml macOS job timeout-minutes从10调整20，Windows25不变，步骤/覆盖/源码/测试/依赖均不变。当前完整基线包含多次原核构建及R1新增第二次完整core运行，以保证每次新鲜真实metadata；选用足够有界预算保留这些检查，避免为了提速依赖旧产物或删覆盖。20分钟为上限，不是期望耗时；后续可独立优化重复构建，但不在本CI收口夹带测试链改写。
+
+本地只核配置差异及git diff --check，不重跑未变产品代码；R1本地全核心/真实JSON边界/原核聊天/正式包成功证据保持。实际结果由新完整SHA的云端双端CI判定，运行中/取消/单平台成功均不称全通过。用户三个tests/files改动不纳入，原92源/Windows/版本0.3.4不变。既有本地hex综合early EOF失败边界仍保留。
+
+下一Windows审本预算差异、新精确SHA及完整双端CI，在本Issue与对应PR双处回执；须结合PR76已核源码范围，不把父PR的10分钟取消当成功。仅代码/CI，无需启动客户端或发文件。接收后Mac继续B5C2B2动作/保存取消/能力/listener就绪；附件按钮仍关闭，hex/目录图片/12E2/13F与B4F补证待后续。不合并、关闭或发行。
+
+## B5C2B2A 不可变卡片动作与公开取消（2026-12-01）
+
+已独立核Issue77/PR78：Windows正式接收442eec369de24d0851f76b7f9b618f3e95f7867c，精确CI46611819190双端success。R1方向P2及R2预算收口，继续B5C2B2首个可审增量；旧PR74拒收/10分钟超时历史保留。
+
+SessionClient增加显式FileBinding动作方法，默认拒绝、绝不降级到旧generation-only接口。OriginalCoreTransport在串行io上缓存最近100条原核文件metadata（先更新缓存再emit），命令只接受当前ready/handle、UI代次、native运行态代次、选定完整peer、同transfer缓存绑定，以及有效活动状态。Save/Reject只能入站direction0/state2，Cancel限state1..3；转公开LT_ICFileCommand并保留完整uint64和UTF8路径长度，错误输出0。Stop释放handle并清事件缓存。原generation-only文件方法仍不授权新核。
+
+ChatModel新增带FileCard快照的动作，复核当前代次/同ID完整binding；ID-only不能操作bound卡片，当前状态不再pending则Save/Reject拒绝，终态/断开拒绝。LanTrans既有卡片的保存、拒绝、取消按钮传快照，NSSavePanel回调保留打开时的FileCard，不按回调时的新ID/新绑定推断授权。原引擎继续检查不覆盖/路径/请求。legacy nil绑定仍走既有接口，无新native ABI/wire格式。
+
+测试两层：synthetic BoundFileClient验证明确选定目标传完整绑定/路径，未选择无动作、同ID换native绑定后旧panel不能保存、ID-only不降级、状态/断开拒绝以及Cancel路由；真实test-only enable/publicOffer产生原核file_event→adapter缓存→model卡片，错误UI/native/peer/ID绑定均输出0拒绝且邀请保持state1，正确卡片Cancel走正式公开C API并回state6，终态重复拒绝。Python对端只认证并忽略此测试邀请，不打开TCP/不取文件；保留独立密码学聊天回归及R1真实JSON回放。
+
+本轮实际完整集成检查退出0（/tmp/b5c2b2a-integration.log，含全check-ipmsg-core与公开Offer/Save TCP/JSON/聊天及新增动作）；直接以check-macos-app.sh同编译参数重编运行legacy ModelTests退出0，链接既有build/macos-app-test/libLanTransSession.a，不声称重建/通过完整legacy文件基线。其已知用户hex early EOF/准备态/last-card缺口保持。本轮不运行已知失败的完整文件工作区，用户三项tests/files不纳入。
+
+范围：已连卡片动作与新核命令入口，生产仍不调用FilesEnable、不声明远端能力，源文件选择/图片入口不启用。只有test-only函数可本地Enable/Offer且测试归档限制loopback；正式无测试身份/端口/能力覆盖。真实Cancel证明在线原事件泵→卡片→命令，Save/Reject在本轮是模型路由/状态证据，真实新adapter正向Save/Reject及现场GUI尚待；底层公开Save字节流仍按B5C2A证据。下一B5C2B2B接能力/listener就绪、明确源文件选择的不可变会话绑定、在线保存/拒绝与重连，再hex/目录图片/12E2/13F。原92源/Windows/版本0.3.4不变，无用户客户端/生产Store/当前LAN/用户文件操作，B4F补证边界保持。
+
+下一Windows审完整新SHA的动作快照/队列状态/取消及legacy兼容、测试边界和精确CI，在本Issue和对应PR双处回执。只静态审阅/CI，无需启动客户端或传文件；接收后Mac继续B5C2B2B，不合并/关闭/发行。正式包检查结果见追加。
+
+最终 `bash tools/build-macos-app.sh production`、`bash tools/check-original-core-window.sh`、`python3 tests/session/PackageTests.py "$PWD"` 均退出0（/tmp/b5c2b2a-default.log、window.log、package.log）；`git diff --check`通过。窗口检查是无transport离线NSHostingView，不冒称实际GUI操作。legacy ModelTests实际命令：`xcrun swiftc -swift-version 5 -target arm64-apple-macosx12.0 -parse-as-library -D LANTRANS_GUI_TEST -import-objc-header tests/session/SessionTest.h macos/SessionTransport.swift macos/ImagePreview.swift macos/ChatModel.swift tests/session/ModelTests.swift build/macos-app-test/libLanTransSession.a -lc++ -framework Security -framework CoreFoundation -framework IOKit -framework ImageIO -framework CoreGraphics -framework Combine -o build/macos-app-test/model-tests`，随后 `build/macos-app-test/model-tests` 退出0。
+
+## B5C2B2B1 新适配层在线保存/拒绝与重连（2026-12-01）
+
+已核Issue79/PR80正式接收1c215b821bd27dada4cc26c2708e23dc1a5fcc43，精确CI46616409964双端及所有步骤success。继续B5C2B2B，先补在线文件证据B1，再B2接能力/listener就绪和不可变源选择；不因已有底层保存证明便直接启用按钮。
+
+新增独立Python FileOracle，复用现有协议oracle的pack/parse/签名验证和cryptography，不调用产品文件codec/crypto，不导入用户未提交的tests/files。Python生成真实签名IPDict FILE offer，接收/认证Mac真实TCP请求、核UID/command/offer/fileID/offset，按请求key/packet IV逐字节发送17字节CTR流。仅临时身份、loopback、隔离目录；临时标记文件用于两测试进程阶段同步，保存前未见明确授权标记就收到TCP则失败。
+
+Swift测试走真实已确认peer、原MessageCenter/runner、live adapter drain→metadata cache→ChatModel卡片→bound公开C API：Reject到state8；明确选择新临时目标Save到state5，落盘17字节与独立Python明文一致；第二合法offer保存到既有目标state7/error4，原内容不变且无.part。Stop/重新连接/重新确认身份后，以test-only helper重新Enable新的文件context，再从独立对端真实收存17字节；旧显示卡片及旧绑定动作不能操作新会话。
+
+只新增测试及编译隔离的testEnableFiles帮手，不改变正式产品行为/原核wire或枚举。test helper在LANTRANS_ORIGINAL_CORE_TEST内，正式仍不Enable/广播能力/启用源选择/图片按钮。test-only Enable不代表能力协商通过，也不是Windows实机或GUI保存panel点击验收。原核到model的在线Save/Reject/Cancel/重连已由此检查覆盖，源选择授权/能力/listener就绪仍明确待B5C2B2B2。首次测试helper命名pending被已有SessionEvent局部变量遮蔽而编译失败，已改waitFileOffer，最终结果见追加。
+
+已有legacy完整工作区hex early EOF/准备态/last-card和B4F现场补证边界保留，不跑/不称完整工作区全绿。用户三个tests/files修改不纳入，原92源/Windows/版本0.3.4不变；无用户客户端/生产Store/当前LAN/用户文件操作。不合并关闭发行。
+
+下一Windows仅审独立oracle/实时adapter动作、保存落盘/防覆盖/重连及测试隔离/完整精确CI，Issue及对应PR双处回执，无需启动客户端或传文件。接收后Mac做B5C2B2B2能力/listener就绪与源选择授权，后续hex/目录图片/12E2/13F。
+
+最终命令结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5c2b2b1-integration-final.log，含全核心/真实文件/JSON/原独立聊天及新增在线Save/Reject/重连）；`bash tools/build-macos-app.sh production` 与 `python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5c2b2b1-default.log、/tmp/b5c2b2b1-package.log）；`git diff --check`通过。只测临时fixture，不启动正式应用；UI布局未改，本轮未重复离线渲染或已知hex失败的完整legacy文件工作区。
+
+## B5C2B2B2 源选择快照与能力启用合同（2026-12-01）
+
+已核Issue81/PR82正式接收0a8ff178467808d308276e6e7be06ecb60c7c52f，精确CI46622744689双端/全部步骤success。继续源选择授权；能力启用涉及既有wire字段，先写明输入合同并交审，生产启用留B5C2B2B3，不将公告options直接当授权或虚报整个能力阶段完成。
+
+新增FileSourceBinding(UI generation/native generation/peer)，与具体transfer的FileBinding分开。SessionClient有显式bound offerFile入口，默认拒绝；原核client声明requiresBoundFileSource，generation-only offer不能降级。ChatModel只在当前明确文件就绪快照下捕获source，在选择返回时复核完整source/当前peer/代次/可发状态；NSOpenPanel闭包保留打开时快照。native adapter的io上再复核ready/handle、当前已Enable文件context代次、原核运行态代次和peer，最后公开LT_ICFileCommand Offer分配ID，错误清输出。Stop清context代次。legacy保持nativeGeneration0的本地快照/旧接口，旧ModelTests单独重编运行验证。
+
+本地kind13只是Swift内部就绪事件合同，携完整source才可使bound client的模型fileSupported=true；普通文字kind4(exitCode1)不再能启用原核附件，身份/peer变更、断开/结束清source。正式adapter本轮没有发送kind13，仍不调用FilesEnable，不广播文件能力或开启附件按钮。测试显式合成就绪通知绑定真实test-only Enable结果，不能称远端能力协商已通过。
+
+测试：假client验证同UI代次但native context换代后旧选择拒绝、完整source与目标路径传递、ID-only offer不降级；真实已Enable测试context，经生产offerFile→公开C API分配ID→live adapter卡片→Cancel，错误UI/native/peer源绑定输出0拒绝；重连后旧source直接到adapter也拒绝。前轮独立Python在线Save/Reject/防覆盖/重连与全核心/信任/聊天回归保持。最终命令结果见追加。
+
+### 待审的能力启用合同（下一B5C2B2B3）
+
+- 现状：CorePeerDirectory公告固定0x03c00000，密钥请求/回答为0x40500004；CoreProvidersDecodeAnswer只输出DER、丢弃capabilities。共享Discovery声明options informational，不能凭联系人行给出“文件已协商”。原Windows ipmsg.h既有FILEATTACHOPT=0x00200000、CAPFILEENCOPT=0x00040000、CAPIPDICTOPT=0x02000000，属于不同字段/能力，不能混同公钥回答的加密套件位。
+- 下一步在原核目录保留与确切peer/端点/key ticket绑定的远端能力，按已有协议做能力判断，不在Swift重新解析原始wire。未知/不匹配/能力不足不启用；本机只有LT_ICFilesEnable真正成功、同native代次/peer持有listener/context才发kind13。打开TCP失败保留文字会话，发明确不可用状态，不声称可收文件。
+- 本地公开能力/对端回答只能反映已就绪且受支持的真实功能；file lane停止、peer/端点替换、Stop/旧代次必须撤销源快照并禁用动作。仅普通文件，图片/目录不随普通文件开关自动宣称完成。现有hex request缺口需在正式双端文件验收前解决并单列测试；保留输入预算/签名/同Store pin，不绕过原授权。
+- Windows本轮除审源选择代码/精确CI，请核以上既有位与Windows真实能力路径，反馈所需能力组合/拒绝降级和listener失败边界；只静态审阅，无需客户端或用户文件。下一Mac依回执实现native readiness/生产接线，不把此设计稿当已实现。
+
+无用户客户端/生产Store/当前LAN/用户文件操作，原92源/Windows/版本0.3.4不变，用户三项tests/files不纳入。既有legacy hex early EOF/准备态/last-card与B4F补证仍保留，不称完整工作区全绿。不合并关闭发行；下一Windows在本Issue/PR双处回执后Mac做B5C2B2B3，再hex/目录图片/12E2/13F。
+
+最终验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5c2b2b2-integration.log，含全核心/真实Offer/Save/拒绝/取消/重连/源快照与原独立聊天）；`bash tools/build-macos-app.sh production`、`bash tools/check-original-core-window.sh`、`python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5c2b2b2-default.log、window.log、package.log）；`git diff --check`通过。legacy ModelTests使用既有build/macos-app-test/libLanTransSession.a，以check-macos-app.sh相同swiftc参数重编并运行退出0（/tmp/b5c2b2b2-legacy-model.log）；未重建或宣称完整legacy文件工作区通过。窗口为无transport离线渲染，未实机点击源选择。
+
+## B5C2B2B3A 原核能力观察与字段绑定（2026-12-01）
+
+已核Issue83/PR84正式接收89a7053c8a54ca0414dbb018c413f13c930308d6，精确CI46630361550双端全steps success。依Windows完整合同开始B3，先实现原核能力观察A，再B处理真实listener/Enable/撤销及UI；本增量不把字段观察当授权/本机就绪。
+
+复用ChatStore原公钥回答解析，增加可选capabilities重载，保留原两参C++方法与原校验/导入行为；新CoreProviders解码函数仅在完整回答/DER有效后输出原始uint32套件，失败cap清0。CorePeerDirectory收到真实v1 key answer后，在原offerPeer pin/端点检查成功的确切记录保留crypto mask。host options仍来自独立Discovery，绝不从其推导crypto。记录已有peer/key/address/port/ticket，另加不回绕cap_revision，crypto/有效presence变化、EXIT等推进；畸形回答/变端点/不符key清crypto，错误来源回答不覆盖。
+
+新增只读公共LT_ICGetPeerFileCapabilities：显式generation+peer68字节，48字节固定宽度快照，含原options/crypto、native generation/ticket/revision/端点及分层flags：confirmed pin/lane1、同端点online2、host附件+加密附件+IPDict组合4、现代RSA/AES256/SHA256/IPDICT_CTR8、legacy RSA/AES256/SHA256/PACKETNO_IV16。它不打开TCP、不Enable、不广播、不发UI ready，不改变原FilesEnable/Command合同；所有flags齐也不能当本机已就绪或文件授权。旧generation/未知peer失败清整个输出，C11静态验证48字节及revision偏移32，正常包验证新符号。
+
+真实报文回归扩展DiscoveryPumpTests：Windows既有参考65920006原样保留、confirmed前不置pin flag；同确认ticket/端点分开测试synthetic41d00004与完整host flags、错误来源回答无修改、40500004缺PACKETNO_IV、畸形回答撤crypto但保chat、host附件能力丢失、EXIT/重新ENTRY、端点替换清绑定，revision变化及旧generation全输出0。使用真实原收包/目录/Facade查询，不是只手写JSON。原全核心、独立Python在线文件/聊天与绑定回归保持。
+
+### Windows下一项能力向量配合（B3A-W1）
+
+仓库tests/protocol/crypto-capability-reference.txt及crypto-reference.md记录真实Windows GetCapa导出65920006；该值与现代40500004掩码交集是40100004（缺IPDICT_CTR），与legacy40900004交集完整。不能把synthetic41d00004当实际Windows回答。请Windows用已有合成keys/导出工具，核当前EngineService/消息路径在IPDict配置下实际发送的公钥回答/EC，以及现代IPDict与legacy0x60/0x62文件请求的套件位与编码，提供对应可核查fixture/命令/源码位置，说明是否在GetCapa后另OR IPDICT_CTR、配置/路径差异。不启动生产客户端、不读生产Store、不发LAN或用户文件；无需用户配合。若需新增fixture，独立Windows提交/PR关联本任务和精确SHA，反馈位置本Issue及对应PR，不混其他repo。
+
+本轮只做观察和能力失效标记，尚未以revision门控/撤销活动file context、关闭或恢复TCP，也未自动调用FilesEnable、发布kind13或启用按钮。端口冲突保文字/撤销直接旧动作/恢复快照、图片独立禁用等仍为B3B要求；不得以旧原listener占用用例冒充本能力就绪集成已测。现有hex缺口、legacy准备态/last-card/early EOF及B4F补证保留，目录图片/12E2/13F待后续。
+
+原92源/Windows/版本0.3.4不变，用户三项tests/files不纳入；只有测试身份/loopback/临时fixture，没有用户应用/生产Store/当前LAN操作。不合并关闭发行。下一Windows审新API/字段来源绑定/负向回归/精确CI并提供B3A-W1向量，在本Issue及对应PR双处回执；接收后Mac做B3B真正就绪与撤销接线。实际命令结果见追加。
+
+最终命令结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5c2b2b3a-integration.log，含全check-ipmsg-core及能力报文/在线文件/源绑定/独立聊天）；`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-chat.sh` 退出0（/tmp/b5c2b2b3a-chat.log，旧两参codec/Store/聊天路径）；`bash tools/build-macos-app.sh production` 与 `python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5c2b2b3a-default.log、package.log）；`git diff --check`通过。最后仅补confirmed前flag负向断言及整理头文件注释，按check-ipmsg-core.sh同clang++参数重新链接运行DiscoveryPumpTests退出0（/tmp/b5c2b2b3a-capabilities-final.log），未并行读写原核归档。未重跑已知hex失败的完整legacy文件工作区，不将旧聊天通过扩大为文件全绿。
+
+## B5C2B2B3AR1 自然离线能力修订号P2（2026-12-01）
+
+Windows在Issue85/PR86审完整2db7b3fac358ae89639d8b525d2478ce4818a3d8暂不接收：LT_DTick自然45秒离线只清online、未推进cap_revision，不能给下一就绪/撤销层提供一致失效版本。本轮先修P2，不进入B3B。旧CI46637392579交接时仍运行，不称父提交已验收。
+
+CorePeerDirectory::tick在生产Discovery在线状态确实变化的原分支，按该contact的peer调用现有updateCapabilities(peer,nil)，推进revision并沿用不可回绕处理；保留crypto/ticket/host选项。只有状态变化推进，读取和同状态重复tick不任意加版本；EXIT的已有分支保持。
+
+PresenceTests沿用既有TimedDirectory测试时钟和真实生产routePacket/Directory/Discovery状态：测试providers/独立临时Store、真实ENTRY及有效41d00004公钥回答/确认pin形成flags31观察；无EXIT/新报文，last_seen=1，time45000仍在线且revision不变，time45001自然离线，online清零/revision增加而ticket/crypto/options保持；重复读取及time45002 tick版本稳定，time45003 ENTRY恢复全观察且revision再次增加。无需等待45秒或实体LAN，不增加生产身份/时钟覆盖。
+
+### B3A-W1状态与后续策略修正
+
+Windows反馈为STATIC_ONLY：尚未运行导出工具或新增向量/提交，不能称W1完成。静态核GetCapa和v1公钥回答/签名EC保留65920006，未见本机cap额外OR现代CTR；现代envelope EF固定含CTR与声明EC是不同字段。Windows普通文件实际路径多为legacy0x62，0x60用于对应模式，body套件AES256|PACKETNO_IV，envelope41900004/base64或40900004/hex。故B3A的现代flag8仅表示声明中该位存在，缺它不能反推Windows不支持现代格式，也不能把全部flags31作为最终双端就绪政策。下一B3B必须依据真实路径/向量确定，不要求错误套件使真实Windows永久不就绪、不以synthetic41d00004冒充Windows声明、不回退无认证明文/SHA1；hex缺口仍须真实修复。
+
+Windows下一步复审新完整SHA/精确CI及自然超时回归，在本Issue/对应PR双处回执。W1另请用已有合成keys/导出路径补实际回答EC及0x60/0x62两种编码fixture，反馈可核命令/源码位置/独立PR，仍不启动生产客户端/读Store/发LAN或用户文件，无需用户配合。接收及字段证据明确后owner=Mac做B3B真实Enable/listener/修订号门控与撤销、失败保文字/恢复、图片独立禁用，再hex/目录图片/12E2/13F。
+
+原92源/Windows/版本0.3.4不变，用户三项tests/files改动不纳入；既有legacy hex/准备态last-card/early EOF和B4F补证边界保持。仅test身份/隔离Store/loopback或内存路由；正式不Enable、不广播能力、不发kind13或开按钮，不合并关闭发行。实际最终命令结果见追加。
+
+最终命令结果：`bash tools/check-ipmsg-core.sh` 退出0（/tmp/b5c2b2b3ar1-core.log）；`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5c2b2b3ar1-integration.log，含全核心/新增确定性超时及原在线文件/源绑定/独立聊天）；`bash tools/build-macos-app.sh production` 与 `python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5c2b2b3ar1-default.log、package.log）；`git diff --check`通过。只修离线状态分支/测试，未重跑已知hex失败的完整legacy文件工作区，未声称其通过；未新增Windows向量。
+
+## B5C2B2B3AR2 离线窗口检查有界诊断（2026-12-01）
+
+Windows已核R1完整c47bc4183ac7cfa3ce5060434decf55f4840c5de自然离线P2源码修复，但CI46640335351最终cancelled：Windows全steps成功，macOS在离线window步骤耗尽20分钟。直接读取check-run142617504008 annotations确认20m0s执行超时；job时间显示该步骤11:52:56开始后未完成，旧脚本同时包含swiftc与渲染binary、无阶段输出，不能据此断言卡在编译还是AppKit/布局/绘图，也不能说后续集成/综合检查成功。
+
+本增量不再提高总job预算（仍20分钟）。新增POSIX run-check-stage.py：命令argv直接执行、独立session/process group，日志立即输出stage/deadline/elapsed；compile180秒、render60秒，超时124，原非零退出码保留。失败、超时及TERM/INT取消清理本次自建进程组，先TERM等最多3秒再KILL并回收直接子进程；清理期间屏蔽二次TERM/INT，不扫描/终止其他应用或runner。普通失败也清残留子进程。window步骤另有6分钟CI上限，保留完整编译和真实NSHostingView/位图/PNG验证。
+
+WindowRender加标准错误即时阶段日志：app-init/app-ready、icon-load、activation-policy、fixture-model、hosting-view、window-create、layout、bitmap-allocation、cache-display、png-encode/write、cleanup/complete。输出仍为真实窗口PNG，运行前只移除build/ipmsg-core/window.png旧生成物，避免失败时复用旧图；不生成替代图片或跳过布局。fixture明确设置window不自动release、清contentView/close及model.shutdown，仍不实例化网络transport或生产Store。
+
+新增CheckStageTests合成子进程：成功输出/退出0、退出7保持、失败父进程遗留子进程的清理、忽略TERM的父子进程超时124及取消143，验证无仍运行fixture进程（僵尸视为已终止）；每例有外层时间界限。测试只在检查自身临时目录/自有process group，不用pkill/宽泛PID扫描。window脚本每次执行这些检查后再编译/渲染，未删旧模型断言/图像输出。
+
+本地 `python3 tests/session/CheckStageTests.py` 初版退出0；完善普通失败子进程清理后，最终 `bash tools/check-original-core-window.sh` 退出0（/tmp/b3ar2-window-final.log），完整新fixtures均通过，compile1.6秒/render0.7秒。`bash -n tools/check-original-core-window.sh`、`git diff --check`通过；检查新PNG签名/IHDR为2080x1440、196115字节。旧版记录 /tmp/b3ar2-window.log 亦退出0，不将旧版结果冒充最终版。本轮没有本地复现云端卡住，根因仍待新云端日志确认；本增量保证卡住及时失败/定位，不把本地成功当新head云端收口。
+
+只改检查工具、fixture、workflow与文档，产品/原核P2源码/Windows/原92源/版本0.3.4不变；本地未重跑未变产品全套，新完整SHA云端须跑全部。用户三项tests/files不纳入，legacy hex/准备态last-card/early EOF和B4F补证保持。无用户客户端/生产Store/LAN/用户文件操作；正式附件仍关闭。
+
+下一Windows审有界runner/自有进程清理、阶段日志、实际渲染覆盖及新精确SHA完整CI，在本Issue与对应PR双处回执；失败按新stage反馈，不能仅将总预算再次增加。W1仍STATIC_ONLY/实际Windows合成向量待独立提交，EF/EC字段分层不改。CI及R1范围接收且字段证据明确后Mac再B3B实际就绪/Enable/旧动作撤销/图片隔离，再hex/目录图片/12E2/13F。无需启动客户端或用户配合，不合并关闭发行。
+
+最终复核：补充NaN/Infinity/0/负deadline在启动前拒绝的用例后，`bash tools/check-original-core-window.sh` 再次退出0（/tmp/b3ar2-window-verified.log，含最终runner fixtures、compile1.6秒/render0.7秒及真实PNG），`git diff --check`通过。此为有界检查/诊断收口的本地证据；新head完整云端结果仍须另核，不标CI成功或R1正式接收。
+
+## B5H1 既有legacy hex请求兼容收口（2026-12-01）
+
+已核PR90/Issue89正式接收4c7a3de460220abb888f839d19055110133ccef8：能力观察/自然离线P2/有界窗口诊断在该head收口，精确CI46647713145双端全steps成功。B3B仍依赖Windows W1真实向量（当前STATIC_ONLY），为继续推进，提前处理计划内独立hex缺口，编号13E2B5H1；不替代W1/B3B验收，不开启正式附件。
+
+MacFiles::parseLegacyRequest原只接受41900004/base64，现接受既有Windows40900004/hex。复用已有number(hex)严格解析每个字节对，输入非空/偶数/至多2048字符；分派仅按精确419或409值，后续wrapped/signature256字节、CBC ciphertext非空/16字节对齐/<=1024、同UID/端点/pin、RSA2048 unwrap、AES256-CBC packet IV、SHA256/NUL、授权grant和连续CTR文件体全保持。没有增加协议/算法或NOENC/SHA1/plaintext回退，现代IPDict路径不变；同时覆盖大写hex0x60与小写hex0x62。
+
+新增受版本控制的独立Python OriginalCoreLegacyFileOracle，复用既有测试oracle的pack/parse/cryptography primitives，不用产品crypto/codec或未提交tests/files。真实live adapter源选择/公开Offer发原核FILE，对端构造legacy CBC请求，认证后读连续CTR（0x62含加密header、0x60直接body）。base64/hex ×0x60/0x62 ×0/900字节JSON命名fixture共8组逐字节一致，native state4/completed正确，消耗后重放无字节。hex0x62/900另测odd/非hex/错误RSA长度/超大cipher/不支持suite/编码标签混淆/签名/身份8类拒绝无源码字节，随后正确请求仍成功。此独立Python证据不等于W1真实Windows导出fixture。
+
+验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh` 退出0（/tmp/b5hex-integration.log，内含全核心、8组真实原核legacy矩阵、负向及已有在线保存/拒绝/取消/重连/源绑定/独立聊天）。`bash tools/build-macos-app.sh test` 退出0（/tmp/b5hex-legacy-build.log）。基于当前工作区用户三项既有fixture改动，`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-macos-files.sh` 和同前缀`bash tools/check-macos-images.sh` 均退出0（/tmp/b5hex-files.log、images.log），20交替/双向0/17/65537/64MiB、0x60/62/base64/hex、授权拒绝/目标不覆盖/取消超时重连及PNG/JPEG/GIF/BMP字节/预览检查通过。此前明确的hex early EOF本轮不再复现；历史last-card/初始准备态偶发问题未作为已修复，不因本轮通过宣称长期稳定。
+
+`bash tools/build-macos-app.sh production` 与 `python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b5hex-default.log、package.log）；git diff --check通过。工作区三文件tests/files/FileIntegration.swift、FilePeerTests.py、ImagePeerTests.py完整保留，不stage/不改写/不纳入PR；本地工作区测试结果与新增可在干净CI复现的独立矩阵分开报告。没有把未提交fixture称作本PR的云端覆盖。
+
+只改复用MacFiles公共解析分派及原核独立测试，原92源/Windows/版本0.3.4不变；无用户客户端/生产Store/当前LAN/用户文件操作。旧图片回归通过不等于新原核Swift图片入口已启用或目录/Windows实机已验收，正式附件按钮仍关闭；B4F现场补证保持。
+
+下一Windows审H1精确suite/编码边界、复用认证/授权不降级、独立矩阵与工作区测试证据边界、精确SHA双端CI，在本Issue/对应PR双处回执。仅静态/合成，不需启动生产客户端或用户配合。W1实际能力/回答EC/legacy请求向量仍独立待Windows提交关联Issue85，不以本Pythonoracle冒充完成；字段证据明确且接收后Mac继续B3B真listener/Enable/revision门控撤销与恢复/图片隔离，再目录图片/12E2/13F。不合并关闭发行。
+
+## B5C2B2B3B1 已审向量整合与图片发送门控（2026-12-01）
+
+H1/PR92完整a0ea13025174ef2e7b90128be3b7b3a4e6f4bc58已获Windows正式接收，精确CI46653490300双端全steps success。Windows W1/PR93完整874ed18703b43d7636d33a4ec34e3f42ddb3b948（base4c7a3de460220abb888f839d19055110133ccef8）六文件经Mac静态/独立验证及精确CI46654542231双端全steps success，已在Issue85/PR93正式接收合成范围，W1不再STATIC_ONLY。
+
+Mac实际审阅：fetch pull/93/head到独立remote ref，不覆盖工作区；git diff --check原base..SHA退出0。按精确SHA导出四个Python/fixture/TEST keys文件至隔离临时目录，build/crypto-python/bin/python运行verify_file_capabilities.py退出0（/tmp/lantrans-w1-mac-verification.log）；独立核fixture SHA256 7d60ca68c86f9ab7cbf0266a41fdeb854ef74e70d732c2c6925226b015b9bd36。核公钥格式/EC65920006与EF00500004、RSA/CTR签名和四legacy0x60/62/base64/hex的RSA/CBC/PKCS7/SHA256/body。未在Mac运行Windows编码器，不冒称实机/生产配置或会Send的公钥handler已验证。后续不能要求EC含CTR或flags31，须分离真实声明与实际请求路径。
+
+在H1上cherry-pick已审Windows六文件，依赖提交62fff88001d83459ab111b8528801268f04285cc；逐文件Git blob与原874ed187...完全相同，未混入旧Windows工作区修改，也未合并/关闭任何PR。原H1与W1固定/新生成向量将在本新head同一CI基线验证。
+
+本B3B首增量落实Windows要求的图片发送独立门控：SessionClient supportsImageSend独立于普通文件，默认true保持既有legacy，原核transport明确false；ChatModel.canOfferImage与直接sendImage入口都检查该能力；图片按钮用独立条件，普通文件可用时页脚不宣称50MiB图片功能。普通文件offer/保存不改。原核集成在真实已Enable测试context+合成kind13普通文件ready后，断言canOfferFile=true但canOfferImage=false，直接调用sendImage不占fileSubmitting/不建preview，随后正常文件Offer/Cancel及8组合/Save/Reject/重连均保持。
+
+只控制图片发送入口，不把旧图片回归或这个gate当新原核图片迁移/完整图片接收意图/目录已完成。正式kind13仍未自动发布，真实listener/Enable/revision/context失效撤销/端口冲突保文字及恢复仍待B3B2，当前附件按钮继续关闭。
+
+验证：整合后`build/crypto-python/bin/python tests/protocol/verify_file_capabilities.py tests/protocol/file-capability-reference.txt`退出0；`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b1-integration.log，含全核心/新门控/H1独立矩阵及在线文件/源绑定/聊天）；同前缀`bash tools/check-macos-images.sh`退出0（/tmp/b3b1-images.log，当前工作区legacy模型/图片字节/预览，未提交fixture不冒称云端覆盖）；`bash tools/build-macos-app.sh production`退出0（/tmp/b3b1-default.log），其余最终结果见追加。没有在Mac重跑Windows生成器，新head完整CI须另核。
+
+用户三项tests/files已有改动保持/不stage；原92源/Windows生产源码/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。H1本轮已收口hex，但历史准备态/last-card偶发与B4F现场补证仍保留；目录/图片迁移、12E2/13F未完成。
+
+下一Windows审本新head媒体门控与六文件已审依赖的集成、精确CI，在本Issue及对应PR双处回执；无需启动生产客户端或用户配合。接收后owner=Mac做B3B2真就绪与撤销，不再要求Windows重新从零生成已完成W1。不合并关闭发行。
+
+最终 `bash tools/check-original-core-window.sh` 退出0（/tmp/b3b1-window.log，含有界runner测试、实际SwiftUI/PNG渲染）；`python3 tests/session/PackageTests.py "$PWD"` 退出0（/tmp/b3b1-package.log）；`git diff --check`通过。新head CI待结果，不借W1/H1父提交成功替代组合head验证，未实际启用生产附件。
+
+
+## B5C2B2B3B2A 原核文件就绪上下文（2026-12-01）
+
+已拉取PR95 Windows正式接收回执（完整911e5d5bd867cd09da94ccb3cbb4629911e285c7），独立核精确CI46659414992 Windows/macOS均success。接收范围B3B1媒体门控/W1集成，不再等待或重做W1。本轮在该head上建立codex/task-013e2b5c2b2b3b2a-file-context。
+
+新增48字节LT_ICFileContext与FilesPrepare/FileCommandInContext。原TCP bind成功、confirmed/online/host组合/legacy40900004子集满足且actor复核ticket/revision后签发不复用context；不要求EC含CTR，实际Windows65920006可就绪。重复Prepare稳定，冲突失败保UDP/Chat。命令在actor内同事务检查context/ticket/revision；raw API不能降级checked lane。cap revision变化（含自然offline）同步撤回借出文件packet并停止/加入runner；Facade下次Prepare关闭其借用fd、允许重绑新context。新增本地file_event.context十进制字符串，不改on-wire。旧卡事件/入向ID同generation复用仍须下一Swift分支按context处理，当前没有生产自动Prepare/kind13/UI附件启用。
+
+测试已提交：DiscoveryPumpTests真实loopback端口占用/释放/Windows无CTR声明Ready/重复Prepare/Offer Cancel/context事件/raw降级拒绝/能力丢失即拒旧命令/同generation恢复新context/旧Offer Save Cancel Reject/ticket revision错误/EXIT/Stop；后续既有文字密文重试回执、最大正文和文件流程继续通过。PresenceTests确定性45000/45001ms自然离线建立真实checked lane、借出FILE，失效后旧发送回调不执行、context/命令均拒绝；不等待45秒或修改生产时钟。C11尺寸/offset与生产包符号验证新增API。
+
+实际命令：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`最终退出0（/tmp/b3b2a-integration.log，包含完整核心与独立Python/Swift聊天、在线Save/Reject/Cancel/重连及H1八组合）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2a-window.log，离线实际SwiftUI渲染及有界runner）；`bash tools/build-macos-app.sh production`、`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2a-default.log、package.log）。`git diff --check`通过。开发中新增测试出现变量同名编译错误、NSString误用NSNumber方法及借用listener遗漏O_NONBLOCK，均已在测试中修正，最终完整核心/集成通过；没有修改产品网络/认证去绕开失败。
+
+保留且不stage用户原有tests/files/FileIntegration.swift、FilePeerTests.py、ImagePeerTests.py，新增可复现测试不依赖它们；本轮未重复legacy图片/文件工作区回归，也不将其视为新head CI证据。原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。历史准备态/last-card偶发与B4F现场补证仍保留。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2A::WINDOWS-REVIEW。完整发布SHA/Issue/PR/精确CI在GitHub双处回执。Windows审原核C ABI、actor原子检查与撤销/借用fd顺序、实际EC分层、合成测试及精确head双端全steps；当前无用户/生产客户端操作要求。接收后Mac做B3B2B Swift真实Ready/context source+card绑定、自动轮询撤销及旧事件过滤，处理同generation新context的incoming ID重复，保持图片独立禁用。再目录/图片/实机文件/12E2/13F；不合并关闭发行。
+
+
+## B5C2B2B3B2B1 Swift context身份（2026-12-01）
+
+拉取PR97正式接收回执，完整baf3dcfdd3aa2fe676f8f1cd3ace435feed2bb92，精确CI46668939380 completed/success双端。按Windows要求继续B3B2B，首增量先落实Swift context身份，见reviews/task-013e2b5c2b2b3b2b1-ui-context.md。
+
+FileBinding/FileSourceBinding增加默认0的UInt64 context；decoder显式expectedContext路径严格核非零十进制精确匹配。模型非零context拒旧/无绑定事件，换context或撤销清旧卡/preview/submitting，旧panel/source及旧动作completion不作用新context。保留未checked原路径；当前生产adapter没有自动Prepare或使用expectedContext，正式附件仍关闭。
+
+实际命令`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b1-integration.log），包括全核心、新模型同generation同transfer换context/旧排队事件/旧panel与source拒绝/新Reject/撤销、精确UInt64解码及既有live文件/聊天/H1矩阵；新上下文测试是确定性模型主队列序列，非live跨io/main的自动撤销验收。`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b1-window.log），`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b1-default.log、package.log），diff --check通过。用户三项tests/files不动不stage，版本0.3.4/原92源/Windows保持。无生产客户端/Store/LAN/用户文件操作。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B1::WINDOWS-REVIEW，新完整SHA与Issue/PR见双处发布回执。Windows审模型/decoder身份与兼容边界及新head双端CI，无用户操作。接收后Mac做B3B2B2实际自动Prepare、真实kind13、io持有snapshot且动作走FileCommandInContext、旧原核事件过滤和真实跨io/main撤销回归，再目录图片/实机文件/12E2/13F。不以B1冒称完整B3B2B，历史准备态/last-card及B4F现场补证保持，不合并关闭发行。
+
+
+## B5C2B2B3B2B2 自动就绪与checked命令（2026-12-01）
+
+已拉PR99 Windows正式接收（完整04de68a9941a7fe30b89b9c98d2868f670f30004），精确CI46673928031双端success。新分支codex/task-013e2b5c2b2b3b2b2-auto-ready在该base继续。
+
+OriginalCoreTransport的io持真实LT_ICFileContext，100ms轮询、每文件事件/动作前调用FilesPrepare，非零Ready才发布真实kind13；失效nil撤销并清cache。事件context与当前snapshot不符直接丢弃；生产显式expectedContext解码，四动作统一FileCommandInContext。native再核ticket/revision避免刷新后竞争。context0旧decoder/raw命令/filesGeneration兼容仅测试编译路径，production无降级入口。图片supportsImageSend保持false，未做能力广告/目录图片迁移。
+
+新增独立Python真实TCP同端口占用，测试检查Prepare BUSY=7而非仅未就绪，释放后自动Ready，EC65920006无CTR声明正确；实际checked Offer后撤销host位，主队列不交付通知时io同步观察native context清零，旧直接Cancel拒绝；主队列撤销清卡，恢复同native generation新context，旧source/panel/直接Offer拒绝、新Offer/Cancel成功。之前确定性同transfer复用模型用例仍在；旧在线Save/Reject/重连/H1矩阵仍走TEST raw上下文，不能冒称checked入向新覆盖。
+
+开发测试曾因旧连接TIME_WAIT导致争用fixture自身bind失败，为contender设置SO_REUSEADDR（仍实际独占listen）；恢复期间oracle旧回答覆盖新声明导致Ready超时，修正checked阶段回答保持65920006。没有改变产品能力门控去绕过测试。最终实际命令/结果见发布回执及下文追加。无生产Store/客户端/LAN/用户文件操作，用户三项tests/files保持不stage，原92源/Windows/版本0.3.4不动。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B2::WINDOWS-REVIEW，完整SHA/Issue/PR/新精确CI见双处发布。Windows审生产/TEST隔离、事件与Ready FIFO、context过滤和checked命令，完整head双端CI；无需用户操作。接收后Mac B3B2B3 checked入向Save/Reject、真实同generation入向ID复用、旧排队事件与completion竞争扩大回归、冲突期间文字完整回执，再目录图片/实机文件/12E2/13F。历史准备态/last-card与B4F现场补证保持。不合并关闭发行。
+
+最终验证：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b2-final.log，完整核心+Swift/Python，包括BUSY=7与上述checked恢复）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b2-window.log）；`bash tools/build-macos-app.sh production`退出0（/tmp/b3b2b2-default.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/b3b2b2-package.log，新增testCheckedContext/testFilePrepareError生产符号缺席检查）；diff --check通过。新head云端CI待另核，不借PR99替代。
+
+
+## B5C2B2B3B2B3 checked入向及竞争窗口（2026-12-01）
+
+已拉PR101最终接收，完整22dd254375114bc62a0e0b42ff08277d701f8ed3；精确CI46678768090双端全steps成功。按交接继续B3B2B3。
+
+本轮补真实checked Reject/Save、同native generation换context入向ID复用、原核旧已排队file_event及晚到失败completion，另在真实TCP BUSY7期间发完整文字并等实际回执。独立FileOracle扩四stage，两个checked保存仍核真实signed请求/UID/packet/offset并连续CTR逐字节返回，Swift核17字节；要求总四保存/八stage。旧raw与新checked计数范围明确。详见reviews/task-013e2b5c2b2b3b2b3-checked-receive.md。
+
+仅TEST可暂停adapter drain（native继续）及延迟已产生的真实completion。helper读Facade head确认真实旧context但不pop file_event，失效再恢复新context后由实际drain过滤；新context首incoming与旧context首incoming ID相等，context不同，旧panel及直接Save拒绝，新卡Save成功。旧context超长path Save实际返回ARGUMENT，其失败completion与其它回调暂存，新context新Offer submitting时释放，不能清提交或写旧错误，再drain完成Offer/Cancel。生产completion只提取等价main.async调度方法，TEST控制/存储均条件编译且包符号验证缺席。
+
+开发首轮用例在暂存所有回调后又等待其中旧direct action完成导致超时，修正测试顺序为先确认回调暂存、跨context切换后统一释放验证；未修改产品授权/网络逻辑规避失败。实际最终命令结果下文追加/发布回执。用户三项tests/files保留不stage，原92源/Windows产品/版本0.3.4保持，无生产Store/用户客户端/当前LAN/用户文件操作。
+
+交接Tinkerzyx/Lan_Trans::13E2B5C2B2B3B2B3::WINDOWS-REVIEW，完整SHA/Issue/PR与新CI在GitHub双处回执。Windows审live证据范围/独立oracle/原核不pop排队事件/真实ID复用/晚到失败/TEST生产隔离及精确head双端全steps，无用户操作，不合并关闭发行。接收后Mac继续B5D1目录迁移：先核既有可复用接口及Windows on-wire用例，落实最小目录接入；之后目录图片/实机文件/12E2/13F，B4F补证和历史准备态/last-card偶发保持，不冒称根因解决。
+
+最终命令：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b3b2b3-final.log，全核心与扩展live checked测试、四保存八stage、冲突文字回执/H1矩阵/聊天）；`bash tools/check-original-core-window.sh`退出0（/tmp/b3b2b3-window.log）；`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b3b2b3-default.log、package.log，新增四TEST helper符号缺席检查）。diff --check通过，新head云端结果另核。
+
+
+## B5D1 原目录模块复用核验（2026-12-01）
+
+已拉PR103正式接收：完整cf347f15d81adbb4bcb67b64d4ec834f998dcd1e，精确CI46684546454双端全steps成功。进入codex/task-013e2b5d1-directory-reuse。
+
+核原Mac MessageCenter.sendDirectory/sendFileHeader/sendFileData与parseAttachmentBuffer、download:dir及RecvFile.openHandle，Windows MakeDirHeader/SendDirFile/DecodeDirEntry/RecvDirFile，现MacFiles仅regular1、FileWire strict单文件及现offer参考边界。原目录sender/formatter/parser可复用；旧明文download/openHandle删除同名目标不接现生产入口。D1审阅文档给出D1W真实Windows header导出、D2接收、D3发送、D4互测的具体owner/范围；不另造ZIP/私有协议，不把0x62普通文件矩阵当目录完成。
+
+新增DirectoryReuseTests.mm实际调用原sendDirectory向AF_UNIX socketpair输出临时中文树，使用原parser解析实际记录，核目录/返回/空目录/空文件/17字节内容与UTF8，另核原parser4GiB+1与冒号映射。Windows字段形状仅明确构造source-shape示例，不冒称Windows实际运行导出。未调用原RecvFile.openHandle或生产网络/Store/GUI，原92源未改。
+
+实际`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d1-core.log，含新测试/完整core）；`git diff --check`通过。无生产实现/UI改动，未为此重复生产app或Swift集成检查；新head CI须另核。用户三项tests/files保持不stage，Windows产品/版本0.3.4不变。
+
+交接Tinkerzyx/Lan_Trans::13E2B5D1::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows先审D1及精确CI，在Issue/PR双处回执；接收后owner=Windows执行D1W（Tinkerzyx/Lan_Trans::13E2B5D1W::WINDOWS-EXPORT），独立分支PR关联本Issue，导出实际原目录formatter+原decoder合成header向量及生成命令、完整SHA/范围。无需生产客户端/用户目录/用户操作，不重复W1。Mac接收字段后D2接目录接收，后续D3/D4、图片/实体/12E2/13F；B4F与历史准备态/last-card保留，不合并关闭发行。
+
+## Windows D1W 实际目录头向量（2026-12-02）
+标识Tinkerzyx/Lan_Trans::13E2B5D1W::WINDOWS-EXPORT，Issue104，完整base 214e83d7cb427658060fdab037240479ace6ec09（D1已正式接收，精确CI46690587958双端全部steps成功）。独立分支codex/task-013e2b5d1w-windows-directory-vectors，完整head/PR/新CI见发布回执。
+实际链接原MakeDirHeader并调用原TRecvDlg::DecodeDirEntry，新增8个header-only场景及单独17字节body说明，核原生成字节/原解析/独立Python。未运行SendDirFile树流，4GiB+1仅元数据，不创建用户目录或大文件。
+实际PowerShell7命令 & ./tests/export-crypto.ps1 -Python python 退出0，包含固定/新生成目录头和既有密码学/负向/offer/W1回归；另directory-generate、directory-verify及python verify_directory_headers.py各退出0。git diff --check通过。fixture SHA256 084ff9f2c35b1b219b612c33fcefbbca0bc754ec93f5e1357d07def4cff52543。说明见reviews/task-013e2b5d1w-windows-directory-vectors.md。
+无本地测试失败残留，本提交云端CI待另核；Mac审实际入口/范围/fixture及精确CI后接收并继续D2接收，随后D3发送/D4互测。未改生产协议/原92源/版本，不启动客户端/生产Store/LAN/用户文件，不合并关闭发行。
+
+
+## B5D2A 原目录parser有界头部（2026-12-01）
+
+已拉D1正式接收（214e83d7cb427658060fdab037240479ace6ec09，CI46690587958成功），Windows D1W PR106完整86843fd2d310ef47dc9d61b161c92d65214a0ce4交付七文件。Mac静态核实际MakeDirHeader/原DecodeDirEntry/header-only CLI，独立Python固定fixture退出0，SHA256 084ff9f2c35b1b219b612c33fcefbbca0bc754ec93f5e1357d07def4cff52543相符。Issue104/PR106已发STATIC_PASS/CI_PENDING，不在Mac冒称运行Windows生成器或真实树流。
+
+常规fetch卡住，停止本次已定位fetch进程，contents API隔离导出七文件，GitData commit/tree元数据+七blob临时index重建，tree及commit精确相等后建remote ref；diff --check通过。新codex/task-013e2b5d2a-directory-header直接基于86843fd，保留完整Windows依赖及原用户三项工作区改动。
+
+新增LT_ICDirectoryHeaderRead和288字节固定宽度结果，纯本地原MessageCenter.parseAttachmentBuffer封装，先strict字节长度/UTF8/数字/类型/名称/时间边界guard，原解析结果核类型/size/name再一次填结果，失败全零；不调用旧openHandle，不改wire或放宽旧FileWire regular接口，不启目录。时间按原parser uint32，size完整UInt64。DirectoryReuseTests对原Mac实际IPC头+八个Windows实际header、逐截断清零及负向做测试；C11尺寸/offset和生产符号检查接线。详见reviews/task-013e2b5d2a-directory-header.md。
+
+当前先`bash tools/check-ipmsg-core.sh`退出0（/tmp/b5d2a-core.log），最终全套及新CI另记。用户tests/files三项不stage、原92源/Windows生产/版本0.3.4不动，无生产Store/用户客户端/当前LAN/用户文件操作。交接Tinkerzyx/Lan_Trans::13E2B5D2A::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执；Windows审C ABI/原parser复用边界及精确CI，双处反馈，无用户操作。接收后Mac D2B接目录流状态/文件body和不覆盖保存，再D3/D4、图片/实体/12E2/13F。B4F与历史偶发问题保留，不合并关闭发行。
+
+最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2a-final.log，全core、新header与已审checked入向/竞争/H1/聊天）；`bash tools/build-macos-app.sh production`、`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2a-default.log、package.log），diff --check通过。未改SwiftUI布局，不额外重复离线window；新head CI另核。
+
+
+## B5D2B 逐段目录流状态（2026-12-01）
+
+已拉Windows D2A/PR108正式接收，完整3cc30d96843dde7b8cfab2ee93cddd003eec74c0，CI46696430886双端全steps成功。D1W/PR106正式Mac接收已发Issue104/PR106（17:05 UTC），CI46694210354全steps成功，不再缺交接。新分支codex/task-013e2b5d2b-directory-stream。
+
+新增内部CoreDirectoryStream以原有header C入口为唯一解析器：增量header/body、根名/目录栈/同层规范化名碰撞、root return与finish、32层/4096条目/64GiB声明总body、64KiB单feed/8192header上限、取消/EOF/终态；Body仅借用输入不缓存。为后续线程接入，把pure LT_ICDirectoryHeaderRead由coreQueue调度改为调用线程局部pool/异常边界，实例对象独立，不涉及Facade/Store，8线程256解析回归。该改动未改C ABI/guard或原parser语义。
+
+DirectoryReuseTests将实际Mac原sendDirectory IPC树按多种段宽送入新Stream并核body；DirectoryStreamTests对Windows实际header拼合的明确合成树（非原SendDirFile树流）核每个提前EOF/边界/预算/取消/超限/body不重解析，64GiB只测声明与1字节消费无大文件。首轮check-ipmsg-core.sh退出0（/tmp/b5d2b-core.log），最终完整检查下文追加。无目录落盘/网络/checked或UI目录激活，下一D2C保存层、D2D实际checked接收，再D3/D4。
+
+交接Tinkerzyx/Lan_Trans::13E2B5D2B::WINDOWS-REVIEW，完整SHA/Issue/PR见发布回执。Windows核状态/finish/线程边界与证据范围、精确head双端全steps，Issue/PR双处回执。用户三项tests/files不stage、原92源/Windows产品/版本0.3.4保持，无生产Store/用户客户端/当前LAN/用户文件操作，不重复D1W。B4F/图片/12E2/13F及历史准备态/last-card保持，不合并关闭发行。
+
+最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/b5d2b-final.log，含原Mac真实流分段/合成Windows头树/并发parser及已有checked/H1/聊天）；`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`均退出0（/tmp/b5d2b-default.log、package.log）；diff --check通过。未改SwiftUI布局不重复离线window，精确新head CI另核。
+
+
+## 执行规则变更：按D大分支集中验收（2026-12-01）
+
+用户明确同意并要求“D完全完成了去双端验证，有问题再修，而不是D1 D2都来一遍”。本条覆盖此前各小任务的“等待Windows最终接收后继续”推进门槛。D2B后直接做D2C/D2D、D3、D4中的本机可执行工作，本地适当检查通过即继续；仅遇真正Windows材料/实现/实机依赖才单独交接。不得因中间CI pending或缺小步最终回执停工，不再每个小步建一套Issue/PR验收。
+
+CI改为main push/手动运行仍全量，PR只有ci:full标签才执行双端job。整个D收口时更新汇总PR、附最终完整SHA与本地证据/限制，再加ci:full，集中Windows审阅+双端CI；修复后验证最终SHA。既有小步PR保留历史，不自动合并关闭发行。用户原三项tests/files改动继续不动不stage。该策略变更是流程/文档修改，不加版本。
+
+
+## D连续开发：D2C/D2D本地通过（2026-12-01，PR110汇总）
+
+按用户“大分支集中验收”继续，不等D2B小步回执。新增CoreDirectorySink，复用从MacFiles原目录parent walk/pathParts抽出的MacFilePaths.h，普通文件保持相同descriptor-relative语义；临时0700目录/0600文件、逐段fsync、root身份核对、RENAME_EXCL原子不覆盖提交，失败/取消/destructor清理自有staging。DirectorySinkTests实际临时树按1/7/65536段宽，空目录/空文件/17字节、目标创建竞争、已有目标与symlink、提前EOF/取消/尾字节/清理通过。无生产Store/用户文件操作。
+
+D2D接MacFiles原核编译分支LANTRANS_ORIGINAL_DIRECTORY（仅原核构建定义，legacy不启目录）：FA2入向，0x62已认证请求及连续CTR流接Sink，EOF finish才提交；context停止/取消reset释放sink清理。进度总字节随directory header声明增长，模型更新total，card记录directory并显示保存文件夹。目录offer的size不当body总量。图片仍独立禁用。
+
+定向实际命令：build-ipmsg-core.sh重建退出0（/tmp/d-directory-build.log）；xcrun clang++按check-ipmsg-core.sh新增命令编译DirectorySinkTests并运行退出0；手动按check-original-core-integration.sh的swiftc命令编译ui-integration后，LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d-directory-live.log）。新增独立DirectoryOracle复用FileOracle实际signed/encrypted offer和Windows实际header组成的明确合成树，核0x62真实请求/CTR/17字节/动态进度、EOF截断/取消/context撤销清理/恢复及已有目录不覆盖；不是Windows SendDirFile实际树流。原单文件/checked/H1/聊天流程也通过。D3发送和D4实际双向仍待完成，不加ci:full、不要求Windows小步最终接收。
+
+构建初次遇系统bash空数组在set-u下展开失败，改原核provider统一编译定义LANTRANS_ORIGINAL_DIRECTORY（仅MacFiles消费）后构建通过，无身份runtime覆盖。原92源/Windows产品/版本0.3.4不变，用户三项tests/files既有修改保留不stage。下一直接D3复用原sendDirectory/formatter并接现grant/CTR/取消，D4需要Windows实际目录树流交叉验证；仍以整个D最终SHA集中CI。不合并发行。
+
+
+## D连续开发：D3原目录生产者与发送本地通过（2026-12-01）
+
+继续同一PR110/分支，不因小步CI/审阅停工。D2C/D2D备份完整8dcfe93240f869561c449e6bc48b4e1f8a883b05已上传；Windows必要代码协作D4W已交接Issue109/PR110（标识Tinkerzyx/Lan_Trans::13E2B5D4W::WINDOWS-TREE-INTEROP），实际SendDirFile树流而非重复D1W，Mac独立继续D3。
+
+新增CoreDirectoryProducer，复用原sendDirectory遍历及sendFileHeader编码，headless后的独立upstream-directory.patch只将这三个原方法中的send重定向为LTIPDirectoryWrite；无producer TLS时保留原IPC send行为。生产producer线程用有界1MiB队列，consumer不阻塞poll，停止唤醒/加入producer。子类仅适配源目录fd锚定、regular body读/完整入队、源inode/size/mtime/ctime验证及unsupported节点拒绝；原父目录返回前核目录快照，原冒号转义/UTF8/时间编码保留。源文件夹名与原formatter统一NFC，root名仍绑定已选source；深度32/条目4096、现Stream总64GiB预算保持。原92源未改，新增patch与旧patch随开发包附带。
+
+MacFiles在原核编译路径支持目录source offer FA2、授权请求必须0x62，原grant/双suite认证/连续CTR不另造协议。producer输出同时经过已审Stream验证和body字节统计，发出状态4不称远端落盘确认；cancel/reset同步加入producer。原LanTrans UI新增选择文件夹入口，source snapshot仍绑定context，legacy默认不支持目录发送，图片继续独立false。
+
+定向ProducerTests实际原producer→Sink临时树通过UTF8/嵌套/空/零/冒号/取消/源变化/链接拒绝。真实Swift/Python发送测试base64和hex认证0x62各一棵包含65537字节文件的目录、连续CTR/tree/body逐项核验与one-use replay拒绝；32MiB源活动发送取消/加入通过。之前D2D入向及旧文件/聊天回归也通过（/tmp/d-directory-send-live.log）。导出实际Mac树流tests/protocol/macos-directory-stream-reference.txt，说明/两个SHA256在同目录.md；不是手工拼头/Windows树流。给Windows原decoder消费，无需等用户。
+
+最终本地D检查：check-original-core-integration.sh已退出0（/tmp/d-local-full.log，完整core/新Sink/Producer/实际双向独立peer/旧checked/H1/聊天）；check-original-core-window.sh退出0（/tmp/d-window.log）。生产包/legacy基线正在检查，最终结果见追加。用户原三项tests/files未改写不stage，工作区legacy测试使用这些既有改动，不冒称新fixture云端覆盖；原Windows产品/版本0.3.4保持，无生产Store/客户端/当前LAN/用户文件操作。
+
+D2/D3已完成本机实现和定向回归，D4实际Windows树流交叉核验尚缺对端代码/fixture。PR110保持draft/无ci:full，只更新备份与必要D4W协作；收到对端实际树流后继续D4并在整个D收口时才集中双端CI/Windows审阅，不自动合并发行。B4F/图片/实体目录联测/12E2/13F与历史准备态/last-card保持，不因合成/loopback宣称实体验收。
+
+最终本地结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/d-local-full.log）；`bash tools/check-original-core-window.sh`退出0（/tmp/d-window.log）；`bash tools/build-macos-app.sh production`及`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/d-production.log、package.log，含新增原patch随包）；`bash tools/build-macos-app.sh test`、同Python前缀`bash tools/check-macos-files.sh`及`bash tools/check-macos-images.sh`均退出0（/tmp/d-legacy-build.log、legacy-files.log、legacy-images.log）。legacy测试基于用户三项既有未提交fixture，保持不stage，不把工作区测试结果等同干净CI覆盖。未复现旧准备态/last-card偶发，不宣称根因已修。diff --check通过。D4W尚待Windows实际树流/原decoder反馈，当前不加ci:full。
+
+D3上传后发现新增unified patch上下文行触发git diff --check空白告警；已改成与现有headless补丁一致的零上下文格式（应用用--unidiff-zero），同等源码无功能变化。`bash tools/build-macos-app.sh production`和`python3 tests/session/PackageTests.py "$PWD"`复验均退出0（/tmp/d-production-final.log、package-final.log），整个D基线cf347f15..工作区diff --check通过。修复将继续同PR110备份，不单开验收/CI。
+
+## Windows D4W实际目录树流（2026-12-02）
+标识Tinkerzyx/Lan_Trans::13E2B5D4W::WINDOWS-TREE-INTEROP，Issue109/D汇总PR110，完整base 4bdbaa86b5c9bddd0ea42d7c610746dc65442bf6。独立draft分支codex/task-013e2b5d4w-windows-tree-interop，head/PR见回执，不加ci:full/不设小步CI门槛。
+实际调用未修改的TMainWin::SendDirFile遍历/MakeDirHeader/OpenSendFile/SendFile/CloseSendFile，经127.0.0.1端口0捕获66053字节/10头/7记录/65575字节body，26次原调用，含嵌套/空目录/zero/UTF8/17字节/65553多chunk及emoji。仅测试编译生成的mainwin ctor/dtor绕开产品启动/设置，所有发送函数原样编译。
+Windows原DecodeDirEntry消费原Mac实际394字节流（stream3497aded817b265c8f39020f906c99b28dc9282908096b4324fcb05aa5232ee8），原ConvertShareMsgEscape将a::b.bin映射a;b.bin而Mac为a_b.bin，body相同。独立Python核两端全部内容/头体边界/根return及清单。
+实际PS7命令：& ./tests/export-directory-stream.ps1 -UpdateFixtures -Python python、& ./tests/export-crypto.ps1 -Python python最终均退出0，固定/新生成及旧密码学/负向/offer/W1/D1W全部通过；diff --check通过。首次新源缺C++17编译失败，已对该源指定stdcpp17解决，无剩余失败。日志build/reviews/task-013e2b5d4w/full-reference.log（本地忽略）。
+Windows固定text SHA256 213d3c425a6056030d8ec0089ca6afff49a32721dd521b58aa937342463a1db7；stream342122582c7082d460e38a7f59671de1fae7e3fb834b94ac3c4524f2bfafa945；规范manifest68ee52d64a5b411b6f138f4e3fed810bafc29870d4337a83b22f437135c9f46f。详见reviews/task-013e2b5d4w-windows-tree-interop.md。
+范围是真实Windows树发送+Windows原decoder消费Mac树；明文在CTR前，未跑签名/CTR协商、Windows真实RecvDirFile落盘/GUI/实体互通、强制部分头写/背压。无需用户客户端/Store/LAN/用户目录；自有临时树在build下清理，原92源/产品/版本不变。下一Mac消费此实际流继续D4、整合D汇总后最终SHA集中CI；不合并关闭发行。
+
+
+## D4已整合，进入整个D集中验收（2026-12-01）
+
+拉取Windows D4W PR111完整69a53fd1ac55debf5ace8f208c4f261cadd3bcca，base4bdbaa86b5c9bddd0ea42d7c610746dc65442bf6。普通fetch本轮成功，diff --check通过。静态核实际SendDirFile原遍历/文件IO、独立test ctor/dtor无ReadRegistry/Terminate、Cfg仅实例内存初始化、原decoder和规范manifest、MSBuild独立输出及工具脚本清理范围。python3 verify_directory_stream.py windows固定流和mac实际流均退出0，各stream/text/manifest SHA256与交接相符。Mac未运行Windows生成器。cherry-pick为8b301cceeb6fa49734477b6c073da057e41f441c，八blob与原相同，不合并关闭Windows PR。
+
+D4 Mac新增实际Windows66053字节捕获流→Sink按3/4096/65536分段落盘，核65575体/65553多chunk模式/中文17/emoji5/empty/zero及条目数。DirectoryOracle从原拼头tree改读这个真实capture，实际checked0x62/连续CTR/保存/动态total同65575及截断/取消/context撤销/已有目标均通过。定向clang++编译DirectorySinkTests运行退出0；按check-original-core-integration.sh swiftc命令重新编译ui-integration，再LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/d4-live.log），包含Mac真实producer→base64/hex peer、多chunk/取消及旧文件/聊天全部回归。check-ipmsg-core.sh同时接两份独立Python流/hash核验，供最终干净CI复现。
+
+D1–D4整个D代码与本地隔离交叉核验已收口，接下来对最终完整SHA加ci:full集中双端CI/Windows审阅，最终SHA/CI/反馈要求见Issue109/PR110。完整范围和限制见reviews/task-013e2b5d-directory-milestone.md；不称Windows真实落盘/同一次产品CTR链路/实体双机通过，远端权限/时间未恢复，B4F/实体目录/12E2仍后续。用户原三项tests/files不stage，原92源/Windows产品/版本0.3.4不变，无生产Store/用户客户端/当前LAN/用户文件操作。接收后进入下一大分支E图片迁移，不自动合并发行。
+
+
+## D集中审阅P2修复：目录枚举预算/取消（2026-12-01）
+
+已拉Windows整个D回执PR110 review6137783032，完整3e0df7ab79816a7b897f5e049fe743fa206c728f：CHANGES_REQUIRED/1项P2。旧集中CI46714556013已completed/success，双端全部steps成功，但旧预检全量contentsOfDirectory/逐项stat且无停止观察，之后原sender再枚举，不能称D最终接收。
+
+同一D分支/PR110修复，不开小步骤验收。Producer从已锚定目录fd独立openat(".")/fdopendir/readdir，有根与所有待遍历列表共享的4096名字预留预算；遇首个超额子项即拒绝，不先全量stat；每步观察stopped。原sendDirectory经stage patch复用这一份有界列表，原循环子项属性获取适配在前后观察取消并拒绝unsupported，原遍历/formatter/正文/CTR不重写。取消仍不能中断单次阻塞系统调用，明确边界。原92源未改。
+
+DirectoryProducerTests实际4100子项：超限只观察4096名字/0子项属性；根+4095边界成功；嵌套兄弟共享预留预算；枚举首项测试屏障后销毁Producer可退出join，名字1/属性0，Sink取消/失败清理且目标不存在。已有大文件背压取消与源变化/链接拒绝仍过。计数/屏障只在LANTRANS_IPCORE_TESTING编译，Producer production/test独立编译，生产符号检查同时禁止ProducerTestHooks；无生产runtime覆盖。
+
+实际命令与结果：`bash tools/check-ipmsg-core.sh`退出0（/tmp/d-enumeration-core.log，完整core/原IPC/stream/sink/新枚举测试及Win/Mac实际捕获流Python验证）。按tools/check-original-core-integration.sh的swiftc命令重新编译ui-integration，再`LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration`退出0（/tmp/d-enumeration-live.log）：实际Windows树流checked CTR接收、Mac真实树base64/hex加密发送/取消、旧checked/H1/聊天均通过。使用已有真实native metadata记录核Swift格式，未本轮重导该记录。`bash tools/build-macos-original-core-app.sh default`退出0（/tmp/d-enumeration-production.log）；`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/d-enumeration-package.log），生产签名app/zip及patch随包正确。整个D从cf347f15.. diff --check通过。本地无剩余失败；新head集中CI另核。
+
+交接标识Tinkerzyx/Lan_Trans::13E2B5D-R1::WINDOWS-FINAL-REVIEW；对象Windows审阅端，完整修复head/新CI见Issue109和PR110双处回执。审整个D并重点复核此P2路径、全局剩余预算/无重复枚举/停止与join、实际测试及生产TEST隔离；请在Issue109/PR110双处给完整SHA、结论、实际范围/证据和精确最终SHA双端CI。不恢复小步验收，ci:full保留随此次最终修复提交触发完整验证。当前无需Windows编码/用户操作。下一owner Windows集中复审；若接收则Mac进入整个E图片迁移，若仍阻塞则Mac修复D。不以旧SHA CI替代新SHA。用户三项tests/files既有改动保持不stage，Windows产品/版本0.3.4不变；无生产Store/客户端/当前LAN/用户文件操作，不合并关闭发行。B4F/实体目录/图片/12E2/13F等后续边界保留。
+
+## E图片迁移开始：命令路由与来源绑定（2026-12-01）
+Windows已正式接收整个D最终b76149b6e7c593fc86bd0f21850af1421b695ddc，CI46720401491双端全部steps success，Issue109/PR110双回执ACCEPTED。继续新分支codex/task-013e2b5e-images，不合并旧PR。
+E复用现MacFiles ImageOffer/LT_FImageValid、LT_F_IMAGE元数据、现ImagePreviewService内容/尺寸/内存预算和现LanTrans图片界面。新增原核公开operation5，路径/transfer规则同offer1，低63ID仍统一分配；checked与测试raw上下文同样路由CoreFileLane到既有ImageOffer，认证/grant/CTR不改。Swift新增显式offerImage来源绑定，异步预览前捕获source，预览后及命令完成时核同一source；旧legacy operation5保留。原核supportsImageSend仍false，整个E真实图片回归完成前不开放按钮。
+本地build-ipmsg-core.sh退出0（/tmp/e-native-build.log）；现Swift/Python文件/目录/聊天回归第一次退出0，后追加operation5元数据标记/Cancel及无效source拒绝正复验（/tmp/e-routing-live.log）。新增ImageModelTests同generation换context期间延迟预览不发送、当前source走显式API通过。新测试首次fixture用了非68字节peer导致未进入preview回调队列，修正为真实形状LT3身份与contact事件后退出0；是测试准备错误，无生产故障。图片路由fixture是文字内容的.png，仅测试元数据，不声称图片解码/内容传输通过。
+下一继续E：真实PNG/JPEG/GIF/BMP的checked加密双向、属性与拒绝矩阵、保存后预览/context撤销及取消清理；通过后再开放supportsImageSend并核生产包。整个E收口才加ci:full集中双端验收，不对本中间步要求Windows审阅/CI。保留用户三项tests/files既有改动，版本0.3.4不变，无生产Store/LAN/用户文件操作。
+
+
+## E真实图片双向隔离回归（2026-12-01）
+PR112继续同一E草稿，不加ci:full。新增OriginalCoreImageOracle，复用独立签名/信封及已审0x60认证请求构造；ImageIO MakeImageFixtures生成真实PNG/JPEG/GIF/BMP，接收offer FA1000001，每段7字节实际连续CTR正文；Swift显式Save前无预览，保存后核全部字节相等并等受限预览生成。发送四格式各base64/hex认证请求，独立解密逐字节相等且用完grant重放无正文。目录/FileOracle共享listener按image-start分阶段交接，不开产品客户端或用户LAN。已有FileOracle仅增加可选测试attribute默认不变。
+重新编译Swift ui-integration并运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/e-real-images.log），新4格式接收与8发送、原文件/目录/聊天全部通过；native metadata使用已有隔离记录。首次定向fixture生成器使用已有make-images，正式check-original-core-integration.sh已加入编译到build/ipmsg-core/make-images并从Python使用该确定路径，干净执行不依赖legacy产物。
+原核supportsImageSend仍false：下一步继续图片失败/空/超限/伪装格式、接收取消/撤销及已保存不覆盖/异步预览竞争矩阵，完成后开放按钮并验证真实UI发送路径和production/包。当前只通过独立peer回环，不称Windows实体图片互通或整个E完成；不要求Windows中间审阅或双端CI，不合并发行。用户三项既有tests/files不stage，版本不变。
+
+## E图片迁移收口：真实UI路径与失败矩阵（2026-12-01）
+
+同PR112/Issue113整个E收口，不新建子步骤验收。原核supportsImageSend现true，真实ChatModel.sendImage→ImagePreviewService→显式绑定offerImage→native operation5。新增四格式各base64/hex完整UI发送、独立peer逐字节解密和grant replay拒绝；入向四格式显式Save后完整文件与预览，假.png保存成功但无预览；截断/活动取消/context撤销均无最终目标或.LanTrans临时文件，恢复可继续使用。真实UI空/50MiB+1稀疏/伪装格式在offer前拒绝。原文件/目录/checked/H1/聊天回归保留。
+
+定向重新编译ui-integration并运行OriginalCorePeerTests.py最终退出0（/tmp/e-ordered.log）。初次把图片撤销/恢复排在发送之前时，先前目录Oracle未消费完的重发邀请在新上下文重新成为有效待收，导致UI正确占用单文件槽、后续选图等待超时；诊断见/tmp/e-debug.log，不宣称产品错误已修。Oracle增加image-phase阶段停止目录重发，将图片UI发送放在图片接收/撤销阶段之前；所有阶段仍逐项验证，无放宽产品slot/context检查。最终定向全部通过。完整check-original-core-integration.sh复跑正在运行，结果后附，之前完整core各检查成功但Swift因上述fixture时序失败的run不当通过。
+
+生产`bash tools/build-macos-original-core-app.sh default`退出0（/tmp/e-production.log），`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/e-package.log），`bash tools/check-original-core-window.sh`退出0（/tmp/e-window.log）；生产构建包含当前能力启用，后续仅测试时序/文档改动。此前ImageModelTests绑定替换/缓存/旧回调退出0，UI绑定实现本轮未再改。原92源/Windows产品/版本0.3.4不变，用户三项tests/files原改动保持不stage。无生产客户端/Store/当前LAN/用户文件操作。
+
+集中范围见reviews/task-013e2b5e-images.md。标识Tinkerzyx/Lan_Trans::13E2B5E::WINDOWS-FINAL-REVIEW，对象Windows审阅端，Issue113/PR112双处反馈完整最终SHA/结论/范围/精确ci:full结果。下一owner Windows审整个E；接收后Mac安排B4F/实体文件目录图片/12E2收口及13F分发准备，不自动合并关闭发行。独立peer回环不称实际Windows客户端或物理双机验收。
+
+完整本地复跑/tmp/e-final-full.log的core部分通过，但新Swift截断场景等待失败，不能记整条命令通过。追加按具体card ID诊断显示cards=[]/supported=true，证明等待中context被撤销重建，而非截断仍持有目标；长套件独立peer此前只被动回应发现，没有周期在线通知。已在测试peer checked阶段每5秒发送正常在线通知（有意目录/图片撤销期间保持不支持file的flags），套件deadline增为240秒以容纳真实图片扩展；未修改产品45秒离线/任何context校验。新定向复验结果见后续追加。
+
+后续诊断发现测试对端阶段性修改显示名也触发原核capability revision/context撤销，这是产品既有行为；并非截断正文不报错。测试资料统一为Independent Windows-like peer，并在image-phase每5秒通告同一资料/能力保持在线，特意撤销时维持关闭能力，自动ENTRY回复亦不提前恢复。之前在checked暂停/旧回调阶段过早加在线通知的实验破坏该测试固定snapshot，已限制为图片阶段；对应失败日志保留，不归为产品修复或通过。稳定资料定向复验/tmp/e-stable-presence.log退出0，四格式UI发送、全部图片失败/取消/撤销/清理、旧文件目录聊天均通过。最新一致资料版本再次定向和完整本地检查结果后附。
+
+最终一致资料版本定向/tmp/e-consistent.log退出0；最终`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/e-accepted-local.log），含新鲜native metadata、完整core/parser/producer/sink/Win+Mac实际流核验及全部Swift/独立Python文件目录图片聊天。前述失败实验均不当通过，最终无本地失败残留。整个E实现/本地检查收口；接下来仅最终完整SHA集中双端CI及Windows审阅，最终SHA/精确CI由Issue113/PR112发布回执记录。
+
+## E集中审阅R1：图片选择窗口绑定（2026-12-01）
+
+Windows在Issue113/PR112对完整b6e537df9ab741045d28348d9cb7d4cd2de592d2给CHANGES_REQUIRED/唯一P2：chooseImage旧窗口完成后才捕获source，可重新绑定到已替换context或新会话。旧精确CI46731306738 attempt3双端全部成功不覆盖此panel场景。
+同PR修复：ChatModel.captureImageSelection在图片窗口begin前保存FileSourceBinding（含UI generation/native generation/peer/context），chooseImage完成回调传同snapshot到sendImage(url,selection:)；预览前核generation/peer/当前source，异步预览和命令完成继续核同source。legacy亦拒绝旧generation窗口，原operation5保持；直接程序sendImage(url)为立即捕获包装，GUI不再使用该入口。无native/网络协议/Windows产品改动。
+ImageModelTests新增确定性A开窗→同generation换context B→旧URL无预览/无offer，原核和legacy断连重连旧panel拒绝，当前显式窗口snapshot正常发送。首次扩展fake成功后未模拟带绑定终态event，导致fileSubmitting仍true无法捕获新panel；补实际形状binding/context/peer的state4事件后测试退出0。此为fixture准备错误，无产品故障。本地swiftc按tools/check-macos-images.sh的模型命令编译运行退出0；生产原核default构建和PackageTests.py退出0（/tmp/e-r1-production.log、e-r1-package.log）。完整集成与离线窗口正在检查，最终结果后附。
+标识Tinkerzyx/Lan_Trans::13E2B5E-R1::WINDOWS-FINAL-REVIEW，对象Windows审阅端，最终完整SHA/精确新CI将在Issue113/PR112双处交接；请复核panel opening snapshot/legacy generation/preview前后gate和新确定性测试，核整个E最终SHA集中CI，不恢复小步验收。无用户操作或新Windows编码，下一owner Windows复审；接收后Mac准备现场/B4F/12E2/13F。不合并关闭发行，用户三项tests/files原改动不stage，版本不变。
+最终R1实际结果：`LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh`退出0（/tmp/e-r1-integration.log），完整core/新鲜metadata/四格式真实UI加密收发/失败清理/旧文件目录聊天；`bash tools/check-original-core-window.sh`退出0（/tmp/e-r1-window.log）；生产原核default与PackageTests退出0如前。ImageModelTests修正fixture后退出0，整个E diff --check通过，无本地剩余失败；新最终SHA云端CI与Windows复审待另核。
+
+
+## 13F1准备：合并旧待办与固定双端材料（2026-12-01）
+Windows已正式接收整个E-R1完整2ae7981c097b6f8d34f9ea0022d49ca7640734e9，精确CI46743417197 attempt2两个job及全部steps成功。保留首次legacy文件accept超时历史，不称修根因。新分支codex/task-013f1-device-preparation只准备文档/固定样本，不改产品/版本，不重复双端构建。
+读取B4F执行/结果、12E旧JSON卡和12E1/12E2职责：B4F用户反馈基础发现文字通过但Windows独立回执不足；12E2 hex兼容已有后续实现/隔离回归，原任务“待执行”历史状态不当当前结论，实体替换回归仍待；13F卡整合成当前固定包JSON优先→双向文件/树/图片→取消/重连/清理，不用旧包重发。
+实际gh run download取得CI Mac ZIP和Windows GUI acceptance kit到build/task13f-ci。Windows kit所有expected-files.json样本bytes/hash及EXE acceptance-build.json吻合；Mac ZIP只解压在隔离目录，codesign --verify --deep --strict成功，nm有LT_ICCreate/无LT_MSCreate或LT_ICTest匹配，版本0.3.4；未安装或启动。artifact名称/manifest源码e0607bf132aaca5bd3343311afed5f72a02de5b3为CI临时合并快照：API核parents D base和E-R1 head，Git tree b0690795586e8c626f1660c2b524d7c452a0a8aa与已审head完全相等，不把merge快照误称另一个未审实现。
+固定bytes/hash/源及artifact ID在references/task-013f-materials.json；复用ImageIO已有make-images离线生成四格式小fixture复制tests/fixtures/task13f，未引入用户图片。操作卡tasks/task-013f-device-acceptance.md明确每步停止条件/证据/下一owner。F1 Mac材料已核，Windows需独立核本端artifact/hash/样本后READY，暂不启动/退出/发包；Mac收双READY后才向用户确认当次可配合和当前IPv4，不沿用历史192.168.1.7。F2现场全部未执行，不替代用户原JSON/实体结论。不合并关闭发行，用户三项tests/files改动不stage。
+本轮校验：离线清单全样本hash、merge tree等价、Mac签名/符号/版本、四图片清单hash及git diff --check；均通过。文档/固定材料无功能变更，未重复CI。交接标识Tinkerzyx/Lan_Trans::13F1::WINDOWS-MATERIALS，Issue/PR/资料完整SHA见发布回执。下一owner Windows准备READY，随后Mac协调用户F2。
+
+## 13F2失败Mac侧分析（2026-12-01）
+已读Windows Issue116完整证据：固定进程仍存活，UI两失败文件profiles.json/settings.json，正文0字节，非已确认gui-900；真实源路径/精确size/hash/请求mode编码/实际保存路径未知。未读源JSON/用户目录、不重发。源码核Windows错误是RecvFileThread通用兜底，不是JSON解析错误。Mac卡片消失可由presence/能力revision→stopFilesOnQueue→Prepare新source→kind13→files.removeAll路径解释，优先定位context撤销，未确认具体现场触发。现有build/ipmsg-core/presence-test退出0（/tmp/f2-presence-audit.log），证明45秒expiry及旧context失效机制，并非现场根因复现。
+新增reviews/task-013f2-json-failure-analysis.md，列事实/缺证/链路及下一Mac13F3-D1：有界分类原因计数、请求认证/正文阶段分类、确定性变化矩阵、失效卡保留必须绑定完整context并禁用旧操作。保持checked保护，未改产品/现场程序/用户三项fixture，无CI重复运行。分析资料单独提交，下一owner Mac隔离诊断开发，不要求用户原文件/重发。F2仍FAIL，矩阵NOT_RUN，不合并发行。
+
+## 13F3-D1普通附件共用失败：分类诊断首增量（2026-12-01）
+用户补充DMG同样在对方接收时中断，ZIP无法在Mac选择，图片未测。Issue116范围扩大为普通附件共用传输失败；ZIP选择单列UI问题，不假定同因，未知文件内容/来源不采集、不重发。Windows无新增动作，现场固定包保持。
+Mac新分支codex/task-013f3-file-diagnostics从分析6f33c5da534b73a17185eb26aea83c1daf8030e3开始，首增量在PeerDirectory既有revision撤销位置报告固定原因枚举（crypto拒绝/变化、endpoint、EXIT、expiry、restore/options/profile）。只在已有checked文件context被撤销时记录，不改变revision/stopFiles/身份或协议；Swift沿既有事件读取、白名单八类UInt32饱和计数，诊断窗口显示分类，替换已过期“文件接线仍待完成”说明。不存路径/IP/显示名/正文/密钥或原帧，计数窗口生命周期保留，有界。不是现场根因已确认，也不是修复。
+PresenceTests原确定性45秒边界同时核原因恰一次、随后tick不重复；新编译原核/完整core检查与Swift独立peer回归正在运行，最终结果后附。当前仍缺请求认证/正文阶段分类、非expiry原因矩阵、失效卡保留方案及ZIP选择审计；首增量上传备份不要求Windows逐步审阅/双端CI，不替换现场包。
+首增量本地结果：bash tools/check-ipmsg-core.sh退出0（/tmp/f3-diagnostics-core.log），含新原因一次/不重复及完整core/实际树流；按原集成脚本swiftc命令编译ui-integration并运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/f3-diagnostics-live.log），既有真实四格式/文件目录/checked撤销/聊天保持；native metadata沿用已有记录未本轮重导。git diff --check通过，无本地失败。此为诊断部分备份，不是D1收口/生产包或现场通过。
+
+## 13F3-D1诊断分支收口（2026-12-01）
+按用户“自动继续直到需Windows/用户配合”完成共用附件诊断。MacFiles内部Host默认空诊断接缝，原核CoreFileHost固定8个UInt32饱和计数（接入/完整请求/授权通过拒绝/发送正文开始/失败/发送/保存），mutex保护、控制tick取增量，stop join后取残留；legacy不增加输出。CoreFileLane沿原host队列发固定类别+数字，Swift固定16类白名单饱和累加接现诊断，不记录路径/IP/名字/原帧/正文/密钥，不改公开C ABI/网络合同。原context撤销原因分类保持不改变checked策略。
+ChatModel对活动checked context撤销保留只读“连接信息已变化，原文件传输已终止”提示；仍清旧卡及拒绝旧binding，避免重用ID绑定错误。普通文件panel明确不限类型/不选package目录；原源码无ZIP黑白名单，属于防御性明确配置，不能称已复现用户ZIP问题。未来需合成ZIP检查，当前未换运行包/重发。
+测试CoreFileHost无效类别/取后清零/cancel后拒绝，Presence expiry恰一次，Swift旧卡清除但notice保留与旧操作拒绝；真实独立peer回归最后读取诊断，断言授权/拒绝/正文分类存在、无测试路径/附件名。首次完整本地/tmp/f3-full.log退出0；最后加stop残留flush后重新完整check-original-core-integration.sh退出0（/tmp/f3-final-full.log），新鲜metadata及整个core/真实文件目录图片/checked/chat均通过。运行命令LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh。最终生产包/窗口结果见下条。用户三项既有tests/files未动不stage，版本不变，无现场客户端/信任状态改动。
+说明reviews/task-013f3-file-diagnostics.md。标识Tinkerzyx/Lan_Trans::13F3-D1::WINDOWS-REVIEW；对象Windows审阅端，关联Issue116/汇总PR118，完整SHA/精确CI见发布交接。审整个诊断branch（base6f33c5da534b73a17185eb26aea83c1daf8030e3），原因枚举/预算/线程与stop生命周期、请求阶段不改变grant语义、只读notice旧绑定隔离、样本选择防御性配置/事实边界、生产TEST隔离；最终集中CI后回完整SHA/结论/范围/CI。下一owner Windows复审，接收后Mac准备可追溯诊断包/一次固定合成用例操作卡，再确认用户可配合/当前端点，不能以诊断接收当根因或实体修复。F2仍FAIL，不合并关闭发行。
+最终生产`bash tools/build-macos-original-core-app.sh default`退出0（/tmp/f3-final-production.log），`python3 tests/session/PackageTests.py "$PWD"`退出0（/tmp/f3-final-package.log），`bash tools/check-original-core-window.sh`退出0（/tmp/f3-final-window.log）。全部本地检查无剩余失败，整个branch diff --check通过；新head云端CI另核，不借旧SHA成功。
+
+## 13F3-D2单次诊断复测材料（2026-12-01）
+Windows已正式接收D1完整e37f93dfc1ff1092102ada4d9911a27745e34f32，CI46760093386两端全部steps成功。进入新资料分支codex/task-013f3-single-retest，不改产品或重编。Mac重新核已下载新包三hash及codesign和合成gui-900 exact900/hash，准备独立single-test/send/receive，未启动/替换旧程序。清单references/task-013f3-single-retest.json；单次卡tasks/task-013f3-single-retest.md。
+Windows下一立即独立下载artifact15547432879、核包/样本和空receive-single后GitHub READY，Mac无需用户中转。用户已被询问当次可配合/换包及当前IPv4，尚未答复；不能用“赶紧继续”代替本轮具体端点/双端READY。双就绪及用户答复后Mac发START-SWITCH，两端正常换固定新包，前后诊断快照，一份固定gui-900只发送/保存一次，无论成功失败都停。Windows记录目标hash/错误，Mac按分类差量定位。不要求用户提供原文件或开发命令，不抓包/转储/改策略。资料无功能变更不加ci:full。旧现场包/运行状态未改，三项用户tests/files不stage，不合并发行。
+
+## 13F3-D3编码位误撤销修复（2026-12-01）
+用户再次报诊断包同错。Mac只读CUA读取新固定进程PID76280窗口和诊断：已连接/在线、无卡、context终止提示；file_context_options_changed=19，未显示request/authorized/body分类，状态3/admitted104/dropped0。没有B快照，19累计值不全归本次；未重发/换包/读取原文件。Windows新包READY/启动回执已收，实际新Windows hash与清单相符。
+静态核Windows HostStatus不含UTF8OPT，但mainwinmsg.cpp ANSENTRY响应CAPUTF8会加0x00800000；Mac原全options比较会把报文编码差异当能力变化，stopFiles。新增真实checked活动offer离线24次广播/回复交替测试，修复前已审库确定在revision保持断言失败（/tmp/f3-utf8-before.log）。修复仅PeerDirectory revision差值忽略0x00800000，所有其他能力/资料/端点/公钥/离线撤销和原options信息保持。
+最终验证：LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/f3-utf8-full.log）；追加active outbound lease保持断言后按check-ipmsg-core.sh clang++命令定向编译PresenceTests运行退出0（/tmp/f3-utf8-presence-final.log），核24次交替context/revision保持、lease可用、真实CAPFILEENC下降和45秒expiry仍撤销。bash tools/build-macos-original-core-app.sh default、python3 tests/session/PackageTests.py "$PWD"、bash tools/check-original-core-window.sh均退出0（/tmp/f3-utf8-production.log、package.log、window.log）。diff --check通过，无本地失败残留。
+说明reviews/task-013f3-utf8-option-fix.md；标识Tinkerzyx/Lan_Trans::13F3-D3::UTF8-OPTION-FIX，Issue116/新汇总PR，最终SHA/CI见交接。下一Windows审Windows原编码语义/最小Mac改动及最终SHA双端CI；接收后Mac准备固定修复包/单份合成复测卡。不再让用户无目的试文件。诊断现场计数确认options路径，具体全部位差未采集，不能称现场所有因素已排除或实体通过；ZIP另列。用户三项tests/files不stage，版本/Windows源/原Mac源未改，不合并关闭发行。
+
+## 13F3-D4修复包单次复测准备（2026-12-01）
+Windows已正式接收PR120完整1fa580a56df9ca7258101806090cfc9277840786，无新增修改项，CI46767096014双端全部成功。新资料分支codex/task-013f3-utf8-retest只固定包/卡，不改产品/重编或重跑CI。重新核build/task13f3-utf8-fix-ci三包hash、codesign、gui900 exact900/hash通过，准备single-test/send/receive。文件references/task-013f3-utf8-retest.json、tasks/task-013f3-utf8-retest.md；不得沿用PR119诊断包READY。Windows下一直接核artifact15550562583、EXE e9e521...、样本和全新receive-once后READY；Mac已核artifact15549054898/exe cd36f0...但未启动。用户已被询问本轮换修复包/当次IPv4，答复前不自动切包；确认后不重复问同许可。
+下一Windows材料READY→Mac发START-SWITCH/agents正常换包→Mac前诊断、gui900一次发送、Windows保存一次/核目标→Mac后诊断。明确用户只确认可配合，不要求中转Windows或自找原文件。未实测修复前不称实体通过/故障已完全解决；旧F2及legacy偶发保留。diff --check/新包样本hash核验通过，三项用户tests/files不stage，不合并发行。
+
+## 13F3-D5 文件能力与请求协商修复（2026-12-01）
+读取Windows最新Issue116/PR121审计（issuecomment-7329732320），Mac当前固定UTF8包PID78080只读CUA诊断：state3/admitted664/dropped0，accepted1/complete1/rejected1/failed1，未显示authorized/body/sent/saved/context撤销。未重启/清空/重发/读取源文件。确认现场完整请求被拒，未收原帧，不把源码推导当现场command。
+原Mac presence固定03c00000缺FILEATTACH/CAPFILEENC；原公钥回复40500004另缺PACKETNO_IV，Windows原recvdlg/MakeEncryptMsg因此不能选择Mac要求的加密请求/正文。新分支codex/task-013f3-file-capabilities基于D4资料0d9a2313c116b5f056dc6e224f06107781c57f53，配套修正：复用既有publicAnswer full41d00004；文件位只随真实文件lane准备成功发布，撤销/失败/未准备不声明；就绪/撤销刷新发现目标、清过期presence queue/lease；仅这批有界transition公告优先文件offer，后续回到原round-robin。原checked/trust/key/grant/严格加密要求不变，Windows/原Mac92源/公开ABI/版本不改。
+测试PresenceTests实际listener/checked lane核ENTRY/ANSENTRY/NOTIFY带位、旧lease拒绝/撤销降级，并保留UTF8交替/45秒expiry/真实能力下降回归。修复前archive运行新测试确定性失败于旧presence lease仍可发送断言，/tmp/f3-cap-before.log。新增OriginalCoreWindowsFileOracle观察Mac实际UDP discovery/key reply，按Windows原能力谓词选择请求后进真实Mac CBC/grant/CTR/header/bytes/one-shot链路，保留8个encoding/mode/size矩阵与恶意拒绝。最初它捕获offer先于新公告，添加transition有界优先后通过；oracle是Python独立实现，不是Windows二进制/实体通过。
+说明reviews/task-013f3-file-capabilities.md及wire-protocol末节。下一Windows集中审阅新PR的完整SHA、能力发布准备/撤销/失败及输出时序、公钥能力与实际Windows接收分支、队列/lease预算及严格门槛，并核最终SHA双端CI；反馈Issue116与新PR。Mac接收后固定新材料/一次合成文件操作卡，现场旧失败保持FAIL，后续矩阵NOT_RUN、ZIP另列。双方现在不重发或换包，旧READY不自动沿用。不合并关闭发行，用户三项tests/files修改不stage。
+最终本地验证：LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/f3-cap-final-full.log），实际Swift模型/原核、真实file/folder/image/chat、8组CBC/CTR及新实际能力oracle通过；bash tools/build-macos-original-core-app.sh default退出0（/tmp/f3-cap-production.log）；python3 tests/session/PackageTests.py "$PWD"退出0（/tmp/f3-cap-package.log）；bash tools/check-original-core-window.sh退出0（/tmp/f3-cap-window.log）；两个Python语法检查及git diff --check通过。本地无剩余失败。产物仅本地准备，未替换运行实例。最终GitHub完整SHA/PR/精确集中CI由发布交接回执列出，不借旧SHA成功。
+
+## 13F3-D5 Windows P2 背压修正（2026-12-01）
+Windows对完整7ba05938eaa38cbaa0a6d0b7c65184e556bd3bcf给CHANGES_REQUIRED：满控制队列会丢刷新action而使首offer绕过公告。旧CI46775770907双端已success但不算本修复通过。采用允许的原子容量预留方案：announcing准备前核完整目标<=64、control+targets<=64、含聊天的总输出+file64+targets<=128、实际bytes+file1MiB+targets*4096+60k余量<=4MiB，已有lease需释放；不满足直接LIMIT无context。actor内创建lane和完整公告排队，保留原有界公告优先/真实pump EAGAIN保持lease/硬失败终止，严格身份和加密不变。已有聊天/控制只要容量足够可保留；>64目标暂不能准备文件是明确限制，不伪称大网规模通过。
+PresenceTests新增63条非presence仅余1槽却需2公告→LIMIT、64条再取lease→LIMIT、排空但保留lease→LIMIT/无context、释放后成功/能力公告先发；既有撤销旧lease拒绝/降级、UTF8/expiry保持。LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/f3-p2-full.log）；补部分容量断言后定向按check-ipmsg-core.sh原clang++命令重编PresenceTests运行退出0（/tmp/f3-p2-presence.log）。生产包/窗口结果见发布回执。下一Windows在同PR122对新完整SHA集中复审，Issue116及PR反馈。当前现场包未变/不重发，实体FAIL与NOT_RUN保持，三项用户tests/files不stage，不合并发行。
+最终bash tools/build-macos-original-core-app.sh default、python3 tests/session/PackageTests.py "$PWD"、bash tools/check-original-core-window.sh均退出0（/tmp/f3-p2-production.log、package.log、window.log），diff --check通过，无剩余本地失败。未启动新包。
+
+## 13F3-D6 能力修复新包复测准备（2026-12-01）
+Windows review6142785227正式ACCEPTED最终9586294337f388ff364e530832c9032ce4bb6f72，CI46778440025 Windows21/Mac20steps全success。Windows新实例PID50144/192.168.1.3/唯一2425/新receive空已READY。Mac下载artifact15556258469，ditto解包、codesign --verify --deep --strict、合成gui900 bytes/hash核验全部通过；checkout dfc06298b3af8ebb77c54cdc37d30db2c7a2ad1e与review同tree3a12815125869e9036d5a1e5aaeca0056e5eb2f4。实际hash/路径见references/task-013f3-d5-retest.json，操作卡tasks/task-013f3-d5-retest.md。
+本轮用户已授权换包测试，但当前无CUA桌面控制能力，不用其他脚本冒充UI操作。ps仍见旧Mac PID78080/utf8-fix-ci路径；新app仅下载解包未启动。由用户正常CmdQ旧实例并从新固定app启动连接，Mac agent核新PID/path/hash/端口；诊断B/A需用户读当前详情。Windows agent无需重换已核实例，只待本轮一份gui900保存核hash。资料不重编/重复CI，三项用户tests/files保持，不合并发行。
+
+## 13F3-D7 完整请求拒绝细分（2026-12-01）
+Mac新实例PID83854/实际D5路径/hash eb850.../唯一TCP UDP2425已只读核；用户给当前A state3/admitted221/dropped0/accepted2 complete2 rejected2 failed1，未授权/正文/撤销。无B均累计，不归两次人工测试/不反推失败瞬间版本。不重发重启。Issue116/PR123已派Windows真实MakeRecvPacket生成器逐项静态对照/必要公开测试key离线向量，不取用户原帧/内容。
+新分支codex/task-013f3-request-reasons基于D6资料739fe75910b64bfb56219e30cc63e154d2db1cce，仅增加legacy outer/encoding/RSA/CBC/signature/fields/grant固定拒绝分类，原解析检查/异常重抛/总rejected/终态保持；modern解析异常暂统一outer。Host数组15 UInt32、Swift23白名单，有界/饱和/原锁/tick/stop flush复用，不改公开ABI/网络/严格身份授权。说明reviews/task-013f3-request-reasons.md。
+LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/f3-request-reasons-full.log），包括新Swift要求真实非法TCP请求的outer/encoding/signature分类、全部8组CBC/目录图片/聊天；bash tools/build-macos-original-core-app.sh default、python3 tests/session/PackageTests.py "$PWD"、bash tools/check-original-core-window.sh均0（/tmp/f3-reasons-production.log、package.log、window.log）；diff --check通过，无剩余本地失败。未替换运行包。用户3项tests/files保持未stage，版本未改，不合并发行。下一Windows审本诊断增量及真实原生成器对照，Issue116/新PR反馈完整SHA/结论/范围/CI，接收后Mac决定固定诊断材料/单次必要复测；当前用户无需操作，根因仍未知，实体FAIL保持。
+
+## 13F3-D8 日志和真实Windows向量核对（2026-12-01）
+已读PR125完整894c974b2550e7e2b57cf0328c473a8d63375766及Issue116实际缓存证据；成功CI46825203972双端success。原blob424827bb1014721dda7aa9cd4fc3bfbfcfe8c628的公开测试fixture复制tests/protocol/windows-request-branch-reference.txt，独立Windows脚本verify_request_branches.py退出0（/tmp/f3-windows-branch-verify.log），含真实签名新EC但旧legacy缓存不更新。新仅测试archive入口直调生产request()，真实原4向量及fresh/hex通过parser+one-use grant，stale-key/presence/noUTF8精确outer拒绝，核actual command/suite/packet。Mac已在review6146249976正式接收测试/审计证据范围，不称现场唯一根因或生产修复。
+新分支codex/task-013f3-transfer-journal基于PR124 head17708b2dfbda8eae1bf0d5ec60f35e3c1e9451c0，补Host128固定Trace ring与覆盖计数，角色/context/transfer/offer/request packet/实际command/suite/格式/elapsed/原错误/阶段；记录首进度及终态不逐chunk。Facade可选日志在更低预算丢弃而不关闭业务，丢弃计数随下条报告。Swift固定数字/阶段白名单、运行EXE SHA256、准备实际caps/context/动作结果、只在状态变化写file_event、context撤销与请求定位说明；默认滚动2份约256KiB/0600，内存128，导出白名单验证磁盘并跨启动合并，文件名/路径/内容/身份/key/原帧不入日志。文件IO失败只显示状态，不能改授权/传输。说明reviews/task-013f3-transfer-journal.md。
+编译首个testRequest时发现MacFiles原为两archive共享对象，test seam链接未定义；改按生产/测试分别编译MacFiles并扩production nm隔离检查。首次Swift编译operation UInt32到UInt64需显式转换，已修。随后完整check-original-core-integration.sh退出0（/tmp/f3-journal-final-verified.log），含Host200 trace覆盖128/丢72且业务不停止、Facade暂停queue灌1000 trace仅接纳32而业务事件继续/丢968、真实Windows9请求向量、日志1600记录滚动权限/写盘失败/未知字段拒绝及所有真实文件目录图片聊天。追加跨启动/磁盘未知敏感字段过滤和file_event日志后定向按原swiftc构建及独立peer再运行，最终结果见下条。用户现场程序未切换/未重发，三项tests/files未动不stage，版本不变。
+Windows任务D8W已同步Issue116/PR125：配套有界日志记录cached/advertised/selected hostStatus/keyCapa/command/suite，安全处理同key协商/有界刷新及回归；特别指出Mac聊天LT_CSign/Seal的EC40500004与文件LT_CSealFile的EC41d00004子集差异，不可每消息覆盖legacy能力或简单OR永不撤销。Windows需实现/反馈，不要求用户中转。下一集中审新日志PR与精确SHA/CI，Windows继续缓存修复；接收后再固定日志材料/必要一次实机。当前FAIL及后续NOT_RUN保持，不合并关闭发行。
+最终追加日志跨启动导出/未知磁盘字段过滤、file_event状态与角色日志后，按check-original-core-integration.sh原swiftc命令重新编译，再运行LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/f3-journal-final-live.log）。生产bash tools/build-macos-original-core-app.sh default、python3 tests/session/PackageTests.py "$PWD"、bash tools/check-original-core-window.sh均0（/tmp/f3-journal-final-production.log、package.log、window.log）；最后补trace append失败仅丢记录分支再编译复核，结果见发布回执。diff --check通过；真实Windows向量fixture Git blob与PR125逐字节一致。当前Mac PID83854仍运行旧D5路径，未启动新日志程序。本增量仅日志与离线验证，Windows缓存修复待D8W，不能称实机恢复。
+最后trace append失败分支的最终构建/包/窗口再次通过；按check-ipmsg-core.sh原swiftc重新链接ProvidersSwift至最终test archive并运行退出0（/tmp/f3-journal-final-admission.log），含1000 trace/32可选admission/968丢弃/业务继续，production nm无LT_ICTest/ProducerTestHooks/testRequest。最终没有本地失败残留。
+
+## 13F3-D9 PR128接收及同批实测材料（2026-12-02）
+用户要求基于PR128/Issue127/116继续布置测试。已读取最终a0704c63a078da9caefbca19bb38cf3174d801b4的23文件，审实际FileCapabilities、原CheckVerify来源捕获、RecvDlg本次signed offer suite/epoch/key/source/expiry/cancel及per-file尝试、Host cache不覆盖/unsigned ANS限制、双层ring/异步磁盘/导出合同、真实生成器回归；无阻塞修改，Mac review6148403677正式ACCEPTED。本机按PR128最新WindowsRequestTests.cpp clang++链接已审同生产parser的test archive，在PR128 fixture目录运行10项exit0，audit.repaired通过真实parser/one-use grant；最初执行命令相对路径错误未运行，随后正确工作目录重跑全部通过，未冒称执行Windows程序。
+最终CI46846280269现run_attempt2 success：attempt1 Windows成功/Mac取消历史保留；attempt2两端所有steps成功。取artifact15588911930/15587766665，ditto解Mac zip、codesign严格verify、生产nm无TEST/testRequest、manifest/sourceSha/EXEbytes/hash/全部6样本hash通过。checkout dd4826e905f455a9bfaee6dde56b47dc8bb8506c与review同tree99f7f6f082eea12f8fd076e5d3d3eea2d08c8d5e。清单references/task-013f3-d9-retest.json及tasks/task-013f3-d9-device-retest.md；唯一gui900及新空receive准备。
+Git tarball下载45秒超时，改从已审b66b5be1基线archive加最终23个REST文件，逐blob核对，临时index构树严格等于99f7f6f...；导入GitHub原始不可变commit元数据，建codex/task-013f3-d9-device-retest于最终a0704c63，用户三项tests/files修改原样携带未stage。首次树校验误用trees API返回的commit标识而非git/commits.tree，已纠正并核所有blob无差异；无修改远程生产代码。
+Windows本轮D9材料/正常换新实例任务已派Issue116/127/PR128，要求回当前IPv4/PID/path/hash/唯一2425/空receive及日志READY，不沿用旧50144/旧包。Mac材料已核但尚未切运行程序；下一双方新实例及诊断B→明确SEND-ONCE+Windows正在配合→一次gui900/save/hash及两端日志→Mac汇总。用户已有测试授权不重复泛问，新的信任动作仍正常当次确认。资料only不重编/重复CI，不合并关闭发行，旧实体FAIL/其他矩阵NOT_RUN保持。
+
+### D9.1 Mac 正常换包与连接前日志回执（2026-12-02）
+
+CUA正常退出旧PID83854并确认2425释放，启动build/task13f3-d9-ci/mac-extracted/LanTrans.app；ps -p 4351 -o pid=,etime=,command=及shasum -a 256实际EXE再次确认当前PID4351/固定D9路径/hash ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9。真实窗口诊断显示未启动、准入0/丢弃0/文件请求暂无记录、日志ok；session930A4814-BCA0-4821-9CE4-8A0229916DA9/sequence1仅session_start。读取默认脱敏日志并保存build/task13f3-d9-ci/single-test/evidence/mac-preconnect.jsonl；这仅连接前基线，连接后B仍待取。
+
+通过gh api --paginate --slurp核Issue127/129/116完整评论页及PR128审阅/head，10:02 UTC尚无Windows本轮新实例READY；PR128 head仍为完整a0704c63a078da9caefbca19bb38cf3174d801b4。Mac换包/日志可读完成，当前未连接、一次gui900未发送，Windows保存/跨端同offer日志为NOT_RUN。下一owner Windows agent直接执行Issue127已派准备（非新审阅/非等用户转述），回当前IPv4/PID/path/hash/唯一2425/空receive/指纹；Mac收回执后正常连接/取B/即时SEND-ONCE并汇总。当前不盲重发，不新增编译或CI，不改用户三项tests/files。
+
+### D9.1 Windows本轮就绪、Mac连接待首次信任（2026-12-02）
+
+gh完整分页已取得Issue127#7342323354、PR129#7342324579和116#7342326146。本轮Windows实际PID14632/192.168.1.3/固定EXE hash67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62，唯一TCP UDP2425、新receive空；6样本和GUI日志导出已核，session6535b08b-fdbe-4846-bab9-2ff563fa299b sequence1..3/日志ok/丢弃和写盘失败0。其READY_PREPARED不等于即时保存ACK。
+Mac ps/shasum/wc再次核4351/固定runtime/gui900 hash及900bytes；CUA真实输入当前IP并连接，出现首次信任，公开完整指纹53953f6fd5ecfbc55733f0009abbbea6a59bb731e91df3045176df26443170d1与Windows回执一致。已在当前提示处通过request_user_input_async向用户请求当次接受，尚未点击；当前默认日志仅session_start(sequence1)，await-trust快照及Windows回执保存在build/task13f3-d9-ci/single-test/evidence。lsof可见本实例UDP2425，尚未准备文件lane不冒称TCP listener就绪。
+当前发送/保存/最终传输日志仍NOT_RUN，未构建或重跑CI，未清pin/cache或重启。下一owner用户完成当次首次信任确认后Mac正常接受/读连接后B，再给Windows SEND-ONCE并收即时保存ACK，单次gui900/120秒内保存/核900及hash、两端同offer/requestpacket日志。已在Issue127#7342443018及PR129#7342443425同步等待信任，不要求用户中转Windows。三项tests/files未改未stage。
+
+### D9 双向基本文件链路成功，收尾证据待Windows（2026-12-02）
+
+用户明确反馈本次双向文件均顺利完成，已接收为现场成功。Mac agent CUA只读核当前固定app PID4351：已连接/已确认聊天身份，发送1874bytes已发送、接收1948bytes已保存；不重发、不代点首次信任。默认日志同session930A4814-BCA0-4821-9CE4-8A0229916DA9：Mac→Win offer300913195/packet1796207910/command00c00862/suite41900004/format1，native完整→authorized→body→sent done1874/error0；Win→Mac offer1796207926/packet133367118/command00c00860/format2 saved done1948/error0。native/facade dropped0；GUI诊断state3/admitted344/dropped0，六类阶段各1、无请求拒绝，日志ok/memory_evicted0。ps确认进程持续运行。
+
+CUA诊断导出到build/task13f3-d9-ci/single-test/evidence/mac-posttest-report.txt，文件回读21279bytes/hash c299b1699f1bdca1a4a35798c8ac7a06d76df5f89f2f32fa00829fd151463a29，sequence1..48；前32条固定白名单数字日志及结构化结果保存docs/references/task-013f3-d9-*，说明reviews/task-013f3-d9-device-results.md。仅记录传输元数据，不读取/上传实际文件内容或文件名。首次写入脚本stdin编码失败，未修改文件；改用ASCII脚本及apply_patch后重新完成字段白名单核验和文档写入。
+
+实际1874/1948与原gui900不同，源目标hash尚未对照，固定900用例未覆盖；接受用户成功并保留准确边界，不要求重复当前两份。事前连接后B没有agent采集，不能补写。下一Windows只收现有两次日志/实例存活及已知文件size/hash（不读正文、不重发/重启/清缓存），标识13F3-D9::WINDOWS-POSTTEST-RECEIPT；已派Issue127#7342610932/PR129#7342611382/116#7342611853。Mac收后关联同offer/packet并进入13F2第4项剩余合成文件矩阵准备，再目录、图片、取消恢复；当前不新增发送或CI、不合并关闭发行，3项用户tests/files未stage。此前等待首次信任已由现场操作者完成，不再重复询问接受。
+
+结果manifest与提交的数字日志已脚本核sequence1..32、两offer阶段序列、实际command/packet/done==total/error0及丢弃0、证据SHA256一致。另从本轮已核Windows artifact复制现有五份合成样本至build/task13f2-files/send（900、空、17字节、中文名、1MiB），逐份size/hash通过，receive为空，清单expected-files.json已生成；只是后续矩阵准备，没有传输。diff --check通过；本轮无生产代码修改，不重跑CI。
+
+## D9 Windows收尾接收及13E2B6自动联系人（2026-12-02）
+
+用户要求继续下一真机且默认自动联系人。已读Issue127#7343118969、PR129#7343170155、116回执，REST取得Windows完整c53173f71a10a026aeac6e646404c993de60856f（parent5b3a38962），仅3文件，逐blob及临时index tree核相等并导入原不可变commit，保留3项用户tests/files修改；新分支codex/task-013e2b6-auto-contacts基于它。独立核21条Windows数字记录digest1b440daf...及两offer/packet/command/done/error与Mac相等；正反body总量1874/1948，complete的done一致。第一次校验误要求反向complete也带非零total而失败，读原记录后改按同offer的body.total加complete.done关联，最终通过。Windows ring覆盖336/连续native1..464/无gap如实记录，不称Windows dropped0。正向目标hash已核40b188...；反向fc68b9...仍仅候选源，Mac不掌握原源/保存目标完整路径，不搜私人目录；严格hash对照待补，不阻断用户及双端native基本PASS。D9结果JSON/说明已更新，无重传。
+
+Issue130为13E2B6。复用原核已有广播/Presence，app onAppear默认browse，无目标IP时不选首响应/不产生信任；联系人按钮按当前行在线状态接完整identity/IPv4/port，沿原ticket/fingerprint确认。切换正常Free旧core后新UI generation，清旧文件/预览/选择票据/会话记录；旧回调/面板/信任不得作用新联系人，附件忙和非空草稿阻止切换，同端点重复点选不重启，身份不变但端点变化可重连。当前仍单个活动会话，无并发或磁盘多会话历史；手动IP折叠备用，诊断和原聊天/文件/目录/图片入口保持。Windows生产源、原核C ABI/网络协议/版本/图标不改；本功能未编号发布，不自动升版。原D9运行实例未替换，未发送新文件。
+
+本地检查：按check-original-core-integration.sh原swiftc命令链接现有test archive后，LANTRANS_TEST_FILE_METADATA="$PWD/build/ipmsg-core/ui-file-metadata.jsonl" build/crypto-python/bin/python tests/session/OriginalCorePeerTests.py build/ipmsg-core/ui-integration退出0（/tmp/auto-contacts-integration.log），含真实browse发现→点选→原信任及全部8组Windows请求/聊天/checked文件/目录/四格式图片/取消恢复。模型测试使用production archive构建ModelTests.swift，覆盖同名/离线/过期行、忙/草稿阻止切换、旧generation/退出取消排队和同端点/改端点分支；最终结果见发布回执。工具入口已将本模型测试加入集中CI。bash tools/check-original-core-window.sh退出0（/tmp/auto-contacts-window.log），离线渲染已实际看图，联系人在线/离开/离线、选择标记及折叠IP可见；该fixture图不是真机互通。生产swiftc单编退出0，bash tools/build-macos-original-core-app.sh default及PackageTests均先前通过；补端点重连模型后最终包正在重核，结果见发布回执。仅build产物，未启动替换用户程序。diff --check无错误，三项tests/files不stage。
+
+下一：整个联系人增量完成本地验证后同一最终PR/完整SHA集中ci:full双端验证与Windows静态审阅（Issue130/对应PR，汇总116），不为每个子项再跑CI。接收后Mac固定成功同批材料并沿tasks/task-013f2-next-matrix.md先R1.1自动联系人/点选/文字，再R1.2双向五份固定合成文件块，后目录、图片、取消恢复。当前Windows无需新代码/发文件，已同步Issue127/129/116/130，用户不重复当前成功两份。不合并关闭发行。
+
+最终端点重连模型补齐后，production archive链接ModelTests并运行退出0（/tmp/auto-contacts-model-final.log）；bash tools/build-macos-original-core-app.sh default和python3 tests/session/PackageTests.py "$PWD"再次退出0（/tmp/auto-contacts-final-package-build.log、/tmp/auto-contacts-final-package-check.log），含最终NSLocalNetworkUsageDescription/生产包签名、版本/官方图标/依赖/源码notice/测试隔离检查。最终本地无剩余失败，产品版本仍0.3.4；最终集中CI/审阅状态以GitHub回执为准，不借旧CI成功代替本增量。
+
+## 13F2-R1.0 同批新包及自动发现观察（2026-12-02）
+
+用户说Windows已通过回执并要求继续。gh完整分页读130#7344015910、116#7344017904和PR131 review6149888737：完整81fc076141b3cd7d2e81478247ff4f4426dbb38e正式ACCEPTED，无阻塞项。精确CI46869145972 attempt1 completed/success，Windows143418374216全部21步骤/Mac143418373508全部20步骤success，无失败/跳过；初始无标签run46869140104 skipped不混当通过。独立Git API核checkout2683645807b11b033c6a6439969a449bdb266343与已审head同tree22cbe36fb3e8a202d2e1b8ccd08d4ec23a46af81。新资料分支codex/task-013f2-r1-device基于最终已审runtime，3用户tests/files修改保持。
+
+下载artifact15596559327(Mac)/15596858824(Windows GUI)。gh run download连接过慢54秒未完成，正常SIGTERM仅终止本轮两个下载进程；改gh api zip首次45秒超时仅下部分，不使用不完整文件。最后240秒超时预算的非阻塞下载完整完成，逐外层size/SHA256与GitHub digest完全一致，ZIP CRC/安全路径后解包；未重跑CI。Mac内层ZIP4361113/hash e42b72176a3a7f6bd1c093651f41fec701b1d9b9cf980cbc591cb3a53249d1e2，实际EXE3364272/hash904d76b519abf0cf21aebcf5827458f41b718147892a41790be45a38206014ab。Windows EXE4275200/hashcbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b，manifest checkout一致。全部6样本hash/size、Mac codesign --verify --deep --strict、nm生产无LT_ICTest/testRequest/testReplaceEndpoint、version0.3.4均过；matrix/send复制同6份样本，receive新空。清单references/task-013f2-r1-materials.json及卡tasks/task-013f2-r1-materials.md。
+
+旧Mac窗口无草稿/活动传输，经CUA正常CmdQ旧PID4351，ps确认退出/lsof确认2425无owner；CUA启动build/task13f2-r1-ci/mac-extracted/LanTrans.app，新PID9260/固定路径，UDP2425唯一owner。实际没有输入IP，真实GUI自动出现在线Max-Laptop联系人；尚未点选/信任/发送，文件TCP lane未准备不冒称TCP监听。默认数字日志新session5EA3501D-B25D-419F-87DF-BBDA7322CFC5 sequence1，浏览基线及旧session白名单保存在本轮evidence。自动列表出现为已观察，Windows新实例未READY，不能预填本轮双向/文件通过。
+
+Windows唯一R1.0动作已派130#7344261828/131#7344262258/116#7344262717，后以130#7344360958/131#7344361765/116#7344363209补交叉核EXE及Mac自动联系人观察。对象Windows执行端，直接正常换同批新EXE并回当前IPv4/PID/path/hash/唯一2425/新空receive/公开指纹/session/日志，保持能实时配合，不沿用旧D9 READY。Mac收到后点选、正常信任确认、取B并协调R1.1两条固定UTF8送达，再R1.2五固定样本双向块。新文字/文件均NOT_RUN；用户不需现在手填IP或中转Windows。资料only不触发新全量CI，不合并关闭发行。
+
+### R1.1 自动点选连接、Mac文字送达（2026-12-02）
+
+已拉取Windows本轮新实例READY 130#7344892799/132#7344894414/116#7344896240：PID19416/IP192.168.1.3/新EXE4275200 hashcbc57dc14c76dc7e40dea6f3232ee81f6c648f62471ced01e16898029ac82a9b/sessiona5aa9726-60bf-4809-81e2-91a52694bcef、唯一TCP/UDP2425、receive空。旧14632已正常退出；材料及当前公开fingerprint与固定本轮一致。Mac首次CUA调用因闲置reset未执行，下一调用正常重初始化取得固定app；没有用其他脚本替代GUI。
+
+Mac真实GUI点在线自动联系人（从未输入IP），正常关闭浏览core后等待原公钥确认。显示完整fingerprint53953f6f...43170d1与Windows及此前用户已确认同key相等；点击接受前工具提示用户已更改app，重新读窗口已经连接/已确认，未重复点击。取连接后B：state3/admitted40/dropped0、文件暂无请求、日志ok/当前memoryevicted0；已读默认文件保存本session sequence1..16基线并提交数字日志，不将导出里的旧D9 session混当本轮。ps/hash确认9260及固定EXE一致，lsof确认本实例唯一UDP和TCP2425，文件入口已可用。
+
+先派R1.1 TEXT-ACK-REQUEST 130#7345491180/132#7345491800；等待观察ACK期间实际未收到。因固定文字不受附件120秒保存限制，用户已授权继续测试，协调顺序调整为先完成单方向文字；CUA仅发送一次“R1.1 Mac → Windows 中文 👋”，真实卡片显示送达/草稿清空，不重复发送。随后派MAC-TEXT-DELIVERED 130#7345598648/132#7345600278/116#7345600768：Windows核现有收件1次、只回固定R1.1反向文字一次，同时回R1.2-MAC-GUI900-RECEIVE-ACK，准备新work/receive-files/mac-to-windows/gui-900.json且目标不存在。文件仍等明确即时ACK才发一次，120秒内保存；不提前offer或沿旧卡。最新核GitHub仍本方交接，MacUI尚未观察固定回信。
+
+五份固定样本重新核size/hash通过，本轮receive仍空，无文件发送。docs/references/task-013f2-r1-progress.json记录准确局部结果，connected-baseline.jsonl仅本session16条数字记录；自动发现/点选/连接与Mac单向送达已观察，双向文字Windows独立观察和文件/目标hash仍待。下一owner Windows执行端完成现有一条收件/一条固定回信及即时保存ACK，Mac收到后继续文件，不需用户重复填IP或传旧文件。无runtime改动/构建/CI/合并关闭发行；3用户tests/files未stage。
+
+### R1 用户双向成功反馈与联系人栏精简（2026-12-02）
+
+用户自行测试后明确双方文字/文件仍成功，已更新progress.json为用户现场成功；具体固定样本/源目标hash覆盖未由此推断，不再要求重复旧固定文字或旧两份文件。用户要求左栏以联系人为主、手动IP改小加号弹窗。新分支codex/task-013e2b6-contact-sidebar基于资料15ed9bbcb1ef913595e6354970e7430842f52621；仅改SwiftUI：联系人标题右侧＋打开独立IP弹窗，取消不改model.ip，提交才沿原connectManually；附件忙/非空草稿继续阻止连接并在弹窗提示。去掉发现模式重复“当前设备”卡片，选中标记留在联系人行，自动发现仍默认。未改原核/网络/身份/传输逻辑，版本不变。
+
+本地bash tools/check-original-core-window.sh退出0（/tmp/contact-sidebar-window.log），实际看离线渲染图确认联系人/小加号/列表布局；bash tools/build-macos-original-core-app.sh default及PackageTests执行结果见提交回执（/tmp/contact-sidebar-build.log、/tmp/contact-sidebar-package.log）。未替换当前用户运行实例，不称新弹窗真机已测；新本地包build/macos-app/LanTrans.app。UI小改不为此逐项重跑双端CI；交Windows定向审阅后随下一集中包现场看加号/取消/添加及自动列表。3用户tests/files不stage，不合并关闭发行。
+
+### R2 新侧栏真机与目录/图片准备（2026-12-02）
+
+用户说审阅已过继续测试。已读Windows review6151424667/130#7346535823/116#7346538573，完整3f903932ddbcabd0eec210516004dea10f5c78d7定向ACCEPTED，无阻塞项；本小UI增量不要求另跑双端CI，不能借PR131云端结果称新UI SHA已云端通过。生产源码相对HEAD无差异，已核本地正常包签名及此前PackageTests通过，复制到固定build/task13f2-r2-ui/LanTrans.app，EXE3502144/hash3d524be76d6091d1e2dcadf6bc524660d2a3ebe63631c2a8e47a761d8b5dbdbe。这是本地已审UI增量包，不是新同批云端artifact；Windows生产源和引擎没有变化。
+
+CUA旧9260窗口草稿空、旧传输均终态，实际已见固定文字送达/反向文字及2664发送/258005保存，未读文件内容。正常CmdQ并核进程退出/2425无owner，启动新固定app PID13381。真机已观察自动发现Max-Laptop、联系人栏小＋打开弹窗、空地址提交禁用；输入文档测试地址192.0.2.10后取消，回自动列表未连接该地址，重新打开为空；构造未发送合成草稿后输入地址，显示草稿提示且提交仍禁用，取消保留草稿，随后仅清理本次合成草稿。没有发送或接受新公钥；手动提交/活动附件忙保护现场仍NOT_RUN。已按每段CUA结果发完成标记。
+
+目录合成样本build/task13f2-r2-ui/send/目录 资料包含zero.bin、嵌套/中文17.bin、嵌套/empty空目录，文件hash复用原fixture；四格式图片复制tests/fixtures/task13f/source.*，逐实际hash记录，receive新空。材料及UI检查见docs/references/task-013f2-r2-ui.json。不重复已成功用户文件；下一Windows核当前实例/hash/IP/公开指纹及空目录，保持现有已审Windows引擎包，无需为Mac纯UI重编Windows；回目录单次接收即时ACK，Mac先手动添加实际对端核流程，再一棵目录/落盘树hash；随后反向目录、四图片和取消恢复。未发新目录/图片、未重跑CI、不合并关闭发行，3项用户tests/files未stage。
+
+## 13E2B7 在线／隐身（2026-12-02）
+
+用户确认当前样本目录/图片均双向成功，接收为USER_REPORTED_SUCCESS，不扩大为所有树hash/格式/取消恢复已通过。新增要求默认启动持续发现、顶部右侧在线/隐身、移除发现/断开；分支codex/task-013e2b7-visibility，说明tasks/task-013e2b7-visibility.md。生产SwiftUI已移除两按钮，原非原核备用路径不变；状态默认每次启动在线，运行中保存于transport，重建core在Start前应用，失败不改UI状态，切换期间防重复。
+
+原核串行目录setVisible复用ENTRY/EXIT：清旧queued和leased presence、隐身向广播/已知端点最多48目标尽力EXIT，阻止后续ENTRY/ANS/NOTIFY，仍接收他人presence；上线重新ENTRY。文件能力刷新遵循隐身，文件/聊天既有context保留，公钥协商保留（不是网络匿名）。新增固定宽度本地C ABI LT_ICSetVisible，旧接口/Windows生产源/网络字段未变，wire-protocol已说明；Windows需特别核公钥/已有消息不能使隐身host重置在线。UDP EXIT丢包时沿既有45秒expiry，不承诺瞬间全网一致。
+
+真实PresenceTests新增leased旧在线不可发、EXIT、隐身收对方ENTRY更新联系人但不回在线ANS、profile/away/tick抑制、恢复ENTRY；初编新变量exit与原用例同名失败，改visibilityExit后最终完整LANTRANS_CRYPTO_PYTHON="$PWD/build/crypto-python/bin/python" bash tools/check-original-core-integration.sh退出0（/tmp/visibility-integration.log），含新presence/模型切换成功失败及原全部聊天/Windows请求/文件目录图片取消恢复。bash tools/build-macos-original-core-app.sh default、PackageTests、check-original-core-window.sh均退出0（/tmp/visibility-package-build.log、package.log、window.log）；实际看渲染图，品牌右侧状态/联系人/加号、无发现断开按钮。diff --check通过；新包未运行，当前用户仍PID13381旧R2界面，无新状态实机PASS。版本0.3.4不变，未编号发布。
+
+下一Windows审完整最终SHA/真实EXIT与Host在线历史更新、公钥协商不复活、队列/lease/重连状态；同最终PR整批ci:full一次双端CI，接收后Mac固定新材料单次在线→隐身→在线真机（包含等待广播周期、他人列表离线/历史、Mac持续发现、重连不意外上线）。当前不需要重传目录图片用户文件；不合并关闭发行，3项tests/files未stage。
+
+### 13E2B7 同批取消日常人工指纹确认（2026-12-02）
+
+用户明确认为局域网使用不应人工去对方电脑核密钥，要求Mac自动交换/缓存/校验。已按产品授权改原核Swift transport：只对用户所选identity+IPv4+port且原核已验证的proposal自动调用既有ticket/fingerprint确认与Store首次记录；同key重连直接完成。纯browse不选首响应/不缓存所有人，不自动覆盖已记录身份的冲突key，原Store检查、签名/加解密及文件授权不变。界面移除“首次使用需核对公钥”和抄指纹指引，正常流程不再发kind3人工信任事件；人工票据负例模式仅测试构建，生产nm检查其不出现。此用户新要求覆盖早期每次人工确认的交互约定，不扩展到跳过密码学校验。
+
+真实integration改为无弹窗首次自动记录及同key重连、旧人工答案不影响新连接；原两个替换ticket负例和其他回归用test-only人工路径保留。完整check-original-core-integration.sh退出0（/tmp/automatic-trust-integration.log），首次及缓存重连PASS、原文件目录图片回归通过。初production编译constant自动分支有不可达else警告，改为test-only人工分支加生产单一自动调用后定向重新编译/独立peer执行，最终结果见发布回执。正常生产构建/PackageTests/window-render初轮均过；最终无警告分支再次构建/包/渲染结果见回执。当前用户运行实例未替换，没有新的自动信任实体PASS。
+
+本改动与在线/隐身同批更新PR135（非另开小步CI）；提交前暂移ci:full避免中间提交全量跑，最终SHA发布后集中加回。Windows需重新审最终完整SHA的自动首次缓存/已有冲突拒绝、仅所选peer、ticket/端点与旧回调隔离及生产无test开关，不能沿旧eeae51b6审阅/CI接收新SHA。接收后新包实体应无需人工核指纹，在线/隐身与自动连接一起验证。3用户tests/files不stage、不合并关闭发行。
+
+最终无不可达分支版本按原swiftc命令重新编译ui-integration，独立OriginalCorePeerTests.py退出0（/tmp/automatic-trust-final-integration.log），再次包含首次自动缓存、同key自动重连及所有原回归；最终正常生产build/PackageTests/window-render均退出0（/tmp/automatic-trust-final-build.log、final-package.log、final-window.log），生产无testAutomaticTrust符号，无不可达分支警告。最后仅修正测试打印文本中的旧“重连需人工”描述，无断言或行为变更。最终diff --check通过，本地无残留失败。
+
+### PR136 Windows 状态菜单接收与合并判断（2026-12-03，Asia/Shanghai）
+
+已拉取 Windows PR135 review6152753583（完整5c3bf35536ba04825c3cbee334f9f1173dbe48cd、COMMENTED/正文ACCEPTED）及新增PR136完整7a727034510a17a96d191617d87a757ad87f5a1d、base5c3bf355...、16文件回执。Mac独立静态审阅固定uint32 ABI/串行切换、清延迟presence/两类发送层抑制、EXIT/公钥聊天不复活、文件lane不重置、UI确认后提交及错误回退/草稿和底部设置，结论ACCEPTED，无已发现阻塞项。实际菜单图已查看。详细命令、证据与下一owner见 [审阅记录](reviews/pr136-mac-merge-readiness.md)。
+
+首次隔离Git补丁恢复未应用成功，后用patch恢复并逐16文件Git blob核对全相同；直连fetch无响应后终止本次进程，按既有代理单命令git -c http.proxy=http://127.0.0.1:7890 -c http.lowSpeedLimit=1 -c http.lowSpeedTime=20 fetch --no-tags origin refs/pull/136/head:refs/remotes/origin/pr136-review成功，未改全局设置。实际两提交git diff --check及merge-base --is-ancestor均退出0；Python AST和XAML解析/重复Name检查通过。隔离no-index检查返回1表示目录差异且无whitespace错误，不冒称该命令exit0。未在Mac执行Windows DLL/WPF，WPF本地PASS来自Windows回执。
+
+精确CI46924381847 attempt1/workflow_dispatch/head7a727034... completed success，Win143614867173共21步/Mac143614866249共20步全部success。已下载日志核visibility.py确实执行、隐身双向聊天与公钥、心跳抑制、恢复以及加密文件分段请求/接收流中切隐身PASS；不是只看绿色摘要。未新增CI。新同批artifact IDs15632700218/15631132524/15630129138未过期，但未下载启动或核包内hash，不能记READY/实体PASS。
+
+GitHub PR135/136当前mergeable=true/clean，PR136可合入其目标PR135开发分支；main仍d89c3a2824d8a9f00173cb8895675e103559862b，PR136相对main104提交，76个open PR中沿本base链69个，不能把合并这一层称为整批落main。无required status checks不等于验收完成。建议本次在线/隐身及自动密钥的同批实体通过后集中收口main，不逐小PR重跑CI。当前用户询问可否合并，本轮只审阅判断，不执行合并关闭发行。
+
+下一owner Mac固定同次成功CI双方实际包/hash/单次状态测试卡，再交Windows换新实例READY；双机在线→隐身→在线、绿点/历史、隐身继续发现、公钥/已有消息不复活及Mac自动密钥/同key重连仍NOT_RUN。反馈Issue134/PR136并汇总116，不沿旧READY、不重复成功用户文件、不清缓存或身份。本地独立资料分支codex/review-pr136-merge-readiness基于已审Windows head，三项用户tests/files修改保留未stage，PR135/136原head均不移动，无版本增加。
+
+Mac PR136正式回执 review6155474978（https://github.com/Tinkerzyx/Lan_Trans/pull/136#pullrequestreview-6155474978）已发布，COMMENTED/正文ACCEPTED，绑定最终完整7a727034510a17a96d191617d87a757ad87f5a1d。资料提交与Issue134/116同步位置见GitHub随后回执。
+
+### 13E2B8 本地界面批次上传与融合（2026-12-03）
+
+用户已确认本地连续修改并明确要求“推云端双端构建和代码融合”，此次允许上传并推进汇总合并；不属于正式发行。分支 codex/task-013e2b8-ui-integration，基于 Windows已审7a727034...及资料211641b...。增量联系人精简/用户原图状态按钮/初始无焦点/左右气泡及#183E76不透明白字/内容收缩附件/Enter发送Ctrl换行及IME marked text保护/文件目录拖放同一原发送路径和异步binding复核，详见 tasks/task-013e2b8-ui-integration.md。
+
+各本地版本 build-macos-original-core-app.sh default、check-original-core-window.sh、PackageTests.py 和 diff --check通过；最终 WindowRender 加真实原生输入组件键盘检查和 text.txt49字节等待卡，初NSImage.name属性编译错误已修为setName，最终日志/tmp/ui-batch-final-render.log，旧错误不算PASS。原用户三项tests/files未stage，不把这些修改的本地结果借作云端fixture。没有新网络协议、生产身份开关或版本增加。按本次用户授权用一份指向main的汇总PR，集中一次精确最终SHA双端CI并交Windows审；通过后整合main，不逐历史子PR重测，不发行或冒称新实体矩阵通过。完整SHA/Issue/PR/CI在发布回执补充。

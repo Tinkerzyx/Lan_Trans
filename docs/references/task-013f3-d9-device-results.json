@@ -1,0 +1,114 @@
+{
+  "runtime_head": "a0704c63a078da9caefbca19bb38cf3174d801b4",
+  "ci_checkout": "dd4826e905f455a9bfaee6dde56b47dc8bb8506c",
+  "ci_run": 46846280269,
+  "ci_attempt": 2,
+  "version": "0.3.4",
+  "status": "BIDIRECTIONAL_BASIC_PASS_USER_CONFIRMED_AND_BOTH_NATIVE_CORRELATED",
+  "mac": {
+    "pid": 4351,
+    "sha256": "ca7a8d15913ff85875ac4458f1d3392a2a28134ce5e86092e37d10c7f21e77b9",
+    "session": "930A4814-BCA0-4821-9CE4-8A0229916DA9",
+    "ui": "connected; sent and saved; process alive",
+    "journal": "ok",
+    "admitted": 344,
+    "dropped": 0,
+    "memory_evicted": 0
+  },
+  "windows_ready": {
+    "receipt": "https://github.com/Tinkerzyx/Lan_Trans/issues/127#issuecomment-7342323354",
+    "pid": 14632,
+    "sha256": "67ec3bc431a6e2e887d7ed9a87b752313bf8a832c6a0d231f423de5c3411be62",
+    "session": "6535b08b-fdbe-4846-bab9-2ff563fa299b",
+    "posttest_receipt": "https://github.com/Tinkerzyx/Lan_Trans/issues/127#issuecomment-7343118969"
+  },
+  "transfers": [
+    {
+      "direction": "mac_to_windows",
+      "bytes": 1874,
+      "offer": "300913195",
+      "request_packet": "1796207910",
+      "command": "0x00c00862",
+      "suite": "0x41900004",
+      "format": 1,
+      "native_categories": [
+        101,
+        0,
+        1,
+        2,
+        103,
+        4,
+        6,
+        104
+      ],
+      "native_sequence_range": [
+        6,
+        16
+      ],
+      "done": 1874,
+      "error": 0,
+      "native_dropped": 0,
+      "facade_dropped": 0,
+      "source_sha256": null,
+      "destination_sha256": "40b188cff003e8852975e8206b1f71a1486cc74904d5a1552628494b485cc044",
+      "status": "USER_CONFIRMED_SUCCESS_AND_MAC_SENT"
+    },
+    {
+      "direction": "windows_to_mac",
+      "bytes": 1948,
+      "offer": "1796207926",
+      "request_packet": "133367118",
+      "command": "0x00c00860",
+      "suite": null,
+      "format": 2,
+      "native_categories": [
+        102,
+        103,
+        7,
+        105
+      ],
+      "native_sequence_range": [
+        20,
+        30
+      ],
+      "done": 1948,
+      "error": 0,
+      "native_dropped": 0,
+      "facade_dropped": 0,
+      "source_sha256": null,
+      "destination_sha256": null,
+      "status": "USER_CONFIRMED_SUCCESS_AND_MAC_SAVED",
+      "candidate_source_sha256": "fc68b95f92e897f87ea9c77e1afb6029ae0709762d44c54c9eed3efe2a9a66cc",
+      "candidate_source_status": "CANDIDATE_ONLY_ORIGINAL_PATH_NOT_RETAINED"
+    }
+  ],
+  "export": {
+    "local_relative_path": "build/task13f3-d9-ci/single-test/evidence/mac-posttest-report.txt",
+    "bytes": 21279,
+    "sha256": "c299b1699f1bdca1a4a35798c8ac7a06d76df5f89f2f32fa00829fd151463a29",
+    "sequence_range": [
+      1,
+      48
+    ],
+    "records": 48
+  },
+  "published_numeric_log": {
+    "path": "docs/references/task-013f3-d9-mac-transfers.jsonl",
+    "sha256": "ce43d3062e20868207c8f78a2ea314f17cce898217d1ac1a754520414e769ad0",
+    "sequence_range": [
+      1,
+      32
+    ]
+  },
+  "gui900": "NOT_RUN_AS_SPECIFIED: actual transfers were 1874 and 1948 bytes",
+  "hash_integrity": "PENDING_SOURCE_DESTINATION_COMPARISON",
+  "next": "Basic transfer closeout accepted. Known local counterpart hashes remain pending without private folder search; implement automatic contacts then coordinate uncovered synthetic matrix.",
+  "historical_failures": "PRESERVED; no claim of sole historical cause or full matrix acceptance",
+  "windows_closeout": {
+    "materials_head": "c53173f71a10a026aeac6e646404c993de60856f",
+    "result": "docs/references/task-013f3-d9-windows-results.json",
+    "native_ring_overwrite": 336,
+    "native_sequence_gaps": 0,
+    "posttest_gui_export": "NOT_CAPTURED_WINDOW_NOT_EXPOSED"
+  }
+}

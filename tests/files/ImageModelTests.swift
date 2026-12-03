@@ -5,6 +5,9 @@ final class ImageFakeClient: SessionClient {
  let reportURL=URL(fileURLWithPath:"/synthetic/report")
  var gen:UInt64=0,request:UInt64=0
  var operations:[UInt32]=[]
+ var requiresBoundFileSource=false
+ var imageBindings:[FileSourceBinding]=[]
+ func offerImage(_ path:String,binding:FileSourceBinding,completion:@escaping(UInt64,Int32)->Void){imageBindings.append(binding);request+=1;completion(request,0)}
  func connect(_ ip:String,completion:@escaping(UInt64,Int32)->Void){gen+=1;completion(gen,0)}
  func disconnect(_ generation:UInt64){}
  func trust(_ generation:UInt64,accept:Bool){}
@@ -50,6 +53,42 @@ final class FakeImages: ImagePreviewClient {
   model.fileAction(2,id:1002,path:"/synthetic/late.png");model.apply(SessionEvent(generation:model.generation,kind:11,transfer:1002,fileState:5,attribute:0x01000001));precondition(images.jobs.count==1)
   model.apply(SessionEvent(generation:model.generation,kind:11,transfer:1002,fileState:7,attribute:0x01000001));images.finish(.success(thumb));precondition(model.previews["\(model.generation)-1002"]==nil)
   model.sendImage(URL(fileURLWithPath:"/synthetic/source.png"));model.shutdown();images.finish(.success(thumb));precondition(model.previews.isEmpty && model.previewBytes==0)
+  let bound=ImageFakeClient(), deferred=FakeImages();bound.requiresBoundFileSource=true
+  let linked=ChatModel(client:bound,images:deferred);linked.ip="127.0.0.1";linked.connect()
+  let peer="LT3-"+String(repeating:"b",count:64)
+  linked.apply(SessionEvent(generation:bound.gen,kind:2,peerID:peer))
+  linked.apply(SessionEvent(generation:bound.gen,kind:4,exitCode:1))
+  let first=FileSourceBinding(generation:bound.gen,nativeGeneration:1,peer:peer,context:11)
+  let second=FileSourceBinding(generation:bound.gen,nativeGeneration:1,peer:peer,context:12)
+  linked.apply(SessionEvent(fileSourceBinding:first,generation:bound.gen,kind:13))
+  let oldPanel=linked.captureImageSelection()!
+  linked.apply(SessionEvent(fileSourceBinding:second,generation:bound.gen,kind:13))
+  linked.sendImage(URL(fileURLWithPath:"/synthetic/source.png"),selection:oldPanel)
+  precondition(deferred.jobs.isEmpty && bound.imageBindings.isEmpty && !linked.fileSubmitting)
+  linked.apply(SessionEvent(fileSourceBinding:first,generation:bound.gen,kind:13))
+  linked.sendImage(URL(fileURLWithPath:"/synthetic/source.png"))
+  linked.apply(SessionEvent(fileSourceBinding:second,generation:bound.gen,kind:13))
+  deferred.finish(.success(thumb));precondition(bound.imageBindings.isEmpty && bound.operations.isEmpty && !linked.fileSubmitting)
+  linked.sendImage(URL(fileURLWithPath:"/synthetic/source.png"),selection:linked.captureImageSelection()!);deferred.finish(.success(thumb))
+  precondition(bound.imageBindings == [second] && bound.operations.isEmpty)
+  linked.apply(SessionEvent(fileBinding:FileBinding(generation:bound.gen,nativeGeneration:1,peer:peer,transfer:bound.request,context:12),generation:bound.gen,kind:11,peerID:peer,transfer:bound.request,fileState:4,direction:1,attribute:0x01000001))
+  let boundPanel=linked.captureImageSelection()!
+  linked.disconnect();linked.apply(SessionEvent(generation:bound.gen,kind:10));linked.connect()
+  linked.apply(SessionEvent(generation:bound.gen,kind:2,peerID:peer));linked.apply(SessionEvent(generation:bound.gen,kind:4))
+  linked.apply(SessionEvent(fileSourceBinding:FileSourceBinding(generation:bound.gen,nativeGeneration:2,peer:peer,context:13),generation:bound.gen,kind:13))
+  linked.sendImage(URL(fileURLWithPath:"/synthetic/source.png"),selection:boundPanel)
+  precondition(deferred.jobs.isEmpty && bound.imageBindings == [second])
+  let legacy=ImageFakeClient(), legacyImages=FakeImages(), legacyModel=ChatModel(client:legacy,images:legacyImages)
+  legacyModel.connect();legacyModel.apply(SessionEvent(generation:legacy.gen,kind:4,exitCode:1))
+  let legacyPanel=legacyModel.captureImageSelection()!
+  legacyModel.disconnect();legacyModel.apply(SessionEvent(generation:legacy.gen,kind:10));legacyModel.connect()
+  legacyModel.apply(SessionEvent(generation:legacy.gen,kind:4,exitCode:1))
+  legacyModel.sendImage(URL(fileURLWithPath:"/synthetic/source.png"),selection:legacyPanel)
+  precondition(legacyImages.jobs.isEmpty && legacy.operations.isEmpty && !legacyModel.fileSubmitting)
+  legacyModel.sendImage(URL(fileURLWithPath:"/synthetic/source.png"),selection:legacyModel.captureImageSelection()!)
+  legacyImages.finish(.success(thumb));precondition(legacy.operations == [5])
+  legacyModel.shutdown();linked.shutdown()
+  print("PASS bound image selection rejects same-generation replaced context and uses explicit image source API")
   print("PASS image model: no auto-preview before save, lower-level failure, stale selection/decode across disconnect/reconnect/shutdown, ordinary PNG and 16-entry/16MiB cache eviction")
  }
 }

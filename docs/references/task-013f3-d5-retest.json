@@ -1,0 +1,29 @@
+{
+  "reviewHead": "9586294337f388ff364e530832c9032ce4bb6f72",
+  "ciCheckout": "dfc06298b3af8ebb77c54cdc37d30db2c7a2ad1e",
+  "tree": "3a12815125869e9036d5a1e5aaeca0056e5eb2f4",
+  "run": 46778440025,
+  "artifacts": {
+    "mac": 15556258469,
+    "windowsGui": 15556048082
+  },
+  "macZip": {
+    "path": "build/task13f3-d5-ci/mac-artifact/LanTrans-macOS.zip",
+    "bytes": 4278199,
+    "sha256": "423e722f079fe43d422856fb18fd0a95dc7607f88f3fab081b707b1d7b9379d8"
+  },
+  "macExecutable": {
+    "path": "build/task13f3-d5-ci/mac-extracted/LanTrans.app/Contents/MacOS/LanTrans",
+    "bytes": 2991392,
+    "sha256": "eb850b200af067f7e1eee7e575bc51e5f2fcd115b5e2bcd7cb6c49d9dc874848"
+  },
+  "sample": {
+    "path": "build/task13f3-d5-ci/single-test/send/gui-900.json",
+    "bytes": 900,
+    "sha256": "c031d3cbdc37699d7c6765bd4bba658b3b41611b5681243b9e742a67123a2508"
+  },
+  "windowsExecutable": {
+    "bytes": 4249600,
+    "sha256": "fed24fc74d60d1ce35c7adf3bc5829df63ec886a3e26c88518d6e2d9bf585637"
+  }
+}

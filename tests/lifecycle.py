@@ -11,16 +11,21 @@ from native_api import NativeEngine
 
 
 def available_port():
+    last_error = None
     for attempt in range(100):
         with socket.socket() as probe, socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
             probe.bind(('0.0.0.0', 0))
             port = probe.getsockname()[1]
             try:
                 udp.bind(('0.0.0.0', port))
-            except OSError:
+            except OSError as error:
+                last_error = error
+                # A just-stopped integration process can still own its UDP
+                # port briefly; do not burn all candidates in one tight loop.
+                time.sleep(.02)
                 continue
             return port
-    raise AssertionError('No available TCP/UDP test port')
+    raise AssertionError('No available TCP/UDP test port: ' + repr(last_error))
 
 
 def assert_released(port):

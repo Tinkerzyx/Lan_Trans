@@ -1,6 +1,46 @@
 import Foundation
 
+struct TrustBinding: Equatable {
+    let peer: String
+    let ticket: UInt64
+    let fingerprint: String
+    let address: [UInt8]
+    let port: UInt16
+}
+struct TrustOffer: Identifiable {
+    let generation: UInt64
+    let fingerprint: String
+    let peer: String
+    var binding: TrustBinding? = nil
+    var id: String { "\(generation):\(binding?.peer ?? peer):\(binding?.ticket ?? 0):\(fingerprint)" }
+}
+struct PresenceContact: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let online: Bool
+    let away: Bool
+    var address: String = ""
+    var port: UInt16 = 2425
+}
+// Local UI action identity, distinct from the on-wire protocol.
+struct FileBinding: Equatable {
+    let generation: UInt64
+    let nativeGeneration: UInt64
+    let peer: String
+    let transfer: UInt64
+    var context: UInt64 = 0
+}
+struct FileSourceBinding: Equatable {
+    let generation: UInt64
+    let nativeGeneration: UInt64
+    let peer: String
+    var context: UInt64 = 0
+}
 struct SessionEvent {
+    var fileSourceBinding: FileSourceBinding? = nil
+    var fileBinding: FileBinding? = nil
+    var trustBinding: TrustBinding? = nil
+    var contacts: [PresenceContact] = []
     var generation: UInt64
     var kind: UInt32
     var packet: UInt32 = 0
@@ -20,17 +60,43 @@ struct SessionEvent {
 protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
     var reportURL: URL { get }
+    var supportsTextSend: Bool { get }
+    var supportsImageSend: Bool { get }
+    var supportsDirectorySend: Bool { get }
+    var requiresBoundFileSource: Bool { get }
+    var supportsDiscovery: Bool { get }
+    func setVisible(_ visible: Bool, completion: @escaping (Int32) -> Void)
+    func browse(completion: @escaping (UInt64, Int32) -> Void)
+    func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void)
+    func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
+    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void)
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void)
     func disconnect(_ generation: UInt64)
+    func trust(_ offer: TrustOffer, accept: Bool)
     func trust(_ generation: UInt64, accept: Bool)
     func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void)
+    func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void)
     func report(_ completion: @escaping (String) -> Void)
     func close()
 }
 extension SessionClient {
+    func setVisible(_ visible: Bool, completion: @escaping (Int32) -> Void) { completion(5) }
+    var supportsDiscovery: Bool { false }
+    func browse(completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    var requiresBoundFileSource: Bool { false }
+    func offerImage(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    // Bound original-core actions must be explicitly implemented, never downgraded.
+    func file(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 5) }
+    func trust(_ offer: TrustOffer, accept: Bool) { trust(offer.generation, accept: accept) }
+    var supportsTextSend: Bool { true }
+    var supportsImageSend: Bool { true }
+    var supportsDirectorySend: Bool { false }
     func file(_ operation: UInt32, transfer: UInt64, path: String?, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(0, 1) }
 }
+#if !LANTRANS_ORIGINAL_CORE
 final class SessionTransport: SessionClient {
     var onEvent: ((SessionEvent) -> Void)?
     let reportURL: URL
@@ -126,3 +192,5 @@ final class SessionTransport: SessionClient {
     }
     func close() { io.async { [self] in timer?.cancel(); timer = nil; if let h = handle { LT_MSFree(h); handle = nil } } }
 }
+
+#endif

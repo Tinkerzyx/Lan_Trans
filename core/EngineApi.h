@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 
 #ifdef LANTRANS_ENGINE_EXPORTS
 #define LT_API extern "C" __declspec(dllexport)
@@ -10,6 +11,7 @@ LT_API char * __cdecl LT_Start(int port);
 LT_API char * __cdecl LT_Stop();
 LT_API char * __cdecl LT_GetSnapshot();
 LT_API char * __cdecl LT_Refresh();
+LT_API char * __cdecl LT_SetVisible(uint32_t visible);
 LT_API char * __cdecl LT_Discover(const wchar_t *address, int port);
 LT_API char * __cdecl LT_SetProfile(const wchar_t *name);
 LT_API char * __cdecl LT_SetPrintPolicy(const wchar_t *policy);

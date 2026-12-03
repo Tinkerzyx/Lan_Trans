@@ -1,0 +1,19 @@
+// Namespace original Objective-C classes in the derived, non-UI target.
+#define MessageCenter LTIPMessageCenter
+#define Config LTIPConfig
+#define UserManager LTIPUserManager
+#define UserInfo LTIPUserInfo
+#define RecvMessage LTIPRecvMessage
+#define SendMessage LTIPSendMessage
+#define RecvAttachment LTIPRecvAttachment
+#define RecvFile LTIPRecvFile
+#define RecvClipboard LTIPRecvClipboard
+#define SendAttachment LTIPSendAttachment
+#define RetryInfo LTIPRetryInfo
+#define CryptoManager LTIPCryptoManager
+#define CryptoCapability LTIPCryptoCapability
+#define RSAPublicKey LTIPRSAPublicKey
+#define RefuseInfo LTIPRefuseInfo
+#define IPMessenger LTIPCoreCategory
+#define DownloaderContext LTIPDownloaderContext
+#define DownloaderDelegate LTIPDownloaderDelegate

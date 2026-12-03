@@ -3,14 +3,15 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mode=${1:-production}
 case "$mode" in
- production) output="$root/build/macos-app"; define=; swift_define=; header="$root/platform/macos/MacSession.h"; bundle=LanTrans.app; identifier=com.tinkerzyx.lantrans.dev;;
+ production) exec bash "$root/tools/build-macos-original-core-app.sh" default;;
+ legacy-production) output="$root/build/macos-legacy-app"; define=; swift_define=; header="$root/platform/macos/MacSession.h"; bundle=LanTrans.app; identifier=com.tinkerzyx.lantrans.legacy.dev;;
  test) output="$root/build/macos-app-test"; define=-DLANTRANS_CHAT_TEST; swift_define=-DLANTRANS_GUI_TEST; header="$root/tests/session/SessionTest.h"; bundle=LanTransUITest.app; identifier=com.tinkerzyx.lantrans.ui-test;;
  *) exit 2;;
 esac
 if [[ -n "${LANTRANS_SANITIZER_FLAGS:-}" ]]; then output="$root/build/macos-app-sanitizers"; fi
 app="$output/$bundle"
 mkdir -p "$output/objects" "$app/Contents/MacOS" "$app/Contents/Resources"
-sources=(shared/engine/FileWire.cpp shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp platform/macos/MacFiles.cpp)
+sources=(shared/engine/FileWire.cpp shared/engine/Chat.cpp shared/engine/Crypto.cpp shared/engine/IPDict.cpp shared/engine/WirePacket.cpp shared/engine/Discovery.cpp shared/engine/DiscoveryWire.cpp platform/macos/MacCrypto.cpp platform/macos/ChatStore.cpp platform/macos/MacIdentity.cpp platform/macos/IdentityInternal.cpp platform/macos/MacSession.cpp platform/macos/MacSessionEngine.cpp platform/macos/MacFiles.cpp platform/macos/MacFilesSession.cpp)
 objects=()
 for source in "${sources[@]}"; do
  object="$output/objects/$(basename "$source" .cpp).o"

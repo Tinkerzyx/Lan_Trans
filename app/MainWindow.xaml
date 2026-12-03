@@ -21,6 +21,58 @@
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Background" Value="{StaticResource Accent}"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/>
     </Style>
+    <Style x:Key="PresenceOption" TargetType="ComboBoxItem">
+      <Setter Property="Foreground" Value="#35594F"/><Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Margin" Value="0,1"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+        <Border x:Name="OptionSurface" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+          <Grid><ContentPresenter Margin="0,0,17,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SelectedMark" Text="✓" Foreground="#137568" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"/>
+          </Grid>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="OptionSurface" Property="Background" Value="#F0F6F3"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="OptionSurface" Property="Background" Value="#E3F1ED"/><Setter TargetName="SelectedMark" Property="Visibility" Value="Visible"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="OptionSurface" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="PresenceSelector" TargetType="ComboBox">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#35594F"/>
+      <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="ItemContainerStyle" Value="{StaticResource PresenceOption}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+        <Grid>
+          <ToggleButton x:Name="PresenceToggle" Focusable="False" ClickMode="Press" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                        IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+              <Border x:Name="PresenceSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="9,6">
+                <ContentPresenter VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PresenceSurface" Property="Background" Value="#EDF4F1"/></Trigger>
+                <Trigger Property="IsChecked" Value="True"><Setter TargetName="PresenceSurface" Property="Background" Value="#E3F1ED"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></ToggleButton.Template>
+            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="9"/></Grid.ColumnDefinitions>
+              <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center"/>
+              <Path Grid.Column="1" Data="M 1,1 L 4.5,4.5 L 8,1" Stroke="#718A81" StrokeThickness="1.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center"/>
+            </Grid>
+          </ToggleButton>
+          <Popup x:Name="PART_Popup" Placement="Bottom" Width="124" HorizontalOffset="-34" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
+                 IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+            <Border x:Name="PresenceMenu" Margin="6,4,6,8" Background="White" BorderBrush="#E1EAE5" BorderThickness="1" CornerRadius="9" Padding="4">
+              <Border.Effect><DropShadowEffect Color="#24483C" BlurRadius="12" ShadowDepth="2" Opacity="0.12"/></Border.Effect>
+              <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="PresenceToggle" Property="BorderBrush" Value="#58A28E"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PresenceToggle" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="SettingsTab" TargetType="TabItem">
       <Setter Property="Foreground" Value="#607584"/><Setter Property="Padding" Value="13,8"/><Setter Property="Margin" Value="0,0,4,0"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
@@ -68,8 +120,13 @@
       <DockPanel Margin="12,0,12,0">
         <StackPanel DockPanel.Dock="Top" Margin="2,18,2,8">
           <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <TextBlock Text="局域网消息" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Name="SettingsButton" Content="设置" HorizontalAlignment="Right" Padding="8,5" FontSize="12" ToolTip="设置"/>
+            <ComboBox Name="VisibilitySelector" Grid.Column="1" Style="{StaticResource PresenceSelector}" Width="84" Height="30" FontSize="12" VerticalContentAlignment="Center"
+                      SelectedIndex="0" IsEnabled="False" ToolTip="隐身时对方看到离线；本机继续接收联系人公告和消息。" AutomationProperties.Name="在线状态">
+              <ComboBoxItem><StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Fill="#137568" Margin="0,0,6,0"/><TextBlock Text="在线"/></StackPanel></ComboBoxItem>
+              <ComboBoxItem><StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Fill="#71848F" Margin="0,0,6,0"/><TextBlock Text="隐身"/></StackPanel></ComboBoxItem>
+            </ComboBox>
           </Grid>
           <TextBlock Name="PeerCount" Text="正在发现附近设备…" Foreground="#687C88" FontSize="12" Margin="0,6,0,14" TextTrimming="CharacterEllipsis"/>
           <Grid>
@@ -86,8 +143,12 @@
           </Grid>
         </StackPanel>
         <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="#E4EAED" Padding="2,11" Margin="0,8,0,0">
-          <StackPanel><TextBlock Name="ConnectionLabel" Text="● 正在启动" Foreground="#137568" FontSize="12"/>
-            <TextBlock Name="LocalLabel" Text="无需账号 · 局域网直连" Foreground="#71848F" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center"><TextBlock Name="ConnectionLabel" Text="● 正在启动" Foreground="#137568" FontSize="12" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Name="LocalLabel" Text="无需账号 · 局域网直连" Foreground="#71848F" FontSize="11" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/></StackPanel>
+            <Button Name="SettingsButton" Grid.Column="1" Content="设置" Padding="8,6" Margin="6,0,0,0" FontSize="12" ToolTip="设置" VerticalAlignment="Center"/>
+          </Grid>
         </Border>
         <ListBox Name="ContactList" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
           <ListBox.ItemTemplate><DataTemplate><Grid ToolTip="{Binding Details}">

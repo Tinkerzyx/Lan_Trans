@@ -113,3 +113,25 @@ LANTRANS_SANITIZER_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' 
 `tests/protocol/v1-packets.txt` 为从现有编码规则和独立对端测试构造的七个固定 hex 样本，**不是 Windows 抓包**：发现、多 NUL 元数据、中文表情/冒号/换行、回执、图片 offer、文件请求、目录请求、uint32 边界。C++ 测试还验证逐字节截断、坏数字、溢出、空字段、空指针和失败输出清零。检查不依赖完整 Xcode。
 
 同一检查入口还运行八组 Windows 上游 IPDict 基础向量与 C11 调用测试。共享实现已有基础编解码、发现、密码学与文本会话；Windows 参考和 Mac 反向输入由 tests/export-crypto.ps1 验证，附件目录流向量后续独立安排。任务 4/5 的真实双机定向发现/重复启动身份及任务 8 一次真实双向加密文本已验收；广播、长期恢复和真实文件互传仍未验收，不宣告协议合同已全部完成。
+
+## B3B2B原Mac内核接线证据
+
+发现/公钥交换仍沿用现有v1：GETPUBKEY mode0x72 body为hex能力；ANSPUBKEY mode0x73 body为`cap:10001-`后512个hex模数字符（RSA2048），已有codec现由ChatStore辅助函数供旧MacSession及原内核适配共用。新适配仅声明原chat能力0x40500004/发现0x03c00000，接收兼容Win完整能力额外位，不据此开放其他套件/文件。来源端点取实际recvfrom，发现和key reply不是认证消息，仍走明确指纹确认。
+
+原UDP收包/同socket pump已以临时回环对端验证密文、既有Chat语义、同封装重试及v1 receipt，不改变其wire字段。LT_ChatPendingUntil是本地只读C接口，控制队列/租约期限也只在本地；不把它或160字节peer快照作为网络格式。公开生产Start未开启，证据与未测边界见 [B3B2B回执](reviews/task-013e2b3b2b-discovery-pump.md)，不是实体Windows/Mac通过。
+
+### 13E2B3B2C3 发现生命周期复用
+
+原内核适配复用已有共享Discovery的10秒ENTRY刷新/45秒离线及来源匹配EXIT，wire仍v1 mode1/2/3/4，发现能力0x03c00000、离开选项0x100，GETPUBKEY/明确指纹门槛不变；运行时profile/away用mode4，不追加新字段。发现presence不是认证或Chat configured。正式Stop同原fd最多48个去重目的地MSG_DONTWAIT尽力EXIT，无送达保证。接收200包/秒全局、160包/秒每IPv4及64来源表是本地资源策略，不是网络协议字段；C快照616/24字节同样只属于本地ABI。真实测试只loopback，不宣告当前Windows GUI/LAN互通。
+
+### B5B2本地附件事件
+
+附件offer/ACK仍走既有FileWire/IPDict和MacFiles密码学。新Facade V2 kind7/file_event的JSON仅为本地元数据（64位整数用十进制字符串），不是网络协议或UI XML；无新增wire字段。本轮附件激活仅测试入口，正式仍chat-only，不把本地路由测试当新产品文件互通验收。
+
+## 13F3-D5 Mac 实际能力发布
+
+Mac presence 的 `FILEATTACHOPT=0x00200000` 和 `CAPFILEENCOPT=0x00040000` 必须随真实文件 listener/key/lane 就绪状态发布，不以已发现或已认证聊天替代。当前每个 runtime 只准备一个选定 peer 的文件 lane；公告不是身份授权，入站仍需同端点、已固定 key、checked context 及单次 offer grant。未准备/失败/撤销后不声称就绪；ENTRY/ANSENTRY/NOTIFY 共用声明，EXIT 不声明文件能力。
+公钥回复复用已有 `0x41d00004`，包含 RSA2048/AES256/SHA256、IPDict CTR、packet-number IV、base64。Windows 原 `recvdlg.cpp` 根据 CAPFILEENC 和公钥 PACKETNO_IV 等能力决定普通文件的加密 GETDIRFILES；缺任一位可能选择当前 Mac 严格解析器不支持的请求。修复声明与已实现能力的一致性，不放宽加密请求/正文门槛。实现与证据边界见 [能力修复审阅](reviews/task-013f3-file-capabilities.md)。
+# 在线可见性（13E2B7）
+
+在线／隐身复用已有v1 ENTRY(1)、EXIT(2)、ANSENTRY(3)、NOTIFY(4)，不增加网络字段。隐身发best-effort EXIT并停止本地在线presence及回复，仍接收其他端presence；恢复在线重新ENTRY。该状态与away(0x100)不同，不用“离开”模拟隐身。本地LT_ICSetVisible不是网络协议。已有历史保留与在线绿点刷新由接收端原EXIT/离线策略实现，须Windows审阅和实体核验；公钥/已有认证业务不等于网络匿名。

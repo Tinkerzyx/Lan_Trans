@@ -1,11 +1,13 @@
 #include "../upstream/ipmsg-master/src/ipmsg.h"
 #include "EngineService.h"
 #include "DeviceIdentity.h"
+#include "TransferDiagnostics.h"
 #include "../build/ProductVersion.h"
 #include <sstream>
 #include <set>
 #include <algorithm>
 #include <stdexcept>
+#include <atomic>
 
 using namespace std;
 
@@ -15,6 +17,7 @@ const UINT ImageAttribute = 0x01000000;
 const int64 ImageLimit = 50 * 1024 * 1024;
 const ULONG ControlOption = IPMSG_FLAG_RESV1;
 ULONG printFlags = 0;
+atomic<bool> visible { true };
 set<ULONG> controlPackets;
 bool IsImage(FileInfo *file) {
     string name = file->Fname();
@@ -81,6 +84,10 @@ string Error(const string &message) { return "<result ok=\"0\"" + Attr("error", 
 
 void EngineService::Start(TMainWin *main) { engine = main; nextDiscovery = GetTickCount64() + 1500; }
 ULONG EngineService::PrintFlags() { return printFlags; }
+bool EngineService::CanAnnounce(ULONG command) {
+    ULONG mode = GET_MODE(command);
+    return visible || (mode != IPMSG_BR_ENTRY && mode != IPMSG_ANSENTRY && mode != IPMSG_BR_ABSENCE);
+}
 bool EngineService::PacketReceived(const MsgBuf *message) {
     receivedPackets++;
     lastMode = GET_MODE(message->command);
@@ -102,6 +109,7 @@ bool EngineService::PacketReceived(const MsgBuf *message) {
 }
 void EngineService::DiscoverPeers() {
     if (!engine) return;
+    if (!visible) { nextDiscovery = GetTickCount64() + 10000; return; }
     engine->MakeBrListEx();
     for (auto address = engine->brListEx.TopObj(); address; address = engine->brListEx.NextObj(address))
         engine->BroadcastEntrySub(address->Addr(), engine->portNo, IPMSG_BR_ENTRY);
@@ -124,11 +132,15 @@ void EngineService::Tick() {
     for (int index = 0; index < engine->hosts.HostCnt(); index++) {
         Host *host = engine->hosts.GetHost(index);
         auto seen = lastSeen.find(Peer(host->hostSub));
-        if (seen == lastSeen.end() || now - seen->second >= 45000) host->active = false;
+        if (seen == lastSeen.end() || now - seen->second >= 45000) {
+            if(host->active&&host->fileCapabilityEpoch!=UINT64_MAX)++host->fileCapabilityEpoch;
+            host->active = false;
+        }
     }
     if (now >= nextDiscovery) DiscoverPeers();
 }
 void EngineService::CancelActive(TRecvDlg *dialog) {
+	lt_transfer::Record(lt_transfer::Cancelled,dialog->msg.packetNo);
     if (dialog->fileObj && dialog->fileObj->conInfo) {
         shutdown(dialog->fileObj->conInfo->sd, SD_BOTH);
         dialog->EndRecvFile(true);
@@ -142,7 +154,7 @@ void EngineService::Reset() {
     completedFiles.clear();
     failedFiles.clear();
     outgoingImages.clear(); outgoingTotals.clear(); sentBytes.clear();
-    controlPackets.clear(); printFlags = 0;
+    controlPackets.clear(); printFlags = 0; visible = true;
     receivedPackets = 0;
     lastMode = 0;
     lastSeen.clear(); lastChallenge.clear(); nextDiscovery = 0;
@@ -161,6 +173,7 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     // Recovered send queues retain command flags, but not our process-local index.
     if (message->Size() > 0 && (message->Entry(0)->Command() & ControlOption)) controlPackets.insert(message->PacketNo());
     if (message->shareStr.Len()) {
+        lt_transfer::Record(lt_transfer::Offered,message->PacketNo(),0,0,0,0,0,0,0,0,0,0,0,0,1);
         ShareInfo share(message->shareStr.Buf());
         string names;
         for (int index = 0; index < share.fileCnt; index++) {
@@ -174,6 +187,7 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     outgoing.push_back(message);
 }
 void EngineService::SentFile(ULONG packet, int fileId, bool success, long long bytes) {
+    lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,packet,0,0,0,0,0,0,0,0,0,success?0:1,bytes,0,1);
     if (success) { sentBytes[packet]+=bytes; completedFiles[packet].insert(fileId); failedFiles[packet].erase(fileId); }
     else failedFiles[packet].insert(fileId);
 }
@@ -212,6 +226,9 @@ void EngineService::Received(TRecvDlg *dialog) {
     inbox.push_back(item);
 }
 void EngineService::Completed(TRecvDlg *dialog, bool success) {
+    if(success)dialog->fileOfferCancelled=true;
+	lt_transfer::Record(success?lt_transfer::Complete:lt_transfer::Stopped,dialog->msg.packetNo,dialog->fileRequestPacket,dialog->fileRequestCommand,dialog->fileRequestSuite,0,0,0,0,0,0,success?0:1,
+		dialog->fileObj->totalTrans,dialog->fileObj->fileInfo?dialog->fileObj->fileInfo->Size():0);
     for (Inbox &entry: inbox) {
         if (entry.dialogId != dialog->twinId) continue;
         entry.transfer = success ? "complete" : "error";
@@ -224,6 +241,36 @@ void EngineService::Completed(TRecvDlg *dialog, bool success) {
 string EngineService::Execute(EngineOperation operation, const vector<string> &arguments) {
     vector<string> fields(1);
     fields.insert(fields.end(), arguments.begin(), arguments.end());
+    if (operation == EngineOperation::Visibility) {
+        if (fields.at(1) != "0" && fields.at(1) != "1") return Error("在线状态无效。");
+        bool requested = fields[1] == "1";
+        if (visible != requested) {
+            visible = requested;
+            // The native message loop owns both this transition and UDP sends.
+            // Drop delayed answers so they cannot survive a quick hidden/online cycle.
+            engine->KillTimer(IPMSG_ANS_TIMER);
+            engine->ansTimerID = 0;
+            while (auto answer = engine->ansList->GetObj(USED_LIST)) engine->ansList->PutObj(FREE_LIST, answer);
+            engine->KillTimer(IPMSG_ENTRY_TIMER);
+            engine->KillTimer(IPMSG_DELAYENTRY_TIMER);
+            if (visible) { DiscoverPeers(); }
+            else {
+                engine->BroadcastEntry(IPMSG_BR_EXIT);
+                // Known direct peers may not receive a subnet broadcast.
+                set<string> targets;
+                auto leave = [&](HostSub &peer) {
+                    if (IsSameHost(&peer, engine->msgMng->GetLocalHost())) return;
+                    if (!peer.addr.IsEnabled() || !peer.portNo || targets.size() >= 256) return;
+                    string endpoint = string(peer.addr.S()) + ":" + Number(peer.portNo);
+                    if (targets.insert(endpoint).second) engine->BroadcastEntrySub(&peer, IPMSG_BR_EXIT);
+                };
+                for (int i = 0; i < engine->hosts.HostCnt(); ++i) leave(engine->hosts.GetHost(i)->hostSub);
+                for (auto &target : directedTargets) leave(target);
+                for (int i = 0; i < engine->cfg->priorityHosts.HostCnt(); ++i) leave(engine->cfg->priorityHosts.GetHost(i)->hostSub);
+            }
+        }
+        return "<result ok=\"1\"" + Attr("visible", visible ? "1" : "0") + "/>";
+    }
     if (operation == EngineOperation::ReleaseControls) {
         string selected = "\n" + fields.at(1) + "\n";
         if (selected.size() > 1024 * 1024) return Error("控制消息回收列表过大。");
@@ -243,7 +290,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
     }
     if (operation == EngineOperation::Snapshot) {
         string output = "<state api=\"4\" engine=\"in-process\"" + Attr("nick", engine->cfg->NickNameStr) + Attr("group", engine->cfg->GroupNameStr)
-            + Attr("appVersion", LT_PRODUCT_VERSION) + Attr("deviceId", Peer(*engine->msgMng->GetLocalHost()))
+            + Attr("appVersion", LT_PRODUCT_VERSION) + Attr("visible", visible ? "1" : "0") + Attr("deviceId", Peer(*engine->msgMng->GetLocalHost()))
             + Attr("port", Number(engine->portNo)) + Attr("absence", Number(engine->cfg->AbsenceCheck))
             + Attr("pid", Number(GetCurrentProcessId())) + Attr("receivedPackets", Number(receivedPackets))
             + Attr("lastMode", Number(lastMode)) + "><policy"
@@ -332,7 +379,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                 + Attr("totalBytes",Number(entry.totalBytes)) + Attr("bytes", Number(entry.bytes)) + Attr("directory", entry.directory) + Attr("transferError", entry.transferError) + "><body>"
                 + Xml(entry.sealed && !entry.opened ? "" : entry.body) + "</body><files>" + Xml(entry.files) + "</files></message>";
         }
-        return output + "</messages></state>";
+        return output + "</messages>" + lt_transfer::SnapshotXml() + "</state>";
     }
     if (operation == EngineOperation::Refresh) { DiscoverPeers(); return Ok(); }
     if (operation == EngineOperation::PrintPolicy) {
@@ -366,6 +413,8 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
         TRecvDlg *dialog = engine->recvList.Search(iterator->dialogId);
         if (!dialog) return Error("附件会话已结束，请让发送方重新发送。");
         if (operation == EngineOperation::Cancel) {
+            dialog->fileOfferCancelled=true;
+            lt_transfer::Record(lt_transfer::Cancelled,dialog->msg.packetNo,dialog->fileRequestPacket,dialog->fileRequestCommand,dialog->fileRequestSuite);
             if (dialog->fileObj && dialog->fileObj->conInfo) dialog->EndRecvFile(true);
             return Ok();
         }

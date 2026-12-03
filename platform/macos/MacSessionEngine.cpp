@@ -34,11 +34,6 @@ uint32_t randomPacket(){
     require(lt_crypto::backend::random(reinterpret_cast<uint8_t *>(&n),4),"random_failed");
     return 1+n%1000000000;
 }
-std::string hex(const uint8_t *p,size_t n){
-    std::string out;
-    for(size_t i=0;i<n;++i){out+="0123456789abcdef"[p[i]>>4];out+="0123456789abcdef"[p[i]&15];}
-    return out;
-}
 uint32_t hexInt(const std::string &s){
     require(!s.empty()&&s.size()<=8,"public_invalid");uint32_t n=0;
     for(char c:s){if(c>='A'&&c<='F')c=static_cast<char>(c-'A'+'a');
@@ -48,18 +43,10 @@ uint32_t hexInt(const std::string &s){
     return n;
 }
 lt_chat::Key publicKey(const std::string &body){
-    const auto colon=body.find(':'),dash=body.find('-');
-    require(colon!=std::string::npos&&dash!=std::string::npos&&dash>colon,"public_invalid");
-    const auto caps=hexInt(body.substr(0,colon));
-    require((caps&0x40100004)==0x40100004,"public_capability_unsupported");
-    require(hexInt(body.substr(colon+1,dash-colon-1))==65537,"public_invalid");
-    const auto text=body.substr(dash+1);require(text.size()==512,"public_invalid");
-    Bytes der={0x30,0x82,1,0x0a,2,0x82,1,1,0};
-    for(size_t i=0;i<text.size();i+=2)der.push_back(static_cast<uint8_t>(hexInt(text.substr(i,2))));
-    der.insert(der.end(),{2,3,1,0,1});LT_CKey *key=nullptr;
-    require(!LT_MacCryptoKeyImport(der.data(),static_cast<uint32_t>(der.size()),0,&key),"public_invalid");
-    return lt_chat::Key(key,LT_MacCryptoKeyFree);
+    try{return lt_chat::parsePublicAnswer(reinterpret_cast<const uint8_t *>(body.data()),static_cast<uint32_t>(body.size()));}
+    catch(const lt_chat::StoreError &error){throw Failure{error.code};}
 }
+
 struct Socket {int fd=-1;~Socket(){if(fd>=0)close(fd);}};
 struct ChatDeleter {void operator()(LT_Chat *p)const{LT_ChatFree(p);}};
 Outcome chatOutcome(uint32_t why){
@@ -94,9 +81,8 @@ void execute(lt_session::Worker &host,ChatReport &report,uint64_t start){
     {uint8_t token[68];uint32_t n=0;require(!LT_MacIdentityRead(token,68,&n),"identity_failed");
      local.assign(reinterpret_cast<char *>(token),68);storePath=lt_chat::productionStorePath();}
     report.success(Stage::Startup);report.enter(Stage::Storage,elapsed());host.sync(report);
-    lt_chat::Store store(storePath);uint8_t modulus[256];
-    require(lt_crypto::backend::keyInfo(store.ownKey.get(),modulus),"storage_public_export_failed");
-    const auto ownAnswer=std::string(options.files?"41d00004:10001-":"40500004:10001-")+hex(modulus,256);
+    lt_chat::Store store(storePath);
+    const auto ownAnswer=lt_chat::publicAnswer(store.ownKey.get(),options.files?0x41d00004:0x40500004);
     const uint32_t discoveryFlags=options.files?0x03e40000:0x03c00000;
     report.success(Stage::Storage);
     if(host.stop.load()){report.reason=host.stop.load()==1?"quit_before_ready":host.stop.load()==3?"input_closed":"cancelled";report.exit=host.stop.load()==1?3:130;return;}

@@ -160,6 +160,9 @@ char * __cdecl LT_Stop() {
 }
 char * __cdecl LT_GetSnapshot() { return Boundary([] { return Invoke(EngineOperation::Snapshot); }); }
 char * __cdecl LT_Refresh() { return Boundary([] { return Invoke(EngineOperation::Refresh); }); }
+char * __cdecl LT_SetVisible(uint32_t visible) {
+    return Boundary([&] { return visible <= 1 ? Invoke(EngineOperation::Visibility, { std::to_string(visible) }) : Failure("Invalid visibility value."); });
+}
 char * __cdecl LT_Discover(const wchar_t *address, int port) { return Boundary([&] { return Invoke(EngineOperation::Discover, { Utf8(address), std::to_string(port) }); }); }
 char * __cdecl LT_SetProfile(const wchar_t *name) { return Boundary([&] { return Invoke(EngineOperation::Profile, { Utf8(name) }); }); }
 char * __cdecl LT_SetPrintPolicy(const wchar_t *policy) { return Boundary([&] { return Invoke(EngineOperation::PrintPolicy, { Utf8(policy) }); }); }

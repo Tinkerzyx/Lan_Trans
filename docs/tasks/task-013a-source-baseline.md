@@ -1,6 +1,6 @@
 # 13A macOS IPMessenger源码基线
 
-状态：当前派发，待执行。父任务见[任务13](task-013-macos-ipmessenger-reuse.md)。负责人：Mac开发端；接收方：仓库审阅端。
+状态：Windows已静态接收基线，合流前文档勘误已补，PR尚未合并；回执见[13A回执](../reviews/task-013a-source-baseline.md)。父任务见[任务13](task-013-macos-ipmessenger-reuse.md)。负责人：Mac开发端；接收方：仓库审阅端。
 
 ## 输入
 
