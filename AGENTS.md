@@ -23,5 +23,5 @@
 # Local acceptance and CI cadence
 
 - Follow the latest local-first process in docs/development.md. Push intermediate branches/PRs for synchronization and review without cloud CI. Do not add ci:full or dispatch full CI for each small change.
-- Build and run focused checks locally, then record two rounds of relevant dual-device interaction testing with exact source SHA and runtime hash before batch integration. Agents may inspect the other platform's unmerged branch directly.
+- Develop each platform on its own branch and verify local functionality plus cross-platform interactions. Combine both submissions into one integration branch/PR, share code where it actually helps, rebuild locally on both platforms and verify the combined result before final main integration. Record exact source SHA and runtime hash. Agents may inspect the other platform's unmerged branch directly.
 - Integrate the locally accepted batch into main once; main push performs the single final dual-platform CI. Do not duplicate it with PR full CI. Manual workflow_dispatch is only for an explicitly requested final/environment check. Keep actual-device acceptance and CI results distinct.
