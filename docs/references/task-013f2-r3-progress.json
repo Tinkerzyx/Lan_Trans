@@ -1,0 +1,117 @@
+{
+  "task": "13F2-R3",
+  "recorded_at": "2026-12-03T15:00:29.716768+08:00",
+  "main_sha": "0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e",
+  "tree": "389a156f82cd6f464c8379972604e04b13de7659",
+  "version": "0.3.4",
+  "package_manifest": "task-013f2-r3-packages.json",
+  "ci_run": 47045326380,
+  "ci_conclusion": "success",
+  "windows_ready": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7369577700",
+  "mac_runtime_sha256": "0843a473a2d97410dba49155f9320418eb5fef9ac2beb5198530395fe522d2ca",
+  "mac_session": "5BE9BBD6-3DB2-4725-93E5-922872B28DA7",
+  "tests": {
+    "R3.0": {
+      "status": "READY",
+      "mac_unique_tcp_udp_2425": true,
+      "automatic_contact_connection": true
+    },
+    "R3.1": {
+      "status": "USER_CONFIRMED_NATIVE_SEND_COMPLETE_RECEIVER_HASH_PENDING",
+      "user_observation": "Received expected items, nested folders and files, and empty directories with correct hierarchy.",
+      "pre_send_preview": "User reported test complete after operation card; 4-to-4-to-3 and drag-specific UI were not independently observed by agent.",
+      "native_complete": [
+        {
+          "offer": "43280840",
+          "request_packet": "1796282386",
+          "transfer": "1",
+          "done": 29,
+          "total": 29,
+          "error": 0
+        },
+        {
+          "offer": "43280841",
+          "request_packet": "1796282411",
+          "transfer": "2",
+          "done": 17,
+          "total": 17,
+          "error": 0
+        },
+        {
+          "offer": "43280842",
+          "request_packet": "1796282435",
+          "transfer": "3",
+          "done": 21,
+          "total": 21,
+          "error": 0
+        }
+      ],
+      "exact_three_offer_commands": true,
+      "sender_payload_total": 67,
+      "source_files": [
+        {
+          "path": "A.txt",
+          "bytes": 29,
+          "sha256": "df264b5f2ff267e6fb98a8e0c0d8c60baf212e1c086a018f872b5353e104a5dd"
+        },
+        {
+          "path": "Folder-A/nested/data.bin",
+          "bytes": 17,
+          "sha256": "3e5718fea51a8f3f5baca61c77afab473c1810f8b9db330273b4011ce92c787e"
+        },
+        {
+          "path": "Folder-B/note.txt",
+          "bytes": 21,
+          "sha256": "e4393c8d9721ec0c55ff0d82f118516aba6473fc2fdde2c0a5e5eb05808c48e5"
+        },
+        {
+          "path": "Folder-B/zero.bin",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      ],
+      "expected_empty_directory": "Folder-A/empty",
+      "receiver_hash_comparison": "PENDING_WINDOWS_EXISTING_RESULTS",
+      "evidence": "task-013f2-r3-mac-send.jsonl",
+      "evidence_records": 49,
+      "evidence_sha256": "4b7d1d9fb7a41f63dc40357ed256af8f160ca8dc7beac190459423b26974b37d"
+    },
+    "R3.2A": {
+      "status": "FAIL_DIAGNOSIS_PENDING_SENDER_EVIDENCE",
+      "direction": "windows_to_mac",
+      "case": "User-selected real nested folder; contents not published.",
+      "offer": "1796282661",
+      "request_packet": "501367408",
+      "transfer": "9223372036854775809",
+      "format": 2,
+      "command": 12585058,
+      "received_bytes": 257895914,
+      "reported_total_is_dynamic": true,
+      "terminal_state": 7,
+      "terminal_error": 3,
+      "native_elapsed_ms": 104426,
+      "mac_cancel_command_present": false,
+      "context_revocation_present": false,
+      "native_dropped": 0,
+      "facade_dropped": 0,
+      "cause": "Not uniquely determined. Directory feed/finish and CTR errors share code 3; sender evidence requested.",
+      "evidence": "task-013f2-r3-mac-reverse-failure.jsonl",
+      "evidence_records": 31,
+      "evidence_sha256": "e368d746bde6ea2a5ceb80a95df6bd35ba24b676cc389c069d2202be5b464575",
+      "windows_request": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370378486",
+      "source_summary_request": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370437390"
+    },
+    "R3.2B": {
+      "status": "NOT_RUN",
+      "case": "Two sibling Windows junctions materialized as ordinary directories on Mac."
+    },
+    "R3.3": {
+      "status": "NOT_RUN",
+      "case": "Online/invisible presence both ways."
+    }
+  },
+  "next_owner": "Windows: same-offer sender evidence and existing R3.1 receiver hashes. Mac: identify branch, minimal synthetic reproduction, then fix.",
+  "runtime_changed_in_this_record": false,
+  "new_ci_requested": false,
+  "released": false
+}

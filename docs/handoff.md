@@ -1906,3 +1906,18 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 两条if rg符号guard已移为Python gate，无rg依赖且缺失/空/坏编码nm输出失败关闭，新增SymbolGateTests正反例接入check-ipmsg-core。PATH仅系统目录的实际production build和gate通过（/tmp/pr140-fix-no-rg-build.log），window+输入组件+附件新旧回归（/tmp/pr140-fix-final-window.log）、PackageTests及diff检查通过；完整原核integration日志/tmp/pr140-fix-integration.log见最终结果。新工具tools/check-ipmsg-core-symbols.py及测试为本批，三项用户tests/files继续不stage。修复继续同PR140/139并一次最终双端CI后交Windows复核，不启动用户实例/不发文件/不发行。
 
 最终完整check-original-core-integration.sh退出0（/tmp/pr140-fix-integration.log），含符号gate负例、原队列/监听/加密聊天、Windows实际文件请求向量、原目录树流与四图片格式checked收发及context撤销恢复。无待修本地失败。原用户tests/files修改未stage；本轮只上传PR140修复，等待新完整SHA集中CI和Windows接收，不沿旧f3423eb结果。
+
+
+### 13F2-R3 同批换包、正向用户确认及真实目录反向失败（2026-12-03）
+
+固定实际runtime为已融合main完整0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e，整合CI47045326380双端全success。Windows READY142#7369577700绑定同批4291584bytes/hashcc7743074c5e196ec7c7e678c9ceb59e23dcf019b0babbc4f8074b85be1832f0。Mac正常退出旧local preview和额外旧测试实例后换同批4177600bytes/hash0843a473a2d97410dba49155f9320418eb5fef9ac2beb5198530395fe522d2ca，自动发现/连接。首次新实例文件选择期间退出，未offer、无找到的崩溃报告，原因未定；恢复同包后当前session5BE9BBD6-3DB2-4725-93E5-922872B28DA7，ps/lsof/hash已核唯一当前实例。具体PID/path/旧session基线和新session完整快照留本机ready，不能把退出前基线当新实例证据。
+
+用户接管实机UI后报告正向测试完成，目录内嵌目录/文件和空目录均按预期接收。Mac当前session恰3次offer，43280840/41/42分别request1796282386/2411/2435，完成29/17/21bytes且error0。源固定样本全部size/hash重新核验，49条数字证据refs/task-013f2-r3-mac-send.jsonl；Windows目标hash仍待现有结果补核，不要求重传。预览4→4→3/拖入没有agent独立完整观察，不补造截图或即时ACK。原R3.0 READY不是具体offer接收ACK，agent未代点发送；后续传输由用户现场操作。
+
+用户追加真实普通多层目录Windows→Mac作为R3.2A，14:51:37接收，14:53:20中途失败。唯一offer1796282661/request501367408/transfer9223372036854775809；累计257895914bytes，native104426ms；sequence398 category5/error0、399 category107/error3、400 UI state7/error3，native/facade dropped0。Python只读合并磁盘两份journal核该session1..411连续（内存已淘汰283不同于disk丢失）。CUA按固定app完整路径只读观察卡片“文件授权或格式校验失败”，无发送/取消等点击。没有cancel operation3/context_revoked，实例在线；不是error5超时或error4落盘终态。done==total是目录动态量，不证明整棵树完成。
+
+对照最终main与MacFiles/CTR/Stream/Sink/Header源无差异；directorySink.feed/finish与CTR更新失败都可成为error3，原日志缺分支原因，暂不能唯一归因。4096条目（含root）/32层/255UTF8bytes单名/非法或重复header/未闭合EOF是需排除候选，不直接调限额或声称已确认根因。具体结果、31条失败数字证据及hash见reviews/task-013f2-r3-device-results.md与references/task-013f2-r3-progress.json。
+
+已派Windows142#7370378486并汇总116#7370378857，补充142#7370437390。下一Windows owner只读核同offer发送终态、sourceError/系统码、关闭原因、匿名条目/深度/文件名长度摘要和现有R3.1目标hash；不重传真实目录或重启。下一Mac按证据确定具体分支、最小合成复现及修正。R3.2B兄弟junction实体和R3.3在线隐身仍NOT_RUN，先处理本失败。用户保留现场即可。无新CI/换包/发行，候选0.3.4。
+
+本次实际命令包括gh api --paginate --slurp取142/116回执；Python合并journal/session/schema白名单、连续sequence及源/证据hash核验；pgrep/lsof/运行文件hash；CUA只读最终窗口。原工作区3项用户tests/files保持未stage，另建build/task13f2-r3-device/worktree，分支codex/task-013f2-r3-directory-failure基于精确最终main，当前仅整理资料，不把资料branch当已构建runtime。JSON/证据交叉检查和diff --check通过后上传，不增加双端CI开销。

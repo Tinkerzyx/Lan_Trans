@@ -1,0 +1,41 @@
+{
+  "task": "13F2-R3",
+  "main_sha": "0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e",
+  "main_tree": "389a156f82cd6f464c8379972604e04b13de7659",
+  "run": 47045326380,
+  "attempt": 1,
+  "event": "push",
+  "conclusion": "success",
+  "jobs": {
+    "windows": 144043690088,
+    "macos": 144043690411
+  },
+  "windows": {
+    "main_sha": "0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e",
+    "run": 47045326380,
+    "artifact_id": 15690472966,
+    "artifact_zip_sha256": "0b58a90b6d40f8156c92f5a2b9bcb4c56cdb1cb9b4bd29088b118baf86f297ef",
+    "exe_name": "LanTrans-0.3.4.exe",
+    "exe_bytes": 4291584,
+    "exe_sha256": "cc7743074c5e196ec7c7e678c9ceb59e23dcf019b0babbc4f8074b85be1832f0",
+    "launched": false,
+    "gui_artifact_id": 15690617216,
+    "gui_artifact_zip_sha256": "83545c3fc2b62010d2ad2e159b71131017cd4e70317867ec1c2224efd2180299"
+  },
+  "macos": {
+    "main_sha": "0ffb8d9c128f8ab45ee063e96e2814c4f704ea2e",
+    "run": 47045326380,
+    "artifact_id": 15690768384,
+    "artifact_zip_sha256": "385923a4fcbb4a0fbc66b4d11bdaff4da1374bc91bcc6773766561c0bd4bcbf9",
+    "app_zip_sha256": "734b6a51c0c3990667a3aaac82f4ca09b224ef9a39487636806900b5af47f1ea",
+    "exe_bytes": 4177600,
+    "exe_sha256": "0843a473a2d97410dba49155f9320418eb5fef9ac2beb5198530395fe522d2ca",
+    "signature": "PASS",
+    "launched": false
+  },
+  "device_tests": "NOT_RUN",
+  "windows_ready": "PENDING",
+  "mac_instance_replaced": false,
+  "snapshot_stage": "PREPARATION_BEFORE_DEVICE_SWAP",
+  "current_progress": "task-013f2-r3-progress.json"
+}
