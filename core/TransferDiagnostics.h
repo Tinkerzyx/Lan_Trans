@@ -19,6 +19,10 @@ struct Event {
     uint64_t io_phase=0,io_active_ms=0,io_max_ms=0,io_max_phase=0,io_recv_idle_ms=0;
     uint64_t io_calls=0,io_slow_calls=0,io_wait_ms=0,io_recv_ms=0,io_open_ms=0;
     uint64_t io_write_ms=0,io_flush_ms=0,io_close_ms=0,io_inflight=0;
+    uint64_t io_recv_count=0,io_first_recv_ms=0,io_gap_max_ms=0,io_gap_start_tick=0,io_gap_end_tick=0;
+    uint64_t io_gap_start_done=0,io_gap_end_done=0,io_gap_phase=0,io_gap_phase_ms=0,io_gap_mask=0,io_gap_uncovered_ms=0;
+    uint64_t io_metadata_ms=0,io_process_ms=0,io_result=3,io_os_error=0;
+    uint64_t io_error_count=0,io_last_error_phase=0,io_last_os_error=0;
 };
 struct Ring {
     std::mutex mutex;std::array<Event,128> rows{};size_t start=0,count=0;
@@ -58,6 +62,11 @@ inline std::string SnapshotXml() noexcept {
                 LT_TRACE_FIELD(io_recv_idle_ms);LT_TRACE_FIELD(io_calls);LT_TRACE_FIELD(io_slow_calls);
                 LT_TRACE_FIELD(io_wait_ms);LT_TRACE_FIELD(io_recv_ms);LT_TRACE_FIELD(io_open_ms);LT_TRACE_FIELD(io_write_ms);
                 LT_TRACE_FIELD(io_flush_ms);LT_TRACE_FIELD(io_close_ms);LT_TRACE_FIELD(io_inflight);
+                LT_TRACE_FIELD(io_recv_count);LT_TRACE_FIELD(io_first_recv_ms);LT_TRACE_FIELD(io_gap_max_ms);
+                LT_TRACE_FIELD(io_gap_start_tick);LT_TRACE_FIELD(io_gap_end_tick);LT_TRACE_FIELD(io_gap_start_done);LT_TRACE_FIELD(io_gap_end_done);
+                LT_TRACE_FIELD(io_gap_phase);LT_TRACE_FIELD(io_gap_phase_ms);LT_TRACE_FIELD(io_gap_mask);LT_TRACE_FIELD(io_gap_uncovered_ms);
+                LT_TRACE_FIELD(io_metadata_ms);LT_TRACE_FIELD(io_process_ms);LT_TRACE_FIELD(io_result);LT_TRACE_FIELD(io_os_error);
+                LT_TRACE_FIELD(io_error_count);LT_TRACE_FIELD(io_last_error_phase);LT_TRACE_FIELD(io_last_os_error);
             }
 #undef LT_TRACE_FIELD
             out<<"/>";}

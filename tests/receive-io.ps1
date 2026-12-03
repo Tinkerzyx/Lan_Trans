@@ -16,7 +16,7 @@ if($LASTEXITCODE){throw 'Receive IO isolated engine build failed'}
 $previous=$env:LANTRANS_ENGINE_PATH
 try {
  $env:LANTRANS_ENGINE_PATH="$output\LanTrans.ReceiveIoTest.dll"
- foreach($case in @('normal','write','flush','network','cancel','truncate')){
+ foreach($case in @('normal','write','flush','network','metadata','dense','cancel','truncate')){
   & $Python "$PSScriptRoot\receive_io.py" $case
   if($LASTEXITCODE){throw "Receive IO encrypted regression failed: $case"}
  }

@@ -17,7 +17,7 @@ final class FileTransferJournal {
     init(directory: URL?) { self.directory = directory }
     func record(_ stage: String, _ fields: [String: UInt64] = [:]) {
         let allowed: Set<String> = ["session_start", "prepare", "command", "context_revoked", "disconnect", "native", "file_event"]
-        let keys: Set<String> = ["pid", "generation", "context", "transfer", "offer", "packet", "command", "suite", "category", "direction", "elapsed_ms", "done", "total", "dropped", "facade_dropped", "error", "options", "crypto", "flags", "revision", "result", "state", "operation", "format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags"]
+        let keys: Set<String> = ["pid", "generation", "context", "transfer", "offer", "packet", "command", "suite", "category", "direction", "elapsed_ms", "done", "total", "dropped", "facade_dropped", "error", "options", "crypto", "flags", "revision", "result", "state", "operation", "format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags","select_calls","select_zero","select_writable","select_unwritable","select_errors","send_calls","send_positive","send_short","send_again","send_intr","send_errors","stall_tick_max_ms","stall_tick_current_ms","pending_max","tcp_info_known","tcp_send_window","tcp_send_buffer","tcp_retransmit_bytes","tcp_rto_ms"]
         guard allowed.contains(stage), fields.keys.allSatisfy({ keys.contains($0) }) else { return }
         if sequence < UInt64.max { sequence += 1 }
         var value = fields.mapValues(String.init)
@@ -56,7 +56,7 @@ final class FileTransferJournal {
     }
     private func persistedTail() -> [String] {
         guard let directory else { return [] }
-        let numeric: Set<String> = ["pid","generation","context","transfer","offer","packet","command","suite","category","direction","elapsed_ms","done","total","dropped","facade_dropped","error","options","crypto","flags","revision","result","state","operation","format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags","sequence","time_ms","memory_evicted"]
+        let numeric: Set<String> = ["pid","generation","context","transfer","offer","packet","command","suite","category","direction","elapsed_ms","done","total","dropped","facade_dropped","error","options","crypto","flags","revision","result","state","operation","format","idle_ms","tick_gap_ms","pending_bytes","output_offset","output_payload","producer_status","producer_ms","socket_writable","io_flags","select_calls","select_zero","select_writable","select_unwritable","select_errors","send_calls","send_positive","send_short","send_again","send_intr","send_errors","stall_tick_max_ms","stall_tick_current_ms","pending_max","tcp_info_known","tcp_send_window","tcp_send_buffer","tcp_retransmit_bytes","tcp_rto_ms","sequence","time_ms","memory_evicted"]
         let stages: Set<String> = ["session_start","prepare","command","context_revoked","disconnect","native","file_event"]
         var rows: [String] = []
         for name in ["file-transfer.previous.jsonl","file-transfer.jsonl"] {
@@ -87,6 +87,7 @@ private struct NativeFileTrace: Decodable {
     let error: Int32
     let facade_dropped: UInt64?
     let idle_ms, tick_gap_ms, pending_bytes, output_offset, output_payload, producer_status, producer_ms, socket_writable, io_flags: UInt64?
+    let select_calls, select_zero, select_writable, select_unwritable, select_errors, send_calls, send_positive, send_short, send_again, send_intr, send_errors, stall_tick_max_ms, stall_tick_current_ms, pending_max, tcp_info_known, tcp_send_window, tcp_send_buffer, tcp_retransmit_bytes, tcp_rto_ms: UInt64?
     let format: UInt64
     var fields: [String: UInt64] {
         var value: [String: UInt64] = ["generation":generation,"context":context,"transfer":transfer,"offer":offer,"packet":packet,"command":command,"suite":suite,"category":category,"direction":direction,"elapsed_ms":elapsed_ms,"done":done,"total":total,"dropped":dropped,"error":UInt64(UInt32(bitPattern:error)),"facade_dropped":facade_dropped ?? 0,"format":format]
@@ -94,6 +95,8 @@ private struct NativeFileTrace: Decodable {
             let stall: [String:UInt64?] = ["idle_ms":idle_ms,"tick_gap_ms":tick_gap_ms,"pending_bytes":pending_bytes,"output_offset":output_offset,"output_payload":output_payload,"producer_status":producer_status,"producer_ms":producer_ms,"socket_writable":socket_writable,"io_flags":io_flags]
             for (key, field) in stall { if let field { value[key] = field } }
         }
+        let sender: [String:UInt64?] = ["select_calls":select_calls,"select_zero":select_zero,"select_writable":select_writable,"select_unwritable":select_unwritable,"select_errors":select_errors,"send_calls":send_calls,"send_positive":send_positive,"send_short":send_short,"send_again":send_again,"send_intr":send_intr,"send_errors":send_errors,"stall_tick_max_ms":stall_tick_max_ms,"stall_tick_current_ms":stall_tick_current_ms,"pending_max":pending_max,"tcp_info_known":tcp_info_known,"tcp_send_window":tcp_send_window,"tcp_send_buffer":tcp_send_buffer,"tcp_retransmit_bytes":tcp_retransmit_bytes,"tcp_rto_ms":tcp_rto_ms]
+        for (key, field) in sender { if let field { value[key] = field } }
         return value
     }
 }

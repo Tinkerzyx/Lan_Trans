@@ -5,10 +5,23 @@
 namespace lt_session {struct Worker;}
 #include "../../shared/engine/FileWire.h"
 #include <memory>
+#include <algorithm>
+#include <cerrno>
 namespace lt_files {
 // Internal C++ host seam, never a public C ABI. Host and keys outlive Engine.
 enum Diagnostic : uint32_t { RequestAccepted, RequestComplete, RequestAuthorized, RequestRejected, BodyStarted, TransferFailed, TransferSent, TransferSaved, RequestOuterRejected, RequestEncodingRejected, RequestRSARejected, RequestCBCRejected, RequestSignatureRejected, RequestFieldsRejected, RequestGrantRejected, DiagnosticCount };
+// Per-attempt aggregate only: no packet contents or per-tick log flooding.
+struct SendStats {
+ uint64_t select_calls=0,select_zero=0,select_writable=0,select_unwritable=0,select_errors=0;
+ uint64_t send_calls=0,send_positive=0,send_short=0,send_again=0,send_intr=0,send_errors=0;
+ uint64_t stall_tick_max_ms=0,stall_tick_current_ms=0,pending_max=0;
+ void tick(uint64_t gap,uint64_t pending){if(pending){pending_max=std::max(pending_max,pending);stall_tick_current_ms=std::max(stall_tick_current_ms,gap);stall_tick_max_ms=std::max(stall_tick_max_ms,stall_tick_current_ms);}}
+ void selected(int result,bool writable){++select_calls;if(result<0)++select_errors;else if(!result)++select_zero;if(result>=0){if(writable)++select_writable;else ++select_unwritable;}}
+ void sent(int64_t n,uint64_t requested,int code){++send_calls;if(n>0){++send_positive;if(uint64_t(n)<requested)++send_short;stall_tick_current_ms=0;}else if(n<0&&(code==EAGAIN||code==EWOULDBLOCK))++send_again;else if(n<0&&code==EINTR)++send_intr;else ++send_errors;}
+};
 struct Trace {
+ SendStats sender;
+ uint64_t tcp_info_known=0,tcp_send_window=0,tcp_send_buffer=0,tcp_retransmit_bytes=0,tcp_rto_ms=0;
  uint64_t generation=0,transfer=0,elapsed=0,done=0,total=0;
  uint32_t offer=0,packet=0,command=0,suite=0,category=0,direction=0,format=0;int32_t error=0;
  // Category 203: numeric snapshot before timeout/connection teardown, not wire data.

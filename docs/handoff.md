@@ -2012,3 +2012,19 @@ Windows143#7385244023交付3c69a009f079b60bb61ae6a076123a9d13425ef9（parent147�
 实际LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh完整exit0（/tmp/lantrans-r6-integrated-check.log），含原生核心/Swift/独立目录/图片/聊天、背压超时与日志断言。新合成快照idle11377/tickgap2/pending9684/offset23084/payload32768/producer0/writable0/dropped0，不等于旧现场根因已修。Windows新Python AST及vcxproj XML在Mac仅语法核，不冒称Windows执行。候选包构建/严格签名及最终交接结果随后记录。
 
 R6I-W交接见reviews/task143-r6-integration.md：Windows下一owner同整合HEAD本地构建/核验，再双方新DEVICE_READY，才用户一次Mac→Windows原目录到新目标取证。当前不换包/发真实目录/CI/main融合/关闭旧PR/发行；原工作区3份tests/files保持不stage。本批含待合146/147、UI及双端诊断，非单纯Windows13文件的PR。
+
+### R6I 本次实机失败交叉与UI微调（2026-12-04）
+
+新Windows150#7388688229与Mac同offer600562522/request1796323348。Mac本机build/task143-r6i-mac/failure保全两日志及session1..291，新sessionB7BECCB8-F7C4-49C9-979D-DB58FE3B98AB/runtime8523b0e1...，203seq195 idle11363/tickgap33/pending28717/offset4051/payload32768/producer0及0ms/writable0/flags5，done986254060/total2271714410，elapsed676117，随后5/107/UI7 error5。Windowsdone986258111差4051精确等output_offset，证实部分块记账差。发送侧有数据但连接不可写，不是本次producer空等；末次tick33ms不证明整段调度全正常。Windows26的单次写/Flush最大16ms、Close1485ms，不支持某次Flush卡10秒。连接持续不能成功写的底层原因尚未确定。
+
+完整数字证据及新任务已发150#7388835158/143#7388835879/116#7388836528。Windows先核最大成功recv间隔/未插桩阶段可否从保全证据提取；不足再最小增量聚合。Mac继续查发送select/TCP队列可观察性，不改阈值/协议、不安排重发。旧R6I仍FAIL，未合main/CI。
+
+用户本轮UI：取消恢复bordered/small系统按钮（保留hover/pressed/disabled语义），去文件气泡无接收动作时空HStack导致的多余底部间距；聊天头、消息区和输入区外边距统一20pt，气泡内边距仍上下12pt。左栏固定212.5pt，在当前2x截图约425px，标题单行。check-original-core-window.sh exit0（/tmp/lantrans-r6i-ui-refine.log），已实际查看window.png确认425px及可见取消按钮。生产候选本地构建结果见随后记录；当前失败运行实例保持，不自动换包丢现场，不动用户3份tests/files。
+
+### R6J-W回执接收与Mac发送统计整合（2026-12-04）
+
+接收Windows150#7389349244，完整a20fa905ac178b6def0e8649283d7f1ea956af92，parent2083e659e3cd3a97f478d09797d3e5806b785094。已审9文件，无阻塞意见；成功recv max tuple不被快读覆盖、首笔/正文边界/EOF区分、元数据阶段/未覆盖残差/错误聚合有测试。Windows八场景、branding/journal/ipdict结果由其本地回执提供，不称Mac执行。Git fetch失败HTTP2，改GitHub API按9个blob校验下载，完整保留Windows源码不二次改写。
+
+Mac本地R6J-M实现select/send分类聚合、pending max、无正数send区间tickgap峰值及category203的TCP_CONNECTION_INFO窗口/含inflight缓存/重传/RTO快照，errno保持，unknown显式标记，字段数值且有界。原超时/协议/落盘规则不变。合同与限制见reviews/task143-r6j-mac-send.md。同整合包含上一轮用户UI本地e54bfda，未替换失败实例或重发用户目录。
+
+首次bash tools/check-original-core-integration.sh在系统python缺cryptography处失败（/tmp/r6j-m-check.log），重跑使用LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python，最终结果及包构建见GitHub交接回执。SendStats分类/合成120ms tickgap确定性断言、真实receiver暂停窗口/计数、5000小文件密集正常传输与磁盘重开字段断言均纳入检查；不伪称真实OS调度延迟注入或旧现场已修。仍无CI/main融合/发行，原3份用户tests/files不动。

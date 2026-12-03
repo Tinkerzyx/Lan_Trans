@@ -37,8 +37,9 @@ final class BoundFileClient: SessionClient {
   injected["path"]="never-export-user-path"
   let writer=try! FileHandle(forWritingTo:diskLog);try! writer.seekToEnd();try! writer.write(contentsOf:JSONSerialization.data(withJSONObject:injected));try! writer.write(contentsOf:Data([10]));try! writer.close()
   precondition(!reopenedJournal.report.contains("never-export-user-path"), "Persistent export rejects unknown sensitive fields")
-  journal.record("native",["category":203,"idle_ms":10000,"pending_bytes":123,"output_offset":2590,"output_payload":12833,"producer_status":0,"producer_ms":0,"tick_gap_ms":1,"socket_writable":0,"io_flags":5])
+  journal.record("native",["category":203,"idle_ms":10000,"pending_bytes":123,"output_offset":2590,"output_payload":12833,"producer_status":0,"producer_ms":0,"tick_gap_ms":1,"socket_writable":0,"io_flags":5,"send_calls":7,"send_short":2,"select_unwritable":5,"tcp_info_known":1,"tcp_send_window":0])
   precondition(FileTransferJournal(directory:journalRoot).report.contains("\"pending_bytes\":\"123\""), "Stall fields survive disk reopen and privacy whitelist")
+  precondition(FileTransferJournal(directory:journalRoot).report.contains("\"send_short\":\"2\""), "Sender counters survive disk reopen")
   let previous=journal.lines.count;journal.record("user-file-name",["path":1]);precondition(journal.lines.count==previous)
   let badRoot=journalRoot.appendingPathComponent("not-directory");try! Data([0]).write(to:badRoot)
   let badJournal=FileTransferJournal(directory:badRoot);badJournal.record("native",["category":8]);precondition(badJournal.status=="directory_unavailable" && badJournal.lines.count==1)
@@ -481,7 +482,12 @@ final class BoundFileClient: SessionClient {
     let idle=UInt64(row["idle_ms"] ?? "") ?? 0
     let pending=UInt64(row["pending_bytes"] ?? "") ?? 0
     let socketBlocked=row["socket_writable"]=="0" && row["io_flags"]=="5"
-    return idle>=10000 && pending>0 && socketBlocked && row["producer_status"]=="0"
+        let calls=UInt64(row["send_calls"] ?? "") ?? 0
+    let positive=UInt64(row["send_positive"] ?? "") ?? 0
+    let writable=UInt64(row["select_writable"] ?? "") ?? 0
+    let blocked=UInt64(row["select_unwritable"] ?? "") ?? 0
+    let queued=UInt64(row["pending_max"] ?? "") ?? 0
+    return idle>=10000 && pending>0 && socketBlocked && row["producer_status"]=="0" && calls>=positive && positive>0 && writable>0 && blocked>0 && queued>=pending && row["tcp_info_known"]=="1"
   }, "Backpressure timeout snapshot must survive native bridge and numeric journal export")
   print("STALL SNAPSHOT", snapshots)
   print("PASS deliberate receiver backpressure: pending ciphertext, unwritable socket and idle deadline persist before failure; no total-duration timeout")

@@ -25,7 +25,7 @@ namespace LanTrans {
         ulong sequence,nativeSequence,evicted,diskDropped,writeFailures;
         bool worker;
         string status="memory_only";
-        static readonly HashSet<string> Numbers=new HashSet<string>(("sequence time_ms native_time_ms category direction offer packet command suite host_status advertised_status key_capa authenticated_ec selected_capa before after error done total dropped native_sequence operation result io_phase io_active_ms io_max_ms io_max_phase io_recv_idle_ms io_calls io_slow_calls io_wait_ms io_recv_ms io_open_ms io_write_ms io_flush_ms io_close_ms io_inflight").Split(' '));
+        static readonly HashSet<string> Numbers=new HashSet<string>(("sequence time_ms native_time_ms category direction offer packet command suite host_status advertised_status key_capa authenticated_ec selected_capa before after error done total dropped native_sequence operation result io_phase io_active_ms io_max_ms io_max_phase io_recv_idle_ms io_calls io_slow_calls io_wait_ms io_recv_ms io_open_ms io_write_ms io_flush_ms io_close_ms io_inflight io_recv_count io_first_recv_ms io_gap_max_ms io_gap_start_tick io_gap_end_tick io_gap_start_done io_gap_end_done io_gap_phase io_gap_phase_ms io_gap_mask io_gap_uncovered_ms io_metadata_ms io_process_ms io_result io_os_error io_error_count io_last_error_phase io_last_os_error").Split(' '));
         static readonly HashSet<string> Stages=new HashSet<string>(new[]{"session_start","native","action","local_failure"});
         public TransferJournal(string directory) {
             root=directory;

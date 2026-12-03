@@ -126,7 +126,7 @@ struct ChatWindow: View {
 #endif
                 Spacer()
                 Text("本次窗口内保留 · 最多 500 条").font(.caption).foregroundColor(.secondary)
-            }.padding(22).frame(minWidth: 200, idealWidth: 232, maxWidth: 264).background(Color(nsColor: .windowBackgroundColor))
+            }.padding(22).frame(width: 212.5).background(Color(nsColor: .windowBackgroundColor))
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人开始对话").font(.caption).foregroundColor(.secondary) }
@@ -160,7 +160,7 @@ struct ChatWindow: View {
                                             Label(file.name, systemImage: file.image ? "photo" : "doc").font(.headline).foregroundColor(.white).textSelection(.enabled).lineLimit(2)
                                             if file.active && file.state != 2 && model.ready {
                                                 Spacer(minLength: 8)
-                                                Button("取消") { model.fileAction(3, card: file) }.buttonStyle(.plain).font(.caption).foregroundColor(.white.opacity(0.8))
+                                                Button("取消") { model.fileAction(3, card: file) }.buttonStyle(.bordered).controlSize(.small).font(.caption).tint(.white).help("取消本次传输")
                                             }
                                         }
                                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -180,8 +180,8 @@ struct ChatWindow: View {
                                         if let note = model.previewNotes[file.previewKey] { Text(note).font(.caption).foregroundColor(.white.opacity(0.75)) }
                                         if file.state == 3 && file.total == 0 && file.directory { ProgressView().controlSize(.small) }
                                         else if file.state == 3 { ProgressView(value: Double(min(file.completed, file.total)), total: Double(max(1, file.total))).frame(width: 180) }
-                                        HStack {
-                                            if file.state == 2 && model.ready { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
+                                        if file.state == 2 && model.ready {
+                                            HStack { Button(file.directory ? "保存文件夹…" : "保存文件…") { saveFile(file) }; Button("拒绝") { model.fileAction(4, card: file) } }
                                         }
                                     }.frame(maxWidth: 352, alignment: .leading).fixedSize(horizontal: true, vertical: false).padding(12)
                                         .background(bubbleFill(file.outgoing)).clipShape(RoundedRectangle(cornerRadius: 10))
@@ -224,7 +224,7 @@ struct ChatWindow: View {
                     HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "Enter 发送 · Ctrl＋Enter 换行").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.sendComposition() }.buttonStyle(.borderedProminent).disabled(!model.canSendComposition).accessibilityIdentifier("send") }
                 if let notice = model.fileContextNotice { Text(notice).font(.caption).foregroundColor(.orange) }
                 Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "附件按列表顺序发送；可继续文字聊天" : (model.canOfferImage ? "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件" : (model.canOfferDirectory ? "文件/文件夹 ≤64 GiB · 不覆盖现存目标" : "普通文件 ≤64 GiB · 不覆盖现存文件"))).font(.caption2).foregroundColor(.secondary)
-                }.padding(16)
+                }.padding(20)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
                 .onDrop(of: [UTType.fileURL.identifier], isTargeted: $targetingAttachment, perform: dropProviders)
                 .overlay(Group {
