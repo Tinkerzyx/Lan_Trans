@@ -118,7 +118,9 @@ struct ChatWindow: View {
                                 Text(row.online ? (row.away ? "离开" : "在线") : "离线").font(.caption2).foregroundColor(.secondary)
                             }
                             Spacer(minLength: 0)
-                        }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
+                        }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
                     }.buttonStyle(.plain).disabled(!row.online || !model.canSelectContact).accessibilityIdentifier("contact-" + row.id)
                 } } }.frame(maxHeight: .infinity)
 #endif
@@ -182,10 +184,35 @@ struct ChatWindow: View {
                 }
                 Divider()
                 VStack(spacing: 10) {
-                    MessageComposer(text: $model.draft, send: { model.send() }, dropFiles: dropURLs).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
-                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "Enter 发送 · Ctrl＋Enter 换行").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.send() }.buttonStyle(.borderedProminent).disabled(!model.canSend).accessibilityIdentifier("send") }
+                    if !model.pendingAttachments.isEmpty {
+                        VStack(alignment: .leading, spacing: 7) {
+                            HStack {
+                                Text("待发送附件 · \(model.pendingAttachments.count) 项").font(.caption.bold())
+                                Spacer()
+                                if model.sendingAttachments { Button("暂停后续发送") { model.pauseAttachments() } }
+                                else { Button("清空") { model.clearAttachments() }.disabled(model.attachmentEditingLocked) }
+                            }
+                            ScrollView {
+                                VStack(spacing: 7) {
+                                    ForEach(model.pendingAttachments) { item in
+                                        HStack(spacing: 9) {
+                                            Image(systemName: item.directory ? "folder" : "doc").foregroundColor(.accentColor)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(item.url.lastPathComponent).lineLimit(2)
+                                                Text(item.directory ? "文件夹" : ByteCountFormatter.string(fromByteCount: item.bytes ?? 0, countStyle: .file)).font(.caption2).foregroundColor(.secondary)
+                                            }
+                                            Spacer()
+                                            Button("移除") { model.removeAttachment(item.id) }.disabled(model.attachmentEditingLocked)
+                                        }.help(item.url.path)
+                                    }
+                                }
+                            }.frame(height: min(130, CGFloat(model.pendingAttachments.count) * 48))
+                        }.padding(10).background(Color.primary.opacity(0.04)).cornerRadius(8)
+                    }
+                    MessageComposer(text: $model.draft, send: { model.sendComposition() }, dropFiles: dropURLs).frame(minHeight: 64, maxHeight: 120).padding(5).background(Color(nsColor: .textBackgroundColor)).overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.secondary.opacity(0.2))).accessibilityIdentifier("message-draft")
+                    HStack { Button("选择文件…") { chooseFile() }.disabled(!model.canOfferFile); Button("选择文件夹…") { chooseDirectory() }.disabled(!model.canOfferDirectory); Button("发送图片…") { chooseImage() }.disabled(!model.canOfferImage); Text(model.draftBytes > 16384 ? "超过 16 KiB，请缩短内容后发送" : "Enter 发送 · Ctrl＋Enter 换行").font(.caption).foregroundColor(model.draftBytes > 16384 ? .orange : .secondary); Spacer(); Button("发送") { model.sendComposition() }.buttonStyle(.borderedProminent).disabled(!model.canSendComposition).accessibilityIdentifier("send") }
                 if let notice = model.fileContextNotice { Text(notice).font(.caption).foregroundColor(.orange) }
-                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "每次传输一份附件；可继续文字聊天" : (model.canOfferImage ? "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件" : (model.canOfferDirectory ? "文件/文件夹 ≤64 GiB · 不覆盖现存目标" : "普通文件 ≤64 GiB · 不覆盖现存文件"))).font(.caption2).foregroundColor(.secondary)
+                Text(!model.ready ? "连接后可发送文件" : !model.fileSupported ? unavailableFiles : model.fileBusy ? "附件按列表顺序发送；可继续文字聊天" : (model.canOfferImage ? "普通文件 ≤64 GiB · 图片 ≤50 MiB · 不覆盖现存文件" : (model.canOfferDirectory ? "文件/文件夹 ≤64 GiB · 不覆盖现存目标" : "普通文件 ≤64 GiB · 不覆盖现存文件"))).font(.caption2).foregroundColor(.secondary)
                 }.padding(16)
             }.frame(minWidth: 520).background(Color(nsColor: .textBackgroundColor))
                 .onDrop(of: [UTType.fileURL.identifier], isTargeted: $targetingAttachment, perform: dropProviders)
@@ -194,7 +221,7 @@ struct ChatWindow: View {
                         ZStack {
                             RoundedRectangle(cornerRadius: 12).fill(Color.accentColor.opacity(0.10))
                             RoundedRectangle(cornerRadius: 12).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [7]))
-                            Text(model.canOfferFile ? "松开发送文件或文件夹" : "请先连接联系人并完成当前传输")
+                            Text(model.canOfferFile ? "松开添加到待发送列表" : "请先连接联系人并完成当前传输")
                                 .padding(14).background(Color(nsColor: .windowBackgroundColor)).cornerRadius(9)
                         }.padding(8).allowsHitTesting(false)
                     }
@@ -232,44 +259,40 @@ struct ChatWindow: View {
         .sheet(isPresented: $model.showDiagnostics) { VStack(alignment: .leading, spacing: 14) { Text("诊断详情").font(.title2.bold()); Text("包含传输阶段、错误码和能力编号，不含身份、密钥或文件内容。").foregroundColor(.secondary); ScrollView { Text(model.diagnostics).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }; HStack { Button("导出脱敏报告…") { exportReport() }; Spacer(); Button("关闭") { model.showDiagnostics = false } } }.padding(24).frame(width: 620, height: 470) }
     }
     private func dropProviders(_ providers: [NSItemProvider]) -> Bool {
-        guard providers.count == 1 else { model.error = "每次请拖入一份文件或一个文件夹。"; return false }
-        guard let source = model.captureFileSource() else { model.error = "请先连接联系人并完成当前传输，再拖入附件。"; return false }
-        providers[0].loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-            let url: URL?
-            if let data = item as? Data { url = URL(dataRepresentation: data, relativeTo: nil) }
-            else if let value = item as? URL { url = value }
-            else { url = nil }
-            DispatchQueue.main.async {
-                guard let url else { model.error = "无法读取拖入的文件，请重试。"; return }
-                sendDroppedURL(url, source: source)
+        guard !providers.isEmpty, providers.count <= 100,
+              let source = model.captureFileSource(), !model.sendingAttachments else { return false }
+        var urls = [URL?](repeating: nil, count: providers.count)
+        var remaining = providers.count
+        for (index, provider) in providers.enumerated() {
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let url: URL?
+                if let data = item as? Data { url = URL(dataRepresentation: data, relativeTo: nil) }
+                else { url = item as? URL }
+                DispatchQueue.main.async {
+                    urls[index] = url; remaining -= 1
+                    if remaining == 0 {
+                        guard urls.allSatisfy({ $0 != nil }) else { model.error = "部分拖入项目无法读取，请重新选择。"; return }
+                        model.stageAttachments(urls.compactMap { $0 }, source: source)
+                    }
+                }
             }
         }
         return true
     }
     private func dropURLs(_ urls: [URL]) -> Bool {
-        guard urls.count == 1 else { model.error = "每次请拖入一份文件或一个文件夹。"; return false }
-        guard let source = model.captureFileSource() else { model.error = "请先连接联系人并完成当前传输，再拖入附件。"; return false }
-        sendDroppedURL(urls[0], source: source)
+        guard let source = model.captureFileSource(), !model.sendingAttachments else { return false }
+        model.stageAttachments(urls, source: source)
         return true
-    }
-    private func sendDroppedURL(_ url: URL, source: FileSourceBinding) {
-        // The asynchronous provider must still belong to the selected peer/context.
-        guard model.captureFileSource() == source else { return }
-        guard url.isFileURL else { model.error = "请拖入本机的文件或文件夹。"; return }
-        var directory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &directory) else { model.error = "拖入的文件不存在或无法访问。"; return }
-        guard !directory.boolValue || model.canOfferDirectory else { model.error = "当前连接不支持发送文件夹。"; return }
-        model.offerSelectedFile(url.path, source: source)
     }
     private func chooseFile() {
         guard let source = model.captureFileSource() else { return }
-        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.allowedContentTypes = []; panel.treatsFilePackagesAsDirectories = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = false
-        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.offerSelectedFile(url.path, source: source) }
+        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.allowedContentTypes = []; panel.treatsFilePackagesAsDirectories = false; panel.canChooseDirectories = false; panel.canChooseFiles = true; panel.allowsMultipleSelection = true
+        panel.begin { result in guard result == .OK else { return }; model.stageAttachments(panel.urls, source: source) }
     }
     private func chooseDirectory() {
         guard model.canOfferDirectory, let source = model.captureFileSource() else { return }
-        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = false
-        panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.offerSelectedFile(url.path, source: source) }
+        let panel = NSOpenPanel(); panel.resolvesAliases = false; panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = true
+        panel.begin { result in guard result == .OK else { return }; model.stageAttachments(panel.urls, source: source) }
     }
     private func chooseImage() {
         guard let selection = model.captureImageSelection() else { return }

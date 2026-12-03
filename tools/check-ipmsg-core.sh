@@ -3,6 +3,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 mkdir -p build/ipmsg-core
+python3 tests/ipmsg-core/SymbolGateTests.py
 bash tools/build-ipmsg-core.sh > build/ipmsg-core/build.log 2>&1
 python3 tests/upstream-macos/prepare_offline_fixtures.py build/ipmsg-core/fixtures.json
 xcrun clang -arch arm64 -mmacosx-version-min=12.0 -std=c11 -Wall -Wextra -Werror -I platform/macos/ipmsg-core \
