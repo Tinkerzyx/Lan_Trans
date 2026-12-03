@@ -1886,3 +1886,12 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 用户在CI期间新增附件列表需求，独立本地分支codex/task-013e2b9-attachment-drafts，不修改PR138。参考Win AddAttachments/UpdateAttachments/Send，Mac实现多选普通文件/多个目录/混合拖入先入待发列表，可移除清空，Enter/发送后固定source逐项复用原offerFile；当前完成再推进，暂停不重发已提交项，失败保留未完成项，context变动停止。专用图片按钮保持原路径；不是Windows多附件单包/一次保存全部。详见tasks/task-013e2b9-attachment-drafts.md。
 
 本地最终build/window+新AttachmentDraftTests/PackageTests/diff检查通过，完整原核集成（真实目录四图/checked撤销恢复）通过，日志/tmp/attachment-drafts-{final-window,final-build,integration}.log。实际看离线列表布局。新增实体多项拖放/批次接收待用户现场；不借旧云端CI称新批次已过，不自动发送用户文件。三项原tests/files修改保留未stage。此候选仅本地，后续确认后整批提交，不为本次新小步追加云端构建。
+
+
+### PR138合入main与13E2B9集中上传（2026-12-03）
+
+已拉Windows review6156788729/Issue137#7355154599，接收完整86bf6cb3273211e997ef06e9d55b5dbaf30e15bb，无阻塞；复核46939086530 success和head/base后REST sha守卫merge成功，main merge dbf86f20db335179050eff5ef8fecb7f37069ca1。Git树fbc048fc31a638cbb67c83e0e0403bb77173c75f与已审head相同。全量fetch曾unresolved deltas失败，改单main ref并fetch.unpackLimit=1成功，未触碰用户工作区。
+
+用户本轮要求上传新附件列表/整行点击并清理旧PR，已在13E2B9补异步offer pending锁/每offer独立token/旧completion隔离及相应负例，build/window/PackageTests/diff检查通过，最终完整原核回归日志/tmp/attachment-upload-integration.log另核。用户三项tests/files原修改仍不stage。任务卡tasks/task-013e2b9-attachment-drafts.md写明最终同SHA CI、Windows接收和Mac随后main融合；这不发行或称新实体多项全PASS。
+
+旧PR清单核75个open中71个head已在main，4个非祖先（125/111/93/58）保留。部分侧支历史树在本机未取全，不能进一步断言其改动已全被替代；不会据此误删。GraphQL大批关闭初遇502，后改3个一批、每次重读state/head再关闭，最终执行结果在GitHub任务回执；远端分支删除仅main祖先且不作仍开放PR的base，并用精确SHA lease。源代码提交/审阅历史保留，无本地分支或文件删除。

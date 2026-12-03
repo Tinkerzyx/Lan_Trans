@@ -118,7 +118,9 @@ struct ChatWindow: View {
                                 Text(row.online ? (row.away ? "离开" : "在线") : "离线").font(.caption2).foregroundColor(.secondary)
                             }
                             Spacer(minLength: 0)
-                        }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
+                        }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
                     }.buttonStyle(.plain).disabled(!row.online || !model.canSelectContact).accessibilityIdentifier("contact-" + row.id)
                 } } }.frame(maxHeight: .infinity)
 #endif
@@ -188,7 +190,7 @@ struct ChatWindow: View {
                                 Text("待发送附件 · \(model.pendingAttachments.count) 项").font(.caption.bold())
                                 Spacer()
                                 if model.sendingAttachments { Button("暂停后续发送") { model.pauseAttachments() } }
-                                else { Button("清空") { model.clearAttachments() } }
+                                else { Button("清空") { model.clearAttachments() }.disabled(model.attachmentEditingLocked) }
                             }
                             ScrollView {
                                 VStack(spacing: 7) {
@@ -200,7 +202,7 @@ struct ChatWindow: View {
                                                 Text(item.directory ? "文件夹" : ByteCountFormatter.string(fromByteCount: item.bytes ?? 0, countStyle: .file)).font(.caption2).foregroundColor(.secondary)
                                             }
                                             Spacer()
-                                            Button("移除") { model.removeAttachment(item.id) }.disabled(model.sendingAttachments)
+                                            Button("移除") { model.removeAttachment(item.id) }.disabled(model.attachmentEditingLocked)
                                         }.help(item.url.path)
                                     }
                                 }

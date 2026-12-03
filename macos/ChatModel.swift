@@ -68,9 +68,11 @@ struct PendingAttachment: Identifiable {
     private var attachmentTransfer: UInt64?
     private var attachmentInFlight: PendingAttachment?
     private var attachmentToken = UUID()
+    private var attachmentOfferPending = false
+    var attachmentEditingLocked: Bool { sendingAttachments || attachmentOfferPending }
     var canSendComposition: Bool { canSend || (!pendingAttachments.isEmpty && canOfferFile && !sendingAttachments) }
     func stageAttachments(_ urls: [URL], source: FileSourceBinding) {
-        guard !sendingAttachments, captureFileSource() == source else { return }
+        guard !attachmentEditingLocked, captureFileSource() == source else { return }
         guard pendingAttachments.isEmpty || attachmentSource == source else { error = "连接已变化，请清空附件后重新添加。"; return }
         var added = pendingAttachments
         for url in urls {
@@ -88,12 +90,12 @@ struct PendingAttachment: Identifiable {
         attachmentSource = source; pendingAttachments = added
     }
     func removeAttachment(_ id: String) {
-        guard !sendingAttachments else { return }
+        guard !attachmentEditingLocked else { return }
         pendingAttachments.removeAll { $0.id == id }
         if pendingAttachments.isEmpty { attachmentSource = nil }
     }
     func clearAttachments() {
-        guard !sendingAttachments else { return }
+        guard !attachmentEditingLocked else { return }
         pendingAttachments.removeAll(); attachmentSource = nil
     }
     func pauseAttachments() {
@@ -104,17 +106,19 @@ struct PendingAttachment: Identifiable {
         if !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard canSend else { return }; send()
         }
-        guard !pendingAttachments.isEmpty, !sendingAttachments else { return }
+        guard !pendingAttachments.isEmpty, !sendingAttachments, canOfferFile else { return }
         guard captureFileSource() == attachmentSource else { error = "连接已变化，请清空附件后重新添加。"; return }
         sendingAttachments = true; sendNextAttachment()
     }
     private func sendNextAttachment() {
         guard sendingAttachments, let source = attachmentSource, captureFileSource() == source else { pauseAttachments(); return }
         guard let next = pendingAttachments.first else { pauseAttachments(); attachmentSource = nil; return }
-        fileSubmitting = true
+        fileSubmitting = true; attachmentOfferPending = true
+        attachmentToken = UUID()
         let token = attachmentToken
         client.offerFile(next.url.path, binding: source) { [weak self] id, code in
             guard let self, token == self.attachmentToken else { return }
+            self.attachmentOfferPending = false
             guard code == 0, self.attachmentSource == self.fileSourceForBatch() else {
                 self.fileSubmitting = false; self.pauseAttachments(); self.error = "本批附件已暂停，未完成项目仍保留。"; return
             }
@@ -313,7 +317,7 @@ struct PendingAttachment: Identifiable {
             discoveredContacts = e.contacts
             if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
-            pauseAttachments(); attachmentToken = UUID(); attachmentTransfer = nil; attachmentInFlight = nil
+            pauseAttachments(); attachmentToken = UUID(); attachmentOfferPending = false; attachmentTransfer = nil; attachmentInFlight = nil
             clearPreviews()
             fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
             for i in files.indices where files[i].generation == e.generation && files[i].active { files[i].state = 6 }
@@ -329,7 +333,7 @@ struct PendingAttachment: Identifiable {
         }
     }
     private func withdrawFileContext() {
-        pauseAttachments(); attachmentToken = UUID(); attachmentTransfer = nil; attachmentInFlight = nil
+        pauseAttachments(); attachmentToken = UUID(); attachmentOfferPending = false; attachmentTransfer = nil; attachmentInFlight = nil
         // Remove old cards before admitting reused transfer IDs in a new context.
         // Captured panels retain their immutable old binding and cannot act anew.
         if fileSourceBinding?.context != nil && fileSourceBinding?.context != 0 {
@@ -351,7 +355,7 @@ struct PendingAttachment: Identifiable {
         if code == "input_ipv4_invalid" { return "请输入 Windows Wi-Fi／以太网的有效 IPv4 地址。" }
         return "连接未能继续，请检查对端是否运行、网络是否相同，再查看诊断详情。"
     }
-    var fileBusy: Bool { fileSubmitting || files.contains { $0.generation == generation && $0.active } }
+    var fileBusy: Bool { attachmentOfferPending || fileSubmitting || files.contains { $0.generation == generation && $0.active } }
     var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
     var canOfferDirectory: Bool { canOfferFile && client.supportsDirectorySend }
     var canOfferImage: Bool { canOfferFile && client.supportsImageSend }

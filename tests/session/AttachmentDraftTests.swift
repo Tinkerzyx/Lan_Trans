@@ -4,11 +4,13 @@ final class AttachmentClient: SessionClient {
     let reportURL = URL(fileURLWithPath: "/unused")
     var supportsDirectorySend: Bool { true }
     var offers: [String] = []
+    var deferOffers = false
+    var completions: [(UInt64, Int32) -> Void] = []
     func connect(_ ip: String, completion: @escaping (UInt64, Int32) -> Void) { completion(1, 0) }
     func disconnect(_ generation: UInt64) {}
     func trust(_ generation: UInt64, accept: Bool) {}
     func send(_ text: String, generation: UInt64, completion: @escaping (UInt64, Int32) -> Void) { completion(1, 0) }
-    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { offers.append(path); completion(UInt64(offers.count), 0) }
+    func offerFile(_ path: String, binding: FileSourceBinding, completion: @escaping (UInt64, Int32) -> Void) { offers.append(path); if deferOffers { completions.append(completion) } else { completion(UInt64(offers.count), 0) } }
     func report(_ completion: @escaping (String) -> Void) { completion("fixture") }
     func close() {}
 }
@@ -49,6 +51,21 @@ final class AttachmentClient: SessionClient {
         let wrong = FileSourceBinding(generation: 99, nativeGeneration: 0, peer: "other")
         model.stageAttachments([file], source: wrong)
         precondition(model.pendingAttachments.isEmpty && client.offers.count == 4)
+        client.deferOffers = true
+        model.stageAttachments([file, folder], source: source); model.sendComposition()
+        precondition(client.offers.count == 5 && model.attachmentEditingLocked)
+        model.pauseAttachments(); finish(5)
+        model.sendComposition(); model.clearAttachments()
+        precondition(client.offers.count == 5 && model.pendingAttachments.count == 2)
+        client.completions[0](5, 0)
+        precondition(model.pendingAttachments.map { $0.url } == [folder] && !model.attachmentEditingLocked)
+        model.sendComposition(); precondition(client.offers.count == 6)
+        client.completions[0](5, 0) // late duplicate callback cannot mutate the next offer
+        precondition(model.pendingAttachments.count == 1 && model.attachmentEditingLocked)
+        model.disconnect(); model.apply(SessionEvent(generation: 1, kind: 10))
+        client.completions[1](6, 0)
+        precondition(model.pendingAttachments.count == 1 && !model.sendingAttachments)
+        print("PASS async offer completion race, pause/clear guards, duplicate callback isolation and disconnect retention")
         print("PASS attachment staging/dedup/remove, no premature sends, ordered file+folder batch, pause without resend, failure retention and stale binding")
     }
 }
