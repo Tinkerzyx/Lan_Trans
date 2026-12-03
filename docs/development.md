@@ -4,13 +4,18 @@
 
 仓库：<https://github.com/Tinkerzyx/Lan_Trans>。两台电脑分别克隆同一个仓库，用提交和短分支交换代码。每次切换电脑先提交并推送，另一端再拉取；存在本地修改时先处理修改，不执行强制覆盖。Git 工作副本和 `.git` 不通过 360Sync、iCloud 等文件同步软件在两台机器之间同步。
 
-## 大分支验收与CI节奏
+## 本地验收、分支同步与最终一次CI（2026-12-03）
 
-按用户2026-12-01明确指示，D整个目录迁移是一个双端验收单元。D1/D2/D3/D4只跑与修改相关的本地检查，完成后连续推进，不为每个子任务另建验收PR、等待双端CI或Windows最终接收。需要Windows实际提供代码/向量/实机配合时单独交接必要工作；这不恢复逐步CI等待。小提交可以上传备份，必须保留实际检查和未完成边界。
+本节是用户最新协作规则，覆盖此前按子任务或带ci:full的PR逐提交全量CI的旧约定。GitHub用于保存、查看、审阅和融合代码；实机结果是功能可用的验收依据。
 
-整个D实现及本地相关检查完成后，更新同一个汇总PR，指定最终完整SHA，添加`ci:full`标签，触发Windows和Mac全量CI与集中审阅。修复该PR后标签保留，新提交会再次跑完整双端验证。最终合并前核最终SHA结果，不能用旧SHA通过替代；本规则不授权自动合并/发行。后续大分支沿用同样节奏。
+1. main保存已整批本地验收的正式源码；两端从同一确定base各建codex/分支。中间提交可随时推送备份、开PR、审阅另一端分支和完整SHA，不需要等待云端编译才能继续。
+2. 每端在本机编译，运行与修改有关的定向检查；先把本机新增功能做通，再用双方本地构建的对应包做两轮相关实机交互。记录源码完整SHA、实际运行文件hash、测试内容/结果及日志位置。修改后重测受影响项目；不把所有历史全量检查重复跑作每一小步的门槛。
+3. 每轮交接仍在对应Issue/PR：任务号、对象、分支/完整SHA、实际包hash、PASS/FAIL/NOT_RUN、下一owner与动作。可直接fetch/show对方开发分支作实现决策，不把“未合main”当看不到或不能配合的理由。不通过新邮箱或其他repo任务中转。
+4. 两端均确认本批本地与实机结果后，agent核完整head/合并差异，整批合入main。只在这次main push跑一次双端全量CI，核最终合并SHA。不要对同一批再做PR全量+main全量两遍，也不要逐个小PR合main触发一串全量构建。
+5. 自动CI不再监听pull_request事件；创建/更新PR、打ci:full标签、推送开发分支均不触发全量job。保留main push和手动workflow_dispatch；手动只用于明确要求的最终或环境问题核验，不作为中间步骤默认动作。
+6. 最终CI若发现环境差异或遗漏，回到开发分支定向修复、补本地验收，再整体提交；不得把失败标成通过。实机成功和跨平台构建结果分别记录，CI不代替实机，实机也不被写成CI已运行。
 
-`.github/workflows/ci.yml`保留main push和手动workflow_dispatch全量验证；PR只有带`ci:full`才执行双端job，无标签的中间PR事件可能有轻量跳过记录。draft本身不触发双端执行。用户要求的是取消小步骤全量等待，不是取消本地测试或大分支最终验收。
+本地包与云端包都记录来源，不要求每轮交互只能用云端artifact。正式发行/升版/签名公证仍沿既有发布流程，main融合不自动等同发行。对流程/文档变更只做相应静态检查，不为其专门跑产品全量；本次切换可用skip-ci合并提交避免引导策略再耗一次双端构建。
 
 ## 当前范围
 
@@ -90,7 +95,7 @@ Mac 使用 `LANTRANS_CRYPTO_PYTHON=/path/to/development/python bash tools/check-
 
 IPDict 密码学参考使用 `powershell -NoProfile -File tests/export-crypto.ps1`，依赖已有 Windows 构建产物和 tests/requirements.txt。它调用实际 Windows 签名/封装/解封装方法并由独立 Python 双向验证，固定输入说明及 Mac 回传验收方式见 `tests/protocol/crypto-reference.md`；工具与公开合成测试密钥不进入正式客户端。
 
-`.github/workflows/ci.yml` 在主线推送、PR 和手动触发时运行两个任务：Windows 2022 的现有应用构建/核心回归，以及 macOS 15 arm64 的工具链/跨语言检查。构建工具和测试输出位于被忽略的 `build/`；Windows 便携 EXE 可以从该次 Actions 的 artifact 下载，产物不进入 Git 源码历史。
+`.github/workflows/ci.yml` 仅在整批主线推送和明确手动触发时运行两个任务：Windows 2022 的现有应用构建/核心回归，以及 macOS 15 arm64 的工具链/跨语言检查。构建工具和测试输出位于被忽略的 `build/`；Windows 便携 EXE 可以从该次 Actions 的 artifact 下载，产物不进入 Git 源码历史。
 
 GitHub Actions 检查的是各自运行环境，不能证明你的 Windows 与 Mac 在实际 Wi-Fi 中能互相发现。局域网广播、系统权限、睡眠唤醒及跨机传输要在两台实体电脑上验证。
 

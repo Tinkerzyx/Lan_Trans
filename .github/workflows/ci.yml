@@ -3,10 +3,9 @@ name: Platform baseline
 on:
   push:
     branches: [main]
-  # Development steps use local checks. Label the consolidated milestone PR
-  # ci:full only when the whole branch is ready for cross-platform acceptance.
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  # Intermediate branches and PRs are synchronized/reviewed without cloud CI.
+  # Run the full pair once when the locally accepted batch lands on main.
+  # Manual dispatch is for an explicitly requested final/environment check.
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,6 @@ concurrency:
 
 jobs:
   windows:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: Windows build and core regression
     runs-on: windows-2022
     timeout-minutes: 25
@@ -80,7 +78,6 @@ jobs:
           retention-days: 7
 
   macos:
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:full')
     name: macOS arm64 toolchain and Swift C++ bridge
     runs-on: macos-15
     timeout-minutes: 20
