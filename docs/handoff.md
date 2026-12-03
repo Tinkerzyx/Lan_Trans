@@ -1921,3 +1921,20 @@ PR138（main汇总）固定86bf6cb3273211e997ef06e9d55b5dbaf30e15bb已推，Issu
 已派Windows142#7370378486并汇总116#7370378857，补充142#7370437390。下一Windows owner只读核同offer发送终态、sourceError/系统码、关闭原因、匿名条目/深度/文件名长度摘要和现有R3.1目标hash；不重传真实目录或重启。下一Mac按证据确定具体分支、最小合成复现及修正。R3.2B兄弟junction实体和R3.3在线隐身仍NOT_RUN，先处理本失败。用户保留现场即可。无新CI/换包/发行，候选0.3.4。
 
 本次实际命令包括gh api --paginate --slurp取142/116回执；Python合并journal/session/schema白名单、连续sequence及源/证据hash核验；pgrep/lsof/运行文件hash；CUA只读最终窗口。原工作区3项用户tests/files保持未stage，另建build/task13f2-r3-device/worktree，分支codex/task-013f2-r3-directory-failure基于精确最终main，当前仅整理资料，不把资料branch当已构建runtime。JSON/证据交叉检查和diff --check通过后上传，不增加双端CI开销。
+
+
+### 任务143 Mac大目录生产修复与Windows144整合（2026-12-03）
+
+已拉142#7370754270/7370862432/7371049273及Issue143：Windows匿名源53852项/2271699755bytes/深度16/最长名124bytes，R3.1现有目标全部size/hash及empty通过；反向仍FAIL且旧Windows ring累计覆盖4294，不能补造缺失的socket/取消记录。独立同程序旧main parser在child4096失败、修后root+4094/4095/4096/53852/60000全部通过。原现场枚举差2项边界保留，不称原日志已唯一锁定具体条目。
+
+独立worktree基于最终main，fetch PR144精确b8a8c781739fa413e61b94f0b38a6fbf80148d1f并正常merge，仅其4文件；Mac静态接收review6165561970/COMMENTED正文ACCEPTED，Python语法检查通过，不代称执行Windows基线。整合分支codex/task-013f2-r3-directory-failure继续任务143Mac实现，最终一份汇总PR和一次双端CI；不为Windows中间步另跑CI。
+
+Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活跃名称bytes+128、64MiB估算资源预算及正文1MiB队列保留有界内存，没有换成另一全树条目数上限。普通源root fd预统计递归FS并检查Stop/源变化，复用原认证FILE/FS；接收保留FS，动态announced仅内部，已知total不变；旧FS0目录保留unknown/done字节，两层host+Swift允许unknown而普通文件限制不放宽。known总量相等和root闭合分别核，目标rename前验证；取消/EOF/I/O清理保留。主动传输不再受120秒绝对时限，仅等待offer限时，正文仍10秒无I/O超时。错误13格式/路径、14EOF、15深度、16重名、18解密、19总量不符、20名称内存；category5记录实际code，数字日志不含用户路径/正文。深度32/64GiB/no-follow/重复/认证/offer防重放不变，Mac源symlink策略未扩张。详见reviews/large-directory-progress-macos.md。
+
+实际本地：DirectoryLargeBoundaryTests同程序旧FAIL/新PASS；Stream临界及60000；真实原producer→sink54000个4bytes文件逐份data及216000bytes/兄弟嵌套4100；原CoreFileLane/Facade/Swift与独立oracle双向>5000文件，known FS65575/85554，base64/hex实际连续CTR，unknown部分接收/取消、EOF/上下文撤销/不覆盖及原图片/单文件回归。额外Sink wrong-total拒绝且无最终目录、known-total提交，host/Swiftunknown正反例。首次独立worktree完整套件缺cryptography，改既有绝对路径build/crypto-python/bin/python；早期unknown漏native host guard导致417超时已补，新增host测试局部变量重名编译错误已改，不删除断言。最终命令及结果见发布回执，不沿中途失败称全PASS。
+
+最终顺序检查命令：LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh（/tmp/lantrans-r3-large-complete.log），bash tools/check-original-core-window.sh（/tmp/lantrans-r3-large-window.log），bash tools/build-macos-original-core-app.sh default（/tmp/lantrans-r3-large-final-package.log），python3 tests/session/PackageTests.py "$PWD"（/tmp/lantrans-r3-large-final-package-check.log），git diff --check。旧边界证明/早期逐步检查另留本机，不将旧二进制检查冒称最终源码验证。当前用户运行包未替换，未发送真实目录或清缓存/发行，VERSION0.3.4不变，原工作区三项用户tests/files保持原hash且未stage。
+
+下一owner Windows审阅端：按最终汇总PR/完整SHA审本Mac生产差异、FS/unknown/超限错误/源预统计和新增回归，反馈Issue143/汇总PR并抄142/116；与集中同SHA双端CI成功后，Mac固定双方同批包再派一次真实大目录复测。R3.2A历史FAIL保留，新真实大目录/R3.2B/R3.3仍NOT_RUN；不把合成回归扩大为实机PASS。
+
+上述最终顺序命令链已全部exit0：完整原核integration（含新增大目录/unknown、旧单文件/四图片/context恢复），window+attachment-drafts、最终production app构建与PackageTests、diff --check均通过。最终本地无未修失败。新增旧实现边界证明FAIL/new PASS独立完成；三项原用户文件hash再次相等。当前等待最终上传SHA集中双端CI与Windows复审，不称现场真实大目录已修后PASS。

@@ -151,7 +151,7 @@ struct Engine::State {
  ~State(){try{if(id)event(6,0);}catch(...){host.fail();}reset();if(ownsListener)closeFD(listener);}
  void trace(uint32_t category,int32_t error=0){Trace t{};t.error=error;t.generation=host.generation();t.transfer=id;t.offer=offer;t.packet=requestPacket;t.command=observedCommand;t.suite=observedSuite;t.format=requestFormat;t.category=category;t.direction=receiving?0:1;t.done=done;t.total=meta.size;
  auto now=uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());t.elapsed=created&&now>=created?now-created:0;try{host.trace(t);}catch(...){/* Diagnostic allocation failure must not change transfer state. */}}
- void diagnostic(uint32_t category){host.diagnostic(category);trace(category);}
+ void diagnostic(uint32_t category,int error=0){host.diagnostic(category);trace(category,error);}
  void event(uint32_t status,int code){if(status!=3||lastTraceState!=3)trace(100+status,code);lastTraceState=status;if(!host.fileEvent(id,status,receiving?0:1,meta.size,done,meta.name,meta.name_length,code,meta.attribute))host.fail();}
  void cleanupPart(){if(dir>=0&&!tempName.empty()){struct stat a={},b={};if(file>=0&&!fstat(file,&a)&&!fstatat(dir,tempName.c_str(),&b,AT_SYMLINK_NOFOLLOW)&&a.st_dev==b.st_dev&&a.st_ino==b.st_ino)unlinkat(dir,tempName.c_str(),0);}tempName.clear();}
  void closeConnection(){closeFD(tcp);connecting=streaming=false;input.clear();output.clear();outputAt=0;outputPayload=0;header.clear();headerLength=0;if(ctr){LT_MacCtrFree(ctr);ctr=nullptr;}}
@@ -160,7 +160,7 @@ struct Engine::State {
  directorySink.reset();directoryProducer.reset();directoryStream.reset();directorySource.clear();
 #endif
  LT_FGrantEnd(&grant);cleanupPart();closeConnection();closeFD(file);closeFD(dir);bodyStarted=false;id=0;offer=0;offerWire.clear();finalName.clear();done=0;meta={};attempt=0;requestPacket=observedCommand=observedSuite=requestFormat=lastTraceState=0;}
- void terminal(uint32_t status,int code=0){if(status==7)diagnostic(TransferFailed);else if(status==4)diagnostic(TransferSent);else if(status==5)diagnostic(TransferSaved);event(status,code);reset();}
+ void terminal(uint32_t status,int code=0){if(status==7)diagnostic(TransferFailed,code);else if(status==4)diagnostic(TransferSent);else if(status==5)diagnostic(TransferSaved);event(status,code);reset();}
  void sendUDP(const Bytes &b){need(sendtoUDP(b),2);}
  bool sendtoUDP(const Bytes &b){return host.sendDatagram(udp,b.data(),static_cast<uint32_t>(b.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port));}
  void cipher(const uint8_t key[32],uint32_t packet){uint8_t iv[16]={};auto text=std::to_string(packet);std::memcpy(iv,text.data(),text.size());ok(LT_MacFileCtrCreate(key,iv,&ctr));}
@@ -190,6 +190,9 @@ struct Engine::State {
         need(S_ISREG(source.st_mode)||folder,1);
         need(static_cast<uint64_t>(source.st_size)<=64ULL*1024*1024*1024,9);
         meta.size=folder?0:static_cast<uint64_t>(source.st_size);
+#ifdef LANTRANS_ORIGINAL_DIRECTORY
+        if(folder){try{meta.size=lt_directory::measureDirectory(file,[&]{return host.stopping();});}catch(...){throw Error{6};}}
+#endif
         meta.mtime=static_cast<uint64_t>(std::max<time_t>(0,source.st_mtime));
         meta.file_id=randomPacket();
         std::string sourceName=parts.second;
@@ -215,6 +218,7 @@ struct Engine::State {
         ok(LT_IPPutContainer(list.get(),nullptr,0,fileInfo.get(),LT_IP_DICT));
         ok(LT_IPPutContainer(message.get(),reinterpret_cast<const uint8_t *>("FILE"),4,list.get(),LT_IP_LIST));
         offerWire=seal(own,trusted,pack(message.get()));
+        created=lastIO=now;
         event(1,0);
         need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);
         attempt=1;
@@ -299,9 +303,6 @@ struct Engine::State {
         incoming.attribute=static_cast<uint32_t>(attribute);
         const auto size=field(item.get(),"FS"),mtime=field(item.get(),"MT");
         incoming.size=number(std::string(reinterpret_cast<const char *>(size.data),size.length),16);
-#ifdef LANTRANS_ORIGINAL_DIRECTORY
-        if((attribute&255)==2)incoming.size=0; // directory offer size is not a body total.
-#endif
         incoming.mtime=number(std::string(reinterpret_cast<const char *>(mtime.data),mtime.length),16);
         incoming.name_length=name.length;
         std::memcpy(incoming.name,name.data,name.length);
@@ -365,7 +366,7 @@ struct Engine::State {
   if(listener>=0&&tcp<0){sockaddr_in from={};socklen_t len=sizeof(from);int accepted=accept(listener,reinterpret_cast<sockaddr *>(&from),&len);if(accepted>=0){if(!id||receiving||from.sin_addr.s_addr!=remote.sin_addr.s_addr){trace(201,!id?1:receiving?2:3);close(accepted);}else{requestPacket=observedCommand=observedSuite=0;diagnostic(RequestAccepted);tcp=accepted;try{nonblock(tcp);lastIO=now;}catch(...){closeConnection();}}}}
   if(!id)return;
   try{
-   if(now-created>=120000||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
+   if((!streaming&&now-created>=120000)||((streaming||tcp>=0)&&now-lastIO>=10000)){terminal(7,5);return;}
    if(!receiving&&!streaming&&attempt<4&&now-created>=std::array<uint64_t,4>{0,1000,3000,7000}[attempt]){need(host.sendOfferDatagram(udp,offerWire.data(),static_cast<uint32_t>(offerWire.size()),remote.sin_addr.s_addr,ntohs(remote.sin_port),id,offer),2);++attempt;}
    if(tcp<0)return;
    if(streaming)progress(now);
@@ -378,18 +379,18 @@ struct Engine::State {
    if(receiving&&directorySink){
     if(!FD_ISSET(tcp,&rd))return;uint8_t b[32768];ssize_t n=recv(tcp,b,sizeof(b),0);
     if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>=0,2);lastIO=now;
-    if(!n){if(!directorySink->finish())throw Error{directorySink->error()};meta.size=directorySink->total();done=directorySink->completed();terminal(5);return;}
-    Secret plain;plain.b=crypt(b,uint32_t(n));if(!directorySink->feed(plain.b.data(),uint32_t(plain.b.size())))throw Error{directorySink->error()};
-    meta.size=directorySink->total();done=directorySink->completed();progress(now);return;
+    if(!n){if(!directorySink->finish(meta.size))throw Error{directorySink->error()};done=directorySink->completed();terminal(5);return;}
+    Secret plain;try{plain.b=crypt(b,uint32_t(n));}catch(...){throw Error{18};}if(!directorySink->feed(plain.b.data(),uint32_t(plain.b.size())))throw Error{directorySink->error()};
+    done=directorySink->completed();if(meta.size&&directorySink->total()>meta.size)throw Error{19};progress(now);return;
    }
 #endif
    if(receiving){if(!FD_ISSET(tcp,&rd))return;uint8_t b[32768];uint64_t remaining=headerLength?headerLength-header.size():meta.size-done;need(remaining>0,3);auto n=recv(tcp,b,static_cast<size_t>(std::min<uint64_t>(sizeof(b),remaining)),0);if(n<0&&(errno==EAGAIN||errno==EINTR))return;need(n>0,2);lastIO=now;Secret plaintext;plaintext.b=crypt(b,static_cast<uint32_t>(n));auto &plain=plaintext.b;if(headerLength){header.insert(header.end(),plain.begin(),plain.end());if(header.size()==4&&headerLength==4){headerLength=static_cast<uint32_t>(number(std::string(header.begin(),header.end()),16));need(headerLength>=8&&headerLength<=8192);}if(header.size()==headerLength){ok(LT_FHeaderCheck(header.data(),headerLength,&meta));headerLength=0;header.clear();if(!meta.size){commit();return;}}}else{size_t at=0;while(at<plain.size()){auto w=write(file,plain.data()+at,plain.size()-at);if(w<0&&errno==EINTR)continue;need(w>0,4);at+=static_cast<size_t>(w);}done+=plain.size();if(done==meta.size){commit();return;}progress(now);}lt_crypto::wipe(plain.data(),static_cast<uint32_t>(plain.size()));}
 #ifdef LANTRANS_ORIGINAL_DIRECTORY
    else if(directoryProducer&&FD_ISSET(tcp,&wr)){
     Bytes plain;int status=directoryProducer->next(plain);if(status==4)return;
-    if(status==8){need(!directoryStream->finish(),3);terminal(4);return;}
-    need(status==0,6);uint32_t at=0;uint64_t payload=0;
-    while(at<plain.size()){lt_directory::Stream::Event e;need(!directoryStream->feed(plain.data()+at,uint32_t(plain.size()-at),e)&&e.consumed,3);at+=e.consumed;meta.size=e.announced;payload+=e.bodyLength;}
+    if(status==8){need(!directoryStream->finish(),directoryStream->error());need(done==meta.size,6);terminal(4);return;}
+    need(status==0,status);uint32_t at=0;uint64_t payload=0;
+    while(at<plain.size()){lt_directory::Stream::Event e;need(!directoryStream->feed(plain.data()+at,uint32_t(plain.size()-at),e)&&e.consumed,directoryStream->error()?directoryStream->error():13);at+=e.consumed;need(e.announced<=meta.size,6);payload+=e.bodyLength;}
     output=crypt(plain.data(),uint32_t(plain.size()));outputPayload=payload;lt_crypto::wipe(plain.data(),uint32_t(plain.size()));
    }
 #endif

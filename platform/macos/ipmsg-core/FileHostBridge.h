@@ -67,7 +67,7 @@ public:
  bool fileEvent(uint64_t id,uint32_t state,uint32_t direction,uint64_t total,uint64_t done,const uint8_t *name,uint32_t n,int32_t code,uint32_t attr)override{
   std::lock_guard<std::mutex> lock(mutex);
   if(closed)return false;
-  if(n>256||(!name&&n)||done>total||!id||state<1||state>8||direction>1||events.size()>=128||bytes+n>32768){closed=true;return false;}
+  if(n>256||(!name&&n)||(done>total&&!((attr&255)==2&&(total==0||(state==7&&(code==19||code==6)))))||!id||state<1||state>8||direction>1||events.size()>=128||bytes+n>32768){closed=true;return false;}
   if(direction==1&&state==1){if(offerEpoch==UINT64_MAX){closed=true;return false;}++offerEpoch;activeTransfer=id;activeOffer=0;offerValid=true;prune();}
   else if(direction==1&&id==activeTransfer&&state>=3){offerValid=false;prune();}
   CoreFileEvent event{generation_,id,total,done,state,direction,attr,code,{}};

@@ -149,6 +149,10 @@ final class BoundFileClient: SessionClient {
   precondition(OriginalFileMetadata.event(String(data:try! JSONSerialization.data(withJSONObject:contextual),encoding:.utf8)!,generation:1,nativeGeneration:17,peer:boundPeer,expectedContext:41) == nil)
   let decoded=decode(metadata)!
   precondition(decoded.transfer == UInt64.max && decoded.total == 9007199254740993 && decoded.text == "中文 👋.bin")
+  var unknownDirectory=metadata;unknownDirectory["attribute"]=2;unknownDirectory["total"]="0";unknownDirectory["completed"]="123"
+  let unknownText=String(data:try! JSONSerialization.data(withJSONObject:unknownDirectory),encoding:.utf8)!
+  precondition(OriginalFileMetadata.event(unknownText,generation:1,nativeGeneration:17,peer:boundPeer)?.completed==123)
+
   precondition(decode(metadata,native:18) == nil && decode(metadata,peer:"short") == nil)
   for (key,value) in [("transfer","18446744073709551616"),("transfer","-1"),("transfer","0"),("total","1e5"),("completed","9007199254740994"),("generation","+17"),("name","bad\0name")] {
     var invalid=metadata;invalid[key]=value;precondition(decode(invalid)==nil)
@@ -345,7 +349,7 @@ final class BoundFileClient: SessionClient {
   spin { client.testPendingCompletions()==1 }
   let checkedDestination=fileRoot.appendingPathComponent("checked-saved.bin")
   signal("checked-save-authorized");model.fileAction(2,card:checkedSave,path:checkedDestination.path)
-  spin { model.files.last?.state==5 }
+  spin { if let c=model.files.last, c.directory { precondition(c.total==65575) };return model.files.last?.state==5 }
   precondition(try! Data(contentsOf:checkedDestination)==Data("online-save-data!".utf8))
   // Stop only adapter draining. Native directory/pump continue receiving and
   // queue a real old-context event; inspect its head without consuming it.
@@ -394,15 +398,15 @@ final class BoundFileClient: SessionClient {
   client.file(2,binding:checkedReject.binding!,path:reuseDestination.path){id,code in precondition(id==0 && code != 0);oldReuseRejected=true};spin { oldReuseRejected }
   precondition(!FileManager.default.fileExists(atPath:reuseDestination.path))
   signal("checked-reuse-authorized");model.fileAction(2,card:reused,path:reuseDestination.path)
-  spin { model.files.last?.state==5 }
+  spin { if let c=model.files.last, c.directory { precondition(c.total==65575) };return model.files.last?.state==5 }
   precondition(try! Data(contentsOf:reuseDestination)==Data("online-save-data!".utf8))
   print("PASS live checked Reject/Save exact bytes, original queued event dropped after context replacement, reused incoming ID with old panel/direct Save rejected, late failed completion isolated, conflict text delivered")
   print("PASS production automatic checked Ready: real TCP conflict/recovery, EC65920006, native revocation while main held, stale direct command/source/panel refusal, new context Offer/Cancel")
   signal("directory-start")
   let directory=waitFileOffer("目录 资料 👋"), folderTarget=fileRoot.appendingPathComponent("saved-directory")
-  precondition(directory.directory && directory.binding?.context==restored.context)
+  precondition(directory.directory && directory.total==65575 && directory.binding?.context==restored.context)
   signal("directory-authorized-0");model.fileAction(2,card:directory,path:folderTarget.path)
-  spin { model.files.last?.state==5 }
+  spin { if let c=model.files.last, c.directory { precondition(c.total==65575) };return model.files.last?.state==5 }
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
   precondition(FileManager.default.fileExists(atPath:folderTarget.appendingPathComponent("嵌套/empty").path))
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/chunks.bin"))==Data((0..<65553).map {UInt8(($0*37+11)&255)}))
@@ -426,17 +430,18 @@ final class BoundFileClient: SessionClient {
   model.fileAction(2,card:existingFolder,path:folderTarget.path);spin { model.files.last?.state==7 }
   precondition(try! Data(contentsOf:folderTarget.appendingPathComponent("嵌套/中文 文件.bin"))==Data("directory fixture".utf8))
   precondition(try! FileManager.default.contentsOfDirectory(atPath:fileRoot.path).allSatisfy { !$0.hasPrefix(".LanTrans-dir-") })
-  print("PASS live checked encrypted directory receive: actual Windows SendDirFile stream exact bytes, dynamic progress, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
+  print("PASS live checked encrypted directory receive: actual Windows SendDirFile stream exact bytes, fixed known offer total, >5000 entries, early EOF/cancel/context withdrawal cleanup, recovered no-overwrite target")
   precondition(model.canOfferDirectory && model.canOfferImage)
   for encoding in ["base64","hex"] {
     let name="outgoing-\(encoding)-folder", root=fileRoot.appendingPathComponent(name)
     try! FileManager.default.createDirectory(at:root.appendingPathComponent("嵌套/empty"),withIntermediateDirectories:true)
     try! Data("directory fixture".utf8).write(to:root.appendingPathComponent("嵌套/中文17.bin"))
+    for i in 0..<5000 { try! Data("data".utf8).write(to:root.appendingPathComponent("large-\(i)")) }
     try! Data().write(to:root.appendingPathComponent("zero.bin"))
     try! Data((0..<65537).map {UInt8($0%256)}).write(to:root.appendingPathComponent("multi.bin"))
     model.offerSelectedFile(root.path,source:model.captureFileSource()!)
-    spin { model.files.contains {$0.name==name && $0.state==4} }
-    let sent=model.files.first {$0.name==name}!;precondition(sent.directory && sent.completed==65554 && sent.total==65554)
+    spin { if let c=model.files.first(where:{$0.name==name}) { precondition(c.total==85554) };return model.files.contains {$0.name==name && $0.state==4} }
+    let sent=model.files.first {$0.name==name}!;precondition(sent.directory && sent.completed==85554 && sent.total==85554)
   }
   let cancelRoot=fileRoot.appendingPathComponent("outgoing-cancel-folder")
   try! FileManager.default.createDirectory(at:cancelRoot,withIntermediateDirectories:true)

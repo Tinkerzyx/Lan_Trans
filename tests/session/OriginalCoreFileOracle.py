@@ -26,7 +26,7 @@ class FileOracle:
     def offer(self, packet=None):
         offer = 0x773300 + self.stage if packet is None else packet
         item = pack([(b'FI', b'42'), (b'FN', self.names[self.stage].encode()),
-                     (b'FS', f'{0 if getattr(self,"directory",False) else len(self.payload):x}'.encode()), (b'MT', b'123'), (b'FA', getattr(self,'attribute',b'2' if getattr(self,"directory",False) else b'1'))])
+                     (b'FS', f'{getattr(self,"expected_total",0) if getattr(self,"directory",False) else len(self.payload):x}'.encode()), (b'MT', b'123'), (b'FA', getattr(self,'attribute',b'2' if getattr(self,"directory",False) else b'1'))])
         bare = item[item.index(b':', 4) + 1:-2]
         entries = [(b'VER', b'3'), (b'PKT', f'{offer:x}'.encode()), (b'UID', REMOTE.encode()),
                    (b'HID', b'Independent file peer'), (b'CMD', b'20'), (b'FLG', b'e00100'),

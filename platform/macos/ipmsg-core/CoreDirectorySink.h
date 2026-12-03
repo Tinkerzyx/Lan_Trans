@@ -82,12 +82,13 @@ public:
  Sink(const Sink&)=delete;Sink& operator=(const Sink&)=delete;
  bool feed(const uint8_t *bytes,uint32_t length){
   if(failed_||committed_)return false;
-  if((!bytes&&length)||length>Stream::MaxFeed)return fail(3);
-  try {uint32_t at=0;while(at<length){Stream::Event e;if(stream_.feed(bytes+at,length-at,e)||!e.consumed)return fail(3);if(!apply(e))return fail();at+=e.consumed;}return true;}catch(...){return fail();}
+  if((!bytes&&length)||length>Stream::MaxFeed)return fail(13);
+  try {uint32_t at=0;while(at<length){Stream::Event e;if(stream_.feed(bytes+at,length-at,e)||!e.consumed)return fail(stream_.error()?stream_.error():13);if(!apply(e))return fail();at+=e.consumed;}return true;}catch(...){return fail();}
  }
- bool finish(){
+ bool finish(uint64_t expected=0){
   if(committed_)return true;if(failed_)return false;
-  if(stream_.finish())return fail(3);
+  if(stream_.finish())return fail(stream_.error());
+  if(expected&&completed_!=expected)return fail(19);
   if(file_>=0||!stack_.empty()||!sameRoot()||fsync(root_))return fail();
   if(renameatx_np(parent_,temporary_.c_str(),parent_,target_.c_str(),RENAME_EXCL))return fail();
   committed_=true;temporary_.clear();(void)fsync(parent_);cleanup();return true;

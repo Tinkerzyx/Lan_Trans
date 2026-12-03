@@ -93,3 +93,10 @@ R3.2B原两个兄弟junction到Mac物化用例仍NOT_RUN，真实普通目录不
 - 源合成样本size/SHA256及Folder-A/empty核验通过；实际运行文件size/hash与固定产物相等。
 - CUA恢复文档后按固定app完整路径只读查看当前窗口，确认三项发送完成、反向目录校验失败；没有操作失败卡片。
 - 资料提交前运行JSON/evidence校验与`git diff --check`，结果见提交回执；资料不需要重新双端CI。
+
+
+## Windows后续证据与任务143
+
+[Windows7370754270](https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370754270)已补现有R3.1四份目标size/hash，全部与源相等，Folder-A/empty存在且为空；history三个offer均complete。R3.1内容验收PASS，保留发送前预览独立观察边界。
+
+同次反向发送失败保留done257948342，原生累计ring覆盖4294，因此不能因Windows缺取消/请求片段断言从未发生。匿名源53852项/46520文件/7332目录/2271699755bytes，深度16、最长名124bytes，当前扫描无错误循环。当前原API重放第4094项结束恰257895914bytes，与现场差2项计数，不能把重放冒称原现场TCP捕获。4096容量缺陷已独立边界复现，生产修复与总量稳定合同在[任务143 Mac说明](large-directory-progress-macos.md)。旧FAIL保留，修复代码/回归不代替真实目录换包复测。

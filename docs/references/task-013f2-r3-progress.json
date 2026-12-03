@@ -17,7 +17,7 @@
       "automatic_contact_connection": true
     },
     "R3.1": {
-      "status": "USER_CONFIRMED_NATIVE_SEND_COMPLETE_RECEIVER_HASH_PENDING",
+      "status": "CONTENT_PASS_NATIVE_BOTH_SIDES_USER_CONFIRMED",
       "user_observation": "Received expected items, nested folders and files, and empty directories with correct hierarchy.",
       "pre_send_preview": "User reported test complete after operation card; 4-to-4-to-3 and drag-specific UI were not independently observed by agent.",
       "native_complete": [
@@ -71,7 +71,7 @@
         }
       ],
       "expected_empty_directory": "Folder-A/empty",
-      "receiver_hash_comparison": "PENDING_WINDOWS_EXISTING_RESULTS",
+      "receiver_hash_comparison": "PASS_WINDOWS_RECEIPT_7370754270",
       "evidence": "task-013f2-r3-mac-send.jsonl",
       "evidence_records": 49,
       "evidence_sha256": "4b7d1d9fb7a41f63dc40357ed256af8f160ca8dc7beac190459423b26974b37d"
@@ -94,12 +94,13 @@
       "context_revocation_present": false,
       "native_dropped": 0,
       "facade_dropped": 0,
-      "cause": "Not uniquely determined. Directory feed/finish and CTR errors share code 3; sender evidence requested.",
+      "cause": "Known Mac 4096-entry defect reproduced independently; real-source scan53852 entries. Exact historical failure branch cannot be uniquely proven from old logs.",
       "evidence": "task-013f2-r3-mac-reverse-failure.jsonl",
       "evidence_records": 31,
       "evidence_sha256": "e368d746bde6ea2a5ceb80a95df6bd35ba24b676cc389c069d2202be5b464575",
       "windows_request": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370378486",
-      "source_summary_request": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370437390"
+      "source_summary_request": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370437390",
+      "sender_receipt": "https://github.com/Tinkerzyx/Lan_Trans/issues/142#issuecomment-7370754270"
     },
     "R3.2B": {
       "status": "NOT_RUN",
@@ -110,7 +111,7 @@
       "case": "Online/invisible presence both ways."
     }
   },
-  "next_owner": "Windows: same-offer sender evidence and existing R3.1 receiver hashes. Mac: identify branch, minimal synthetic reproduction, then fix.",
+  "next_owner": "Mac task143 implementation and combined CI, then Windows review and fixed-package retest",
   "runtime_changed_in_this_record": false,
   "new_ci_requested": false,
   "released": false
