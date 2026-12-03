@@ -26,3 +26,8 @@ Windows证据7370754270确认源53852条目、46520文件、7332目录、2271699
 - Windows PR144改动已静态复核及Python语法检查，四文件范围正确；实际Windows基线为对端回执，本机不能执行Windows构建。最终双端CI仍须绑定整个组合完整SHA。
 
 实际本地命令和结果见handoff及GitHub回执。开发中首次独立worktree测试缺少cryptography，改用既有build/crypto-python虚拟环境；unknown目录早期漏过native host done<=total验证导致回归超时，已修host与Swift两层，不跳过断言。真实失败目录未重传，旧用户实例不换包，实机复测待固定最终云端同批包，版本0.3.4不变。
+
+
+## 云端时序及小文件分块修正
+
+旧run47061066869只有EOF且丢失Swift退出信息；44870b8补诊断/大型操作90秒后，run47063874491明确Swift caller446在90秒超时、对端已读4522文件，Windows均成功。原producer每formatter write单独next（每小文件header/body各一块）使定时发送循环大量调度。现next只合并已排队的连续块至最多32768bytes，不等待凑满、队列仍1MiB、原wire字节/顺序不变，保留90秒上界。新增确定性预排128个header后返回块>1024且<=32768断言，54000文件逐份落盘及独立base64/hex全字节回归仍通过。完整原核集成、production build与PackageTests本地全通过，结果日志/tmp/lantrans-pr145-coalesce-*；新云端结果见PR145回执。旧两次失败保留，不把本地结果称云端通过。

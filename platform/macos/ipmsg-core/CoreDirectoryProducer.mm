@@ -145,5 +145,14 @@ void Producer::start(){
  });
 }
 Producer::~Producer()=default;
-int Producer::next(std::vector<uint8_t> &out){out.clear();std::lock_guard<std::mutex> lock(impl_->mutex);if(impl_->failed)return impl_->failureCode;if(!impl_->queue.empty()){out=std::move(impl_->queue.front());impl_->queue.pop_front();impl_->queued-=out.size();impl_->changed.notify_all();return 0;}return impl_->finished?8:4;}
+int Producer::next(std::vector<uint8_t> &out){out.clear();std::lock_guard<std::mutex> lock(impl_->mutex);if(impl_->failed)return impl_->failureCode;if(!impl_->queue.empty()){
+ // Formatter writes headers and tiny bodies separately. Drain already queued
+ // chunks into one bounded stream block to avoid one worker timer/TCP write
+ // per few bytes; never wait for more input or change original wire bytes.
+ out.reserve(32768);
+ while(!impl_->queue.empty()&&out.size()+impl_->queue.front().size()<=32768){
+  auto &chunk=impl_->queue.front();out.insert(out.end(),chunk.begin(),chunk.end());impl_->queued-=chunk.size();impl_->queue.pop_front();
+ }
+ impl_->changed.notify_all();return 0;
+}return impl_->finished?8:4;}
 }

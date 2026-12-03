@@ -1948,3 +1948,11 @@ Mac取消Stream/Producer目录4096项硬上限，uint64计数仅诊断；按活�
 同生产archive、同新诊断oracle、每header延迟0.004秒对照：旧4293369 Swift测试二进制实际exit1并输出integration timeout，随后出现outgoing-hex-folder EOF/已完成1380文件；证明旧15秒等待本身可导致同类EOF，修正后同条件结果见回执。首次定向命令误指定不存在的新metadata文件导致fixture读取失败，改用既有完整套件生成的ui-file-metadata.jsonl后正常继续；不将该本机输入错误混称云端故障。未改生产实现/用户运行实例，不重传用户目录。下一只在本次最终测试修正SHA触发集中验证，旧失败保留，不将旧Windows成功借给新head。
 
 最终受控慢速fixed测试exit0（/tmp/lantrans-pr145-slow-fixed.log），含加密目录base64/hex全部5000文件、固定FS/正文、取消/EOF/context恢复/四图片与原模型终态。原实现old负例exit1、修后fixed正例exit0已由脚本分别断言；Python语法与git diff --check通过。本补丁仅3个tests/session文件+handoff，不修改生产源或降低内容断言，无需重复生产打包；下一同PR145新SHA一次云端验证和Windows复审。
+
+### PR145第二次云端诊断与生产小块合并（2026-12-03）
+
+44870b883abf7cbde2bbc99672f0cda4dab281a0 / run47063874491：Windows144105782800 success；Mac144105783143又在loopback失败，新诊断已明确Swift caller446等待90秒超时（child -5），对端读到outgoing-base64-folder完成4522文件后EOF。这次不再只有泛化EOF；证明测试期限是直接退出机制，但90秒仍不足，不能声称前补丁已解决云端。旧失败完整保留。
+
+进一步定位生产producer::next原来每次仅取原formatter的一次write：每文件header/小body各成一个tiny队列块，Engine每轮定时/加密/send带来大量调度，CI5000文件超过90秒。修复producer仅合并“已经排队”的连续块，最多32768bytes，不等待填满、不改变原始任何协议字节/条目/顺序/EOF，不改1MiB队列或正文统计；避免逐几字节调度。保留本轮90秒期限，不再继续调大。增加确定性预排至少128个file header后next必须>1024且<=32768的检查，旧one-chunk版本会失败；54000实际producer→sink和独立base64/hex逐字节回归继续验证分块变化不改变wire。
+
+小块合并最终本地完整check-original-core-integration.sh通过（/tmp/lantrans-pr145-coalesce-integration.log，含确定性合并断言/54000实际落盘/两编码真实大目录/unknown和原单文件四图）；最终production build及PackageTests通过（/tmp/lantrans-pr145-coalesce-package{,-check}.log）。日志无Traceback/error且最终PASS标识已脚本核验，diff --check通过；未改90秒期限或任何内容/root校验，不替换用户实例。新完整SHA与集中CI在GitHub回执给出。

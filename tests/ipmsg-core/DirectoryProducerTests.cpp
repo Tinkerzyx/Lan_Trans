@@ -6,7 +6,7 @@
 #include <cassert>
 #include <iostream>
 namespace fs=std::filesystem;
-static int drain(lt_directory::Producer &p,lt_directory::Sink *sink=nullptr,std::ostream *capture=nullptr){auto end=std::chrono::steady_clock::now()+std::chrono::seconds(90);for(;;){std::vector<uint8_t> bytes;int status=p.next(bytes);if(!status){assert(!bytes.empty());if(capture){for(auto byte:bytes)*capture<<"0123456789abcdef"[byte>>4]<<"0123456789abcdef"[byte&15];}if(sink)assert(sink->feed(bytes.data(),uint32_t(bytes.size())));}else if(status==4){assert(std::chrono::steady_clock::now()<end);usleep(1000);}else return status;}}
+static int drain(lt_directory::Producer &p,lt_directory::Sink *sink=nullptr,std::ostream *capture=nullptr){auto end=std::chrono::steady_clock::now()+std::chrono::seconds(90);for(;;){std::vector<uint8_t> bytes;int status=p.next(bytes);if(!status){assert(!bytes.empty()&&bytes.size()<=32768);if(capture){for(auto byte:bytes)*capture<<"0123456789abcdef"[byte>>4]<<"0123456789abcdef"[byte&15];}if(sink)assert(sink->feed(bytes.data(),uint32_t(bytes.size())));}else if(status==4){assert(std::chrono::steady_clock::now()<end);usleep(1000);}else return status;}}
 static void noStaging(const fs::path &base){for(const auto &item:fs::directory_iterator(base))assert(item.path().filename().string().find(".LanTrans-dir-")!=0);}
 static void enumerationTests(const fs::path &base){
  auto wide=base/"wide";fs::create_directory(wide);
@@ -14,6 +14,14 @@ static void enumerationTests(const fs::path &base){
  int fd=lt_file_paths::openDirectory(wide.string());assert(fd>=0);
  // Actual original producer -> actual disk sink exceeds observed real-case count.
  assert(lt_directory::measureDirectory(fd)==216000);
+ // Deterministically queue at least128 formatter file headers before draining.
+ // The old one-write-per-next implementation returns only a root header here.
+ {lt_directory::ProducerTestHooks hooks;lt_directory::Producer p(wide.string(),fd,&hooks);
+  auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(30);
+  while(hooks.attributes<128){assert(std::chrono::steady_clock::now()<deadline);usleep(1000);}
+  std::vector<uint8_t> block;assert(p.next(block)==0&&block.size()>1024&&block.size()<=32768);
+ }
+
  {lt_directory::ProducerTestHooks hooks;lt_directory::Producer p(wide.string(),fd,&hooks);lt_directory::Sink sink((base/"wide-saved").string(),"wide");assert(drain(p,&sink)==8&&sink.finish());assert(sink.completed()==216000&&hooks.names==54000&&hooks.attributes==54000);}
  for(unsigned i=0;i<54000;i++){std::ifstream f(base/"wide-saved"/("file-"+std::to_string(i)));std::string value;f>>value;assert(value=="data");}noStaging(base);
  // Deterministic barrier inside readdir processing, not a timed large-file
