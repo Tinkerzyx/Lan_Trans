@@ -51,6 +51,9 @@ final class WindowFixture: SessionClient {
   m.apply(SessionEvent(generation:1,kind:6,packet:8,text:"收到，资料稍后发。"))
   precondition(m.messages.first?.delivery=="送达" && !m.canOfferFile)
   m.files.append(FileCard(id: 42, generation: 1, name: "示例资料.zip", total: 2271714410, completed: 986533192, state: 3, outgoing: true, failure: 0))
+  m.files.append(FileCard(id: 43, generation: 1, name: "目录.png", total: 5, completed: 5, state: 5, outgoing: false, directory: true, failure: 0))
+  m.files.append(FileCard(id: 44, generation: 1, name: "photo.JPEG", total: 5, completed: 5, state: 4, outgoing: true, failure: 0))
+  m.files.append(FileCard(id: 45, generation: 1, name: "README", total: 5, completed: 0, state: 2, outgoing: false, failure: 0))
   stage("hosting-view")
   let theme: ColorScheme = CommandLine.arguments.contains("--light") ? .light : .dark
   let view = NSHostingView(rootView: ChatWindow(model:m).environment(\.colorScheme, theme));view.frame=NSRect(x:0,y:0,width:1040,height:720)
@@ -59,7 +62,9 @@ final class WindowFixture: SessionClient {
   stage("layout")
   view.layoutSubtreeIfNeeded()
   stage("bitmap-allocation")
-  guard let bitmap=view.bitmapImageRepForCachingDisplay(in:view.bounds) else { fatalError("No bitmap") }
+  let oneX = CommandLine.arguments.contains("--1x")
+  guard let bitmap = oneX ? NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(view.bounds.width),pixelsHigh:Int(view.bounds.height),bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0) : view.bitmapImageRepForCachingDisplay(in:view.bounds) else { fatalError("No bitmap") }
+  bitmap.size=view.bounds.size
   stage("cache-display")
   view.cacheDisplay(in:view.bounds,to:bitmap)
   stage("png-encode")

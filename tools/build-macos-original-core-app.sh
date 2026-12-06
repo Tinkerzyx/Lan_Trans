@@ -19,6 +19,7 @@ with open(sys.argv[1],'wb') as f:plistlib.dump(p,f)
 PY
 swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans.ico" "$output/LanTrans.iconset"
 iconutil -c icns "$output/LanTrans.iconset" -o "$app/Contents/Resources/LanTrans.icns"
+cp "$root/assets/LanTrans-menubar.png" "$app/Contents/Resources/LanTrans-menubar.png"
 cp "$root/assets/PresenceSwitch.png" "$app/Contents/Resources/PresenceSwitch.png"
 cp "$root/upstream/ipmsg-master/readme.txt" "$app/Contents/Resources/IPMessenger-Notice.txt"
 printf 'LanTrans local development build. Upstream BSD license and notices: IPMessenger-Notice.txt.\n' > "$app/Contents/Resources/Notices.txt"
