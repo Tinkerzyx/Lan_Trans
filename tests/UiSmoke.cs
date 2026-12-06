@@ -381,7 +381,7 @@ internal static class UiSmoke {
         if (window.Icon == null || new LanTrans.RuntimeAssets.DialogOwner(window).Handle != new System.Windows.Interop.WindowInteropHelper(window).Handle)
             throw new InvalidOperationException("The main window and native folder dialogs must use our branded window as owner.");
         using (var icon = LanTrans.RuntimeAssets.TrayIcon()) {
-            if (icon.Width != System.Windows.Forms.SystemInformation.SmallIconSize.Width) throw new InvalidOperationException("Tray icon must be loaded from our embedded multi-size icon.");
+            if (icon.Width != System.Windows.Forms.SystemInformation.SmallIconSize.Width) throw new InvalidOperationException("Tray icon must be loaded from our embedded multi-size icon. Actual=" + icon.Width + ", requested=" + System.Windows.Forms.SystemInformation.SmallIconSize.Width);
         }
         string expectedEngine = LanTrans.RuntimeAssets.EnsureEnginePath();
         if (!Process.GetCurrentProcess().Modules.Cast<ProcessModule>().Any(module => String.Equals(module.FileName, expectedEngine, StringComparison.OrdinalIgnoreCase)))
@@ -486,7 +486,25 @@ internal static class UiSmoke {
         if ((string)typeof(LanTrans.Shell).GetField("notificationPeer", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(shell) != "notification-peer")
             throw new InvalidOperationException("New messages must request a tray balloon even while their conversation is visible.");
         var renderedMessage = (StackPanel)typeof(LanTrans.Shell).GetMethod("Message", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(shell, new object[] { new XElement("message", new XAttribute("direction", "in"), new XAttribute("encrypted", "1"), new XAttribute("signed", "1"), new XElement("body", "测试")), DateTime.Now });
-        if (((TextBlock)renderedMessage.Children[2]).Text != "已接收") throw new InvalidOperationException("Message status must contain delivery only, not encryption or signature details.");
+        string[] iconButtons = { "ImageButton", "FileButton", "FolderButton" };
+        ImageSource[] addIcons = { LanTrans.RuntimeAssets.AddImageIcon(), LanTrans.RuntimeAssets.AddFileIcon(), LanTrans.RuntimeAssets.AddFolderIcon() };
+        ImageSource[] typeIcons = { LanTrans.RuntimeAssets.ImageIcon(), LanTrans.RuntimeAssets.FileIcon(), LanTrans.RuntimeAssets.FolderIcon() };
+        for (int i = 0; i < iconButtons.Length; i++) {
+            var icon = ((Button)window.FindName(iconButtons[i])).Content as Image;
+            if (icon == null || !Object.ReferenceEquals(icon.Source, addIcons[i]) || Object.ReferenceEquals(icon.Source, typeIcons[i])) throw new InvalidOperationException("Composer add icon must be separate from message type icon: " + iconButtons[i]);
+        }
+        if ((renderedMessage.Children.Count != 2 || !(renderedMessage.Children[0] is Border) || !((TextBlock)renderedMessage.Children[1]).Text.StartsWith("已接收 · ") || !System.Text.RegularExpressions.Regex.IsMatch(((TextBlock)renderedMessage.Children[1]).Text, @" · \d{2}:\d{2}$"))) throw new InvalidOperationException("Message status must contain delivery only, not encryption or signature details.");
+        foreach (string direction in new[] { "in", "out" }) foreach (string transfer in new[] { "offered", "complete" }) {
+            var mixed = XElement.Parse("<message><files>README\nphoto.PNG\nfolder.png</files><attachments><attachment name='README' type='file'/><attachment name='photo.PNG' type='file'/><attachment name='folder.png' type='folder'/></attachments></message>");
+            mixed.SetAttributeValue("direction", direction); mixed.SetAttributeValue("transfer", transfer);
+            var view = (StackPanel)typeof(LanTrans.Shell).GetMethod("Message", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(shell, new object[] { mixed, DateTime.Now });
+            var contents = (StackPanel)((Border)view.Children[0]).Child;
+            var row = contents.Children.OfType<LanTrans.CompactAttachmentRow>().Single();
+            var labels = (StackPanel)row.Children[0];
+            ImageSource[] expected = { LanTrans.RuntimeAssets.FileIcon(), LanTrans.RuntimeAssets.ImageIcon(), LanTrans.RuntimeAssets.FolderIcon() };
+            for (int index = 0; index < expected.Length; index++)
+                if (!Object.ReferenceEquals(((DockPanel)labels.Children[index]).Children.OfType<Image>().Single().Source, expected[index])) throw new InvalidOperationException("Transfer card icon differs from attachment metadata: " + direction + "/" + transfer + "/" + index);
+        }
         preferences.MessageNotifications = false;
         var history = (Dictionary<string, XElement>)typeof(LanTrans.Shell).GetField("history", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(shell);
         await (Task)typeof(LanTrans.Shell).GetMethod("ClearHistory", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(shell, null);
@@ -517,7 +535,8 @@ internal static class UiSmoke {
         if (root.ColumnDefinitions.Count != 2 || window.FindName("ChatsTab") != null || window.FindName("TransfersTab") != null)
             throw new InvalidOperationException("The obsolete navigation rail must be removed.");
         var settings = (Button)window.FindName("SettingsButton");
-        if (settings.Content.ToString() != "设置" || settings.TranslatePoint(new Point(), root).X >= root.ColumnDefinitions[0].ActualWidth)
+        var settingsIcon = settings.Content as Image;
+        if (settingsIcon == null || !(settingsIcon.Source is DrawingImage) || System.Windows.Automation.AutomationProperties.GetName(settings) != "设置" || settings.TranslatePoint(new Point(), root).X >= root.ColumnDefinitions[0].ActualWidth)
             throw new InvalidOperationException("Settings must be in the contact panel.");
         if (((Button)window.FindName("SendButton")).Content.ToString() != "发送")
             throw new InvalidOperationException("Send must use a text-only label.");
@@ -549,7 +568,7 @@ internal static class UiSmoke {
                 var name = (TextBlock)details.Children[0];
                 if (name.Text != Path.GetFileName(paths[index]) || name.TextWrapping != TextWrapping.Wrap || name.TextTrimming != TextTrimming.None)
                     throw new InvalidOperationException("Attachment names must be complete and wrapped.");
-                if (((TextBlock)row.Children[0]).Text != (index >= 4 ? "文件夹" : "文件"))
+                if (!Object.ReferenceEquals(((Image)row.Children[0]).Source, index >= 4 ? LanTrans.RuntimeAssets.FolderIcon() : LanTrans.RuntimeAssets.FileIcon()))
                     throw new InvalidOperationException("Attachment types must distinguish folders and files.");
             }
             ((TextBox)window.FindName("MessageInput")).Text = "请查收这些文件和文件夹。";
@@ -625,13 +644,13 @@ internal static class UiSmoke {
         fixture.Show();
         try {
             await fixture.Dispatcher.InvokeAsync(new Action(() => fixture.UpdateLayout()), DispatcherPriority.ApplicationIdle);
-            if (((SolidColorBrush)((Border)shortOutgoing.Children[1]).Background).Color != (Color)ColorConverter.ConvertFromString("#E7F3FA")) throw new InvalidOperationException("Outgoing bubbles must use the light blue color.");
-            foreach (var message in new[] { shortIncoming, shortOutgoing }) if (((Border)message.Children[1]).ActualWidth > 120) throw new InvalidOperationException("Short text bubbles must not stretch to sender names, status labels or conversation width.");
-            if (((Border)shortOutgoing.Children[1]).ActualHeight > ((Border)shortIncoming.Children[1]).ActualHeight + 2) throw new InvalidOperationException("Short single-line text must not wrap just because a bubble shrinks to its natural width.");
-            if (((Border)multiline.Children[1]).ActualWidth <= ((Border)shortIncoming.Children[1]).ActualWidth) throw new InvalidOperationException("Bubble width must follow actual rendered text, including multiple lines.");
-            foreach (var message in new[] { longText, longFile }) if (((Border)message.Children[1]).ActualWidth > 480) throw new InvalidOperationException("Long message bubbles must stay within the available width.");
+            if (((SolidColorBrush)((Border)shortOutgoing.Children.OfType<Border>().Single()).Background).Color != (Color)ColorConverter.ConvertFromString("#E7F3FA")) throw new InvalidOperationException("Outgoing bubbles must use the light blue color.");
+            foreach (var message in new[] { shortIncoming, shortOutgoing }) if (((Border)message.Children.OfType<Border>().Single()).ActualWidth > 120) throw new InvalidOperationException("Short text bubbles must not stretch to sender names, status labels or conversation width.");
+            if (((Border)shortOutgoing.Children.OfType<Border>().Single()).ActualHeight > ((Border)shortIncoming.Children.OfType<Border>().Single()).ActualHeight + 2) throw new InvalidOperationException("Short single-line text must not wrap just because a bubble shrinks to its natural width.");
+            if (((Border)multiline.Children.OfType<Border>().Single()).ActualWidth <= ((Border)shortIncoming.Children.OfType<Border>().Single()).ActualWidth) throw new InvalidOperationException("Bubble width must follow actual rendered text, including multiple lines.");
+            foreach (var message in new[] { longText, longFile }) if (((Border)message.Children.OfType<Border>().Single()).ActualWidth > 480) throw new InvalidOperationException("Long message bubbles must stay within the available width.");
             foreach (var message in new[] { offered, completed, longFile }) {
-                var bubble = (Border)message.Children[1]; var content = (StackPanel)bubble.Child;
+                var bubble = (Border)message.Children.OfType<Border>().Single(); var content = (StackPanel)bubble.Child;
                 var row = content.Children.OfType<LanTrans.CompactAttachmentRow>().Single();
                 var button = row.Children.OfType<Button>().Single();
                 var filename = row.Children.OfType<StackPanel>().Single(); if(filename.Children.OfType<DockPanel>().Any(n=>n.Children.OfType<Image>().Count()!=1))throw new InvalidOperationException("Attachment icon missing");
@@ -641,7 +660,7 @@ internal static class UiSmoke {
             Render(fixture, Path.Combine(Path.GetDirectoryName(screenshot), "ui-bubbles.png"));
             fixture.Width = 440;
             await fixture.Dispatcher.InvokeAsync(new Action(() => fixture.UpdateLayout()), DispatcherPriority.ApplicationIdle);
-            foreach (var message in new[] { longText, longFile }) if (((Border)message.Children[1]).ActualWidth > ((FrameworkElement)fixture.Content).ActualWidth) throw new InvalidOperationException("Bubbles must reflow when available width shrinks.");
+            foreach (var message in new[] { longText, longFile }) if (((Border)message.Children.OfType<Border>().Single()).ActualWidth > ((FrameworkElement)fixture.Content).ActualWidth) throw new InvalidOperationException("Bubbles must reflow when available width shrinks.");
         } finally { fixture.Close(); }
     }
     private static async Task VerifyImages(LanTrans.Shell shell, Window window, LanTrans.NativeEngine engine, string screenshot) {
@@ -836,7 +855,7 @@ internal static class UiSmoke {
                     foreach (string body in new[] { "", " \r\n\t", "说明文字 \r\n " }) {
                         var node = new XElement("message", new XAttribute("direction", "out"), new XElement("body", body), new XElement("files", mixedFile));
                         var wrapper = (StackPanel)renderMessage.Invoke(shell, new object[] { node, DateTime.Now });
-                        var content = (StackPanel)((Border)wrapper.Children[1]).Child;
+                        var content = (StackPanel)((Border)wrapper.Children.OfType<Border>().Single()).Child;
                         bool hasText = body.TrimEnd().Length > 0;
                         if (content.Children.OfType<RichTextBox>().Any() != hasText || content.Children.OfType<Border>().Any(border => border.Height == 1) != hasText) throw new InvalidOperationException("File-only bubbles must have neither a blank text block nor a divider; text+file bubbles need one divider.");
                     }

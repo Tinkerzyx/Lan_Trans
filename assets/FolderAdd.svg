@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 512 512">
+  <title>FolderAdd</title>
+  <g fill="none" stroke="#000000" stroke-width="32" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 256 80 H 368 Q 480 80 480 192 V 240" />
+    <path d="M 144 32 H 208 Q 224 32 232 48 L 272 112 Q 280 128 296 128 H 368 Q 480 128 480 240 V 368 Q 480 480 368 480 H 144 Q 32 480 32 368 V 144 Q 32 32 144 32 Z" />
+  </g>
+  <path fill="#000000" d="M 252 216 L 260 216 L 265 218 L 270 223 L 272 228 L 272 288 L 332 288 L 337 290 L 342 295 L 344 300 L 344 308 L 342 313 L 337 318 L 332 320 L 272 320 L 272 380 L 270 385 L 265 390 L 260 392 L 252 392 L 247 390 L 242 385 L 240 380 L 240 320 L 180 320 L 175 318 L 170 313 L 168 308 L 168 300 L 170 295 L 175 290 L 180 288 L 240 288 L 240 228 L 242 223 L 247 218 Z" />
+</svg>

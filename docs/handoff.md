@@ -2044,3 +2044,8 @@ Mac发送阶段每250ms观察累计成功入队E减含inflight发送缓存Q的�
 用户最终UI：ChatWindow读取系统colorScheme，浅色气泡#E8F3FE配primary文字，深色#183E76配白字；进度百分比移到进度条右侧，其他行为不变。tests/session/WindowRender.swift仅离线fixture可--light指定浅色，产品不强制主题。bash tools/check-original-core-window.sh两次exit0（/tmp/r6k-final-ui.log、/tmp/r6k-two-theme.log），fixture window-render window-light.png --light exit0（/tmp/r6k-light.log）；已实际查看浅/深两张PNG，确认颜色/文字对比及进度右侧43%。bash tools/build-macos-original-core-app.sh candidate exit0（/tmp/r6k-theme-app.log）。UI不改传输代码，最后不重复全量网络回归/云端CI，不替换当前实机成功实例。
 
 继续收口PR150到main后仅main push最终一次双端CI，不dispatch补一轮。最终UI提交/合并结果记录GitHub回执；475个Windows生产blob与已正式验收4b26eec相同。严格全树hash独立补证边界保留，不因此要求用户重传。原根工作区3项tests/files不stage、不发行；旧146/147源码承接核验后再处理，不关闭无关任务。
+
+
+### Windows UI 0.4.2 / macOS adaptation handoff (2026-12-06)
+
+User requested uploading the accepted Windows UI/material batch and dispatching macOS adaptation. Base main43b3581154857682e66e236c9833305b9438082d; VERSION0.4.2 reflects completed local increments, no extra bump for upload. Source scope, icon family map, screenshot and Mac acceptance instructions: docs/reviews/windows-ui-042-macos-handoff.md. Windows local build/UI/branding/package/decimal-carry/attachment metadata and legacy-folder checks passed; app/DLL/installer hashes and actual commands are recorded there. Runtime and private user paths/logs are excluded. Mac adaptation and same-source dual-device acceptance remain NOT_RUN; next owner=Mac. Read the independent PR branch directly; local-first review/development, then one combined integration/main CI after acceptance. No automatic merge, CloudBase publication, forced client swap or unrelated issue closure.

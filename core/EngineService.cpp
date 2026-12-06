@@ -30,7 +30,7 @@ bool IsImage(FileInfo *file) {
 TMainWin *engine = NULL;
 struct Inbox {
     DWORD dialogId;
-    string id, peer, name, body, files;
+    string id, peer, name, body, files, attachments;
     time_t timestamp;
     bool sealed, encrypted, signedMessage, opened;
     string transfer, directory, transferError;
@@ -42,6 +42,7 @@ struct Inbox {
 vector<Inbox> inbox;
 vector<shared_ptr<SendMsg>> outgoing;
 map<ULONG, string> outgoingFiles;
+map<ULONG, string> outgoingAttachments;
 map<ULONG, string> outgoingSourceErrors;
 map<ULONG, int> outgoingFileCount;
 map<ULONG, set<int>> completedFiles, failedFiles;
@@ -78,6 +79,10 @@ string Peer(const HostSub &host) {
     return Encode(string(host.u.userName) + "\n" + host.u.hostName);
 }
 string Attr(const char *name, const string &value) { return string(" ") + name + "=\"" + Xml(value) + "\""; }
+string AttachmentXml(FileInfo *file) {
+    return "<attachment" + Attr("name", file->Fname())
+        + Attr("type", GET_MODE(file->Attr()) == IPMSG_FILE_DIR ? "folder" : "file") + "/>";
+}
 string Number(int64 value) { return to_string(value); }
 string Ok() { return "<result ok=\"1\"/>"; }
 string Error(const string &message) { return "<result ok=\"0\"" + Attr("error", message) + "/>"; }
@@ -152,6 +157,7 @@ void EngineService::Reset() {
     outgoing.clear();
     inbox.clear();
     outgoingFiles.clear();
+    outgoingAttachments.clear();
     outgoingSourceErrors.clear();
     outgoingFileCount.clear();
     completedFiles.clear();
@@ -178,12 +184,14 @@ void EngineService::Track(shared_ptr<SendMsg> message) {
     if (message->shareStr.Len()) {
         lt_transfer::Record(lt_transfer::Offered,message->PacketNo(),0,0,0,0,0,0,0,0,0,0,0,0,1);
         ShareInfo share(message->shareStr.Buf());
-        string names;
+        string names, attachments;
         for (int index = 0; index < share.fileCnt; index++) {
             if (!names.empty()) names += "\n";
             names += share.fileInfo[index]->Fname();
+            attachments += AttachmentXml(share.fileInfo[index]);
         }
         outgoingFiles[message->PacketNo()] = names;
+        outgoingAttachments[message->PacketNo()] = attachments;
         outgoingFileCount[message->PacketNo()] = share.fileCnt;
         if (share.fileCnt == 1 && (share.fileInfo[0]->Attr() & ImageAttribute) && IsImage(share.fileInfo[0])) outgoingImages[message->PacketNo()] = share.fileInfo[0]->Size();
     }
@@ -226,6 +234,7 @@ void EngineService::Received(TRecvDlg *dialog) {
             if (GET_MODE(file->Attr()) == IPMSG_FILE_CLIPBOARD) continue;
             if (!item.files.empty()) item.files += "\n";
             item.files += file->Fname();
+            item.attachments += AttachmentXml(file);
         }
     }
     item.transfer = item.files.empty() ? "" : "offered";
@@ -290,7 +299,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
             ULONG packet = message->PacketNo();
             if (!controlPackets.count(packet) || !message->IsSendFinish()) return false;
             if (outgoingImages.count(packet) && completedFiles[packet].size() < outgoingFileCount[packet]) return false;
-            controlPackets.erase(packet); outgoingFiles.erase(packet); outgoingFileCount.erase(packet); completedFiles.erase(packet); failedFiles.erase(packet); outgoingImages.erase(packet); terminalFileBytes.erase(packet);
+            controlPackets.erase(packet); outgoingFiles.erase(packet); outgoingAttachments.erase(packet); outgoingFileCount.erase(packet); completedFiles.erase(packet); failedFiles.erase(packet); outgoingImages.erase(packet); terminalFileBytes.erase(packet);
             return true;
         }), outgoing.end());
         return Ok();
@@ -352,11 +361,14 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                 for(auto active=engine->sendFileList.TopObj();active;active=engine->sendFileList.NextObj(active)) if(active->packetNo==message->PacketNo()) perFile[active->fileInfo->Id()]=InterlockedCompareExchange64(&active->payloadBytes,0,0);
                 int64 progress=0;for(const auto &file:perFile) progress+=file.second;
                 string files = outgoingFiles[message->PacketNo()];
+                string attachments = outgoingAttachments[message->PacketNo()];
                 if (ShareInfo *share = engine->shareMng->Search(message->PacketNo())) {
                     files.clear();
+                    attachments.clear();
                     for (int file = 0; file < share->fileCnt; file++) {
                         if (!files.empty()) files += "\n";
                         files += share->fileInfo[file]->Fname();
+                        attachments += AttachmentXml(share->fileInfo[file]);
                     }
                 }
                 bool encrypted = (entry->Command() & IPMSG_ENCRYPTOPT) && entry->Status() >= ST_SENDMSG;
@@ -367,7 +379,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                     + Attr("kind", controlPackets.count(message->PacketNo()) ? (outgoingImages.count(message->PacketNo()) ? "repair" : "control") : outgoingImages.count(message->PacketNo()) ? "image" : "message")
                     + Attr("imageSize", Number(outgoingImages.count(message->PacketNo()) ? outgoingImages.at(message->PacketNo()) : 0))
                     + Attr("transferError",outgoingSourceErrors[message->PacketNo()])
-                    + Attr("bytes",Number(progress)) + Attr("totalBytes",Number(outgoingTotals[message->PacketNo()])) + Attr("transfer", transfer) + "><body>" + Xml(message->msgBuf.s()) + "</body><files>" + Xml(files) + "</files></message>";
+                    + Attr("bytes",Number(progress)) + Attr("totalBytes",Number(outgoingTotals[message->PacketNo()])) + Attr("transfer", transfer) + "><body>" + Xml(message->msgBuf.s()) + "</body><files>" + Xml(files) + "</files><attachments>" + attachments + "</attachments></message>";
             }
         }
         for (Inbox &entry: inbox) {
@@ -388,7 +400,7 @@ string EngineService::Execute(EngineOperation operation, const vector<string> &a
                 + Attr("sealed", entry.sealed && !entry.opened ? "1" : "0") + Attr("transfer", entry.transfer)
                 + Attr("kind", entry.control ? (entry.image ? "repair" : "control") : entry.image ? "image" : "message") + Attr("imageSize", Number(entry.imageSize))
                 + Attr("totalBytes",Number(entry.totalBytes)) + Attr("bytes", Number(entry.bytes)) + Attr("directory", entry.directory) + Attr("transferError", entry.transferError) + "><body>"
-                + Xml(entry.sealed && !entry.opened ? "" : entry.body) + "</body><files>" + Xml(entry.files) + "</files></message>";
+                + Xml(entry.sealed && !entry.opened ? "" : entry.body) + "</body><files>" + Xml(entry.files) + "</files><attachments>" + entry.attachments + "</attachments></message>";
         }
         return output + "</messages>" + lt_transfer::SnapshotXml() + "</state>";
     }

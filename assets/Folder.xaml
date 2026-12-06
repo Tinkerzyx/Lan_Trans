@@ -1,0 +1,17 @@
+<DrawingImage xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <DrawingImage.Drawing>
+    <DrawingGroup>
+      <GeometryDrawing Brush="Transparent" Geometry="M 0 0 H 512 V 512 H 0 Z" />
+      <GeometryDrawing Geometry="M 256 80 H 368 Q 480 80 480 192 V 240">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#000000" Thickness="32" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+      <GeometryDrawing Geometry="M 144 32 H 208 Q 224 32 232 48 L 272 112 Q 280 128 296 128 H 368 Q 480 128 480 240 V 368 Q 480 480 368 480 H 144 Q 32 480 32 368 V 144 Q 32 32 144 32 Z">
+        <GeometryDrawing.Pen>
+          <Pen Brush="#000000" Thickness="32" StartLineCap="Round" EndLineCap="Round" LineJoin="Round" />
+        </GeometryDrawing.Pen>
+      </GeometryDrawing>
+    </DrawingGroup>
+  </DrawingImage.Drawing>
+</DrawingImage>

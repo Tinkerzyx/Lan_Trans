@@ -138,14 +138,16 @@ namespace LanTrans {
                         picture.MouseLeave += delegate { printOverlay.Visibility=Visibility.Collapsed; };
                     }
                     panel.Children.Add(picture);
-                    panel.Children.Add(new TextBlock { Text = "图片 · 单击查看", FontSize = 11, Foreground = Contact.Paint("#668276"), Margin = new Thickness(0, 6, 0, 0) });
+                    var caption = AttachmentLabel("图片 · 单击查看", RuntimeAssets.ImageIcon());
+                    caption.Margin = new Thickness(0, 6, 0, 0); panel.Children.Add(caption);
                     var remoteAction = RemotePrintAction(node); if (remoteAction != null) panel.Children.Add(remoteAction);
                     return panel;
                 } catch (Exception error) { panel.Children.Add(new TextBlock { Text = "图片无法显示：" + error.Message, TextWrapping = TextWrapping.Wrap, MaxWidth = 280 }); }
             } else {
                 string state = Attribute(node, "imageState");
                 string text = state == "receiving" ? "正在接收图片…" : state == "error" ? Attribute(node, "imageError") : state == "ready" ? "图片缓存已被清理，请让对方重新发送。" : "等待图片缓存…";
-                panel.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 280, Foreground = Contact.Paint("#668276") });
+                var placeholder = AttachmentLabel(text, RuntimeAssets.ImageIcon());
+                placeholder.MaxWidth = 280; panel.Children.Add(placeholder);
                 if (state == "receiving") {
                     long bytes;
                     if (Int64.TryParse(Attribute(node, "bytes"), out bytes) && bytes > 0) panel.Children.Add(new TextBlock { Text = FormatBytes(bytes), FontSize = 11 });
