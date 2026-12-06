@@ -15,8 +15,9 @@ import UserNotifications
         model.onNotice = { [weak self, weak model] title,body,transfer in
             guard let self,let model else{return}
             let p=model.preferences
-            guard transfer ? p.transferNotifications : p.messageNotifications else{return}
-            if p.notificationMode>0 {self.showWindow()}
+            let decision=p.notificationDecision(transfer:transfer)
+            if decision.showConversation {self.showWindow()}
+            guard decision.requestBanner else {if decision.showConversation && p.playSound {NSSound.beep()};return}
             let content=UNMutableNotificationContent();content.title=title;content.body=p.showPreview ? body : (transfer ? "传输状态已更新" : "收到一条新消息")
             if p.playSound {content.sound = .default}
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil)) { _ in }
@@ -2449,7 +2450,7 @@ private struct MacSettingsView: View {
     }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else if selectedTab==1 {
     ScrollView { VStack(alignment:.leading,spacing:16) {
      Toggle("新消息提醒",isOn:$value.messageNotifications)
-     Picker("提醒方式",selection:$value.notificationMode) {Text("系统横幅（不抢焦点）").tag(0);Text("显示会话并提醒").tag(1);Text("横幅与会话同时提醒").tag(2)}
+     Picker("提醒方式",selection:$value.notificationMode) {Text("系统横幅（不抢焦点）").tag(0);Text("显示会话（新消息另有横幅）").tag(1);Text("横幅与会话同时提醒").tag(2)}
      Toggle("文件传输完成 / 失败提醒",isOn:$value.transferNotifications)
      Toggle("通知中显示消息摘要",isOn:$value.showPreview)
      Toggle("播放系统提示音",isOn:$value.playSound)

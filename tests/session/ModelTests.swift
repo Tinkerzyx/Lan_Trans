@@ -23,6 +23,20 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  for mode in 0...2 {
+   for transfer in [false,true] {
+    for messages in [false,true] {
+     for transfers in [false,true] {
+      var p=MacPreferences();p.notificationMode=mode;p.messageNotifications=messages;p.transferNotifications=transfers
+      let decision=p.notificationDecision(transfer:transfer)
+      let enabled=transfer ? transfers : messages
+      precondition(decision.showConversation == (enabled && mode != 0))
+      precondition(decision.requestBanner == (enabled && !(mode == 1 && transfer)))
+     }
+    }
+   }
+  }
+  print("PASS notification policy: 24 cases modes0/1/2 x chat/transfer x both toggles; mode1 banners chat only")
   let suite="LanTrans.Settings.Tests."+UUID().uuidString
   let defaults=UserDefaults(suiteName:suite)!
   defer {defaults.removePersistentDomain(forName:suite)}

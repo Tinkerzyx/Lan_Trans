@@ -16,6 +16,17 @@ struct MacPreferences: Codable, Equatable {
     static func load(_ defaults: UserDefaults = .standard) -> Self {
         guard let data=defaults.data(forKey:key),let value=try? JSONDecoder().decode(Self.self,from:data) else{return Self()};return value.validationError == nil ? value : Self()
     }
+    // Match Windows NotifyPeer: mode 1 still banners new chat messages,
+    // but transfer notices only reveal the conversation.
+    func notificationDecision(transfer: Bool) -> (showConversation: Bool, requestBanner: Bool) {
+        guard transfer ? transferNotifications : messageNotifications else { return (false, false) }
+        switch notificationMode {
+        case 0: return (false, true)
+        case 1: return (true, !transfer)
+        case 2: return (true, true)
+        default: return (false, false)
+        }
+    }
     var validationError: String? {
         let name=displayName.trimmingCharacters(in:.whitespacesAndNewlines)
         if name.isEmpty || name.utf8.count>79 || name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) {return "显示名称不能为空、含控制字符或超过 79 个 UTF-8 字节。"}

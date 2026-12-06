@@ -2078,3 +2078,10 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 ### 用户确认菜单栏单色图标（2026-12-06）
 
 用户逐次确认原图标轮廓的单色化：文档左侧断口、清除文件夹斜线凸出、箭头下移至48、气泡上移2.5单位（自身线宽），最终明确应用到托盘。assets/LanTrans-menubar.svg保留矢量稿，assets/LanTrans-menubar.png为透明54px三倍图；NSStatusItem按18pt加载并isTemplate，由系统处理深浅色。撤掉之前未经用户确认的SF双气泡替代图标。官方彩色ICO/Dock/app图标不变。build脚本复制专用资源；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-approved-tray.log；未替换Applications/未发行。
+
+
+### MAC-UI-042-M 通知分流复审修复（2026-12-06）
+
+接收Windows正式审阅6209280729，对c8ec836的唯一P2为mode1/2通知分流。与app/Program.cs NotifyPeer核对后抽出MacPreferences.notificationDecision：0仅系统横幅不唤出，1唤出会话且仅新消息额外横幅（传输无横幅），2会话+横幅；对应通知开关关闭两种动作均无。模式1传输若启用声音仍本地系统beep，不为声音额外发横幅。保持原0/1/2持久字段兼容，模式1标签明确新消息另有横幅，未改网络/传输/驻留逻辑。
+
+定向ModelTests编译/执行exit0，/tmp/ui042-notification-policy.log：24组合（3模式×消息/传输×两个开关全组合），并跑现有模型断言；bash tools/check-original-core-window.sh exit0，/tmp/ui042-notification-window.log；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-notification-app.log；严格签名验证通过。未重跑全量原核/云端CI，未强换当前用户进程/发送文件。真实OS横幅投递权限/专注模式仍NOT_RUN。下一owner Windows按新SHA复审唯一P2，接收后再整合155→153→main最终一次CI。
