@@ -29,7 +29,7 @@ if (!$CoreOnly) {
     $references = @('System.dll','System.Core.dll','System.Xml.dll','System.Xml.Linq.dll','System.Windows.Forms.dll','System.Drawing.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','System.Xaml.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
     $references += Join-Path $root 'build\ProductVersion.cs'
     $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'app') -Filter '*.cs' | Select-Object -ExpandProperty FullName)
-    & (Join-Path $framework 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /utf8output @resources "/win32icon:$root\build\LanTrans.ico" "/out:$executable" @references @sources (Join-Path $root 'distribution\UpdateContract.cs')
+    & (Join-Path $framework 'csc.exe') /nologo /target:winexe /platform:x64 /optimize+ /utf8output @resources "/win32manifest:$root\app\app.manifest" "/win32icon:$root\build\LanTrans.ico" "/out:$executable" @references @sources (Join-Path $root 'distribution\UpdateContract.cs')
     if ($LASTEXITCODE) { throw 'UI build failed.' }
 }
 Write-Host "Output: $executable"

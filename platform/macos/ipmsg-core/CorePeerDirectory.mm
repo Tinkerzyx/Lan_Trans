@@ -392,6 +392,12 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
  }];return sent;
 }
 - (int32_t)finishOutbound:(NSDictionary *)packet {return [self run:^int32_t{if(!packet||packet!=self->_leased)return LT_IC_ARGUMENT;self->_leased=nil;return LT_IC_OK;}];}
+- (int32_t)refreshContacts { return [self run:^int32_t{
+ if(self->_closed||!self->_announcing)return LT_IC_NOT_READY;
+ if(self->_hidden)return LT_IC_OK; // Refresh must never expose an invisible user.
+ if(LT_DRefresh(self->_presence,[self clock])!=LT_D_OK)return LT_IC_ERROR;
+ [self drainPresenceActions];return LT_IC_OK;
+}]; }
 - (int32_t)setVisible:(BOOL)visible {
     return [self run:^int32_t{
         if(self->_closed)return LT_IC_NOT_READY;

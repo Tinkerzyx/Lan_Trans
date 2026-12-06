@@ -14,7 +14,7 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $references = @('System.dll','System.Core.dll','System.Xml.dll','System.Xml.Linq.dll','System.Windows.Forms.dll','System.Drawing.dll','WPF\WindowsBase.dll','WPF\PresentationCore.dll','WPF\PresentationFramework.dll','System.Xaml.dll') | ForEach-Object { '/reference:' + (Join-Path $framework $_) }
 $references += Join-Path $root 'build\ProductVersion.cs'
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $root 'app') -Filter '*.cs' | Select-Object -ExpandProperty FullName)
-& (Join-Path $framework 'csc.exe') /nologo /debug:full /optimize- /target:winexe /platform:x64 /main:UiSmoke @resources "/out:$testDirectory\UiSmoke.exe" @references @sources "$root\distribution\UpdateContract.cs" "$root\tests\UiSmoke.cs"
+& (Join-Path $framework 'csc.exe') /nologo /debug:full /optimize- /target:winexe /platform:x64 /main:UiSmoke @resources "/win32manifest:$root\app\app.manifest" "/out:$testDirectory\UiSmoke.exe" @references @sources "$root\distribution\UpdateContract.cs" "$root\tests\UiSmoke.cs"
 if ($LASTEXITCODE) { throw 'UI smoke test compilation failed.' }
 $port = 0
 for ($attempt = 0; $attempt -lt 100; $attempt++) {

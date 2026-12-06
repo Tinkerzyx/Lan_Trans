@@ -85,6 +85,8 @@ namespace LanTrans {
             settingsPath = Path.Combine(Path.GetDirectoryName(storage), "settings.xml");
             images = new ImageStore(Path.Combine(Path.GetDirectoryName(storage), "images"));
             using (var source = typeof(Shell).Assembly.GetManifestResourceStream("LanTrans.MainWindow.xaml")) window = (Window)XamlReader.Load(source);
+            Application.Current.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = window.Resources["LightweightScrollBar"];
+            Application.Current.Resources[typeof(Button)] = window.Resources[typeof(Button)];
             window.Title = ProductVersion.Title;
             window.Icon = RuntimeAssets.WindowIcon();
             Application.Current.MainWindow = window;
@@ -112,6 +114,11 @@ namespace LanTrans {
         private void Text(string name, string value) { Find<TextBlock>(name).Text = value; }
         private void Wire() {
             Find<Button>("SendButton").Click += async delegate { await Send(); };
+            Find<Button>("RefreshButton").Content = new Image { Source = RuntimeAssets.RefreshIcon(), Width = 18, Height = 18 };
+            Find<Button>("AddPeerButton").Content = new Image { Source = RuntimeAssets.AddContactIcon(), Width = 18, Height = 18 };
+            Find<Button>("SettingsButton").Content = new Image { Source = RuntimeAssets.SettingsIcon(), Width = 20, Height = 20 };
+            Find<Button>("FileButton").Content = new Image { Source = RuntimeAssets.AddFileIcon(), Width = 18, Height = 18 };
+            Find<Button>("ImageButton").Content = new Image { Source = RuntimeAssets.AddImageIcon(), Width = 18, Height = 18 };
             Find<Button>("RefreshButton").Click += async delegate { if (await RunOperation(() => core.Refresh())) Notice(localVisible ? "已发送发现请求；对方需在同一局域网内运行 LanTrans。" : "隐身中仍可接收联系人公告；切回在线后可主动发现。"); };
             Find<Button>("AddPeerButton").Click += delegate { AddPeer(); };
             Find<Button>("SettingsButton").Click += delegate { Settings(); };
@@ -126,7 +133,7 @@ namespace LanTrans {
                 var chooser = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "选择要发送的图片", Filter = "图片|*.png;*.jpg;*.jpeg;*.gif;*.bmp" };
                 if (chooser.ShowDialog(window) == true) AddAttachments(chooser.FileNames);
             };
-            Find<Button>("FolderButton").Content = FolderLabel("文件夹"); Find<Button>("FolderButton").Click += delegate {
+            Find<Button>("FolderButton").Content = new Image { Source = RuntimeAssets.AddFolderIcon(), Width = 18, Height = 18 }; Find<Button>("FolderButton").Click += delegate {
                 using (var chooser = new Forms.FolderBrowserDialog { Description = "选择要发送的文件夹（包含子目录）" }) {
                     if (chooser.ShowDialog(new RuntimeAssets.DialogOwner(window)) == Forms.DialogResult.OK) AddAttachments(new[] { chooser.SelectedPath });
                 }
@@ -365,7 +372,6 @@ namespace LanTrans {
         private FrameworkElement Message(XElement node, DateTime time) {
             bool outgoing = Attribute(node, "direction") == "out";
             var wrapper = new StackPanel { HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left, MaxWidth = 480, Margin = new Thickness(outgoing ? 32 : 0, 0, outgoing ? 0 : 32, 14) };
-            wrapper.Children.Add(new TextBlock { Text = (outgoing ? "我" : Attribute(node, "name")) + "   " + time.ToString("HH:mm"), Foreground = Contact.Paint("#71848F"), FontSize = 11, Margin = new Thickness(3, 0, 3, 5), HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left });
             var content = new StackPanel();
             {
                 string body = (string)node.Element("body") ?? "";
@@ -379,7 +385,13 @@ namespace LanTrans {
                     var row = new CompactAttachmentRow();
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var names = new StackPanel(); foreach(string name in files.Split('\n')) names.Children.Add(FolderLabel(Path.GetFileName(name))); row.Children.Add(names);
+                    var names = new StackPanel();
+                    string[] attachmentNames = files.Split('\n');
+                    for (int index = 0; index < attachmentNames.Length; index++) {
+                        string name = attachmentNames[index];
+                        names.Children.Add(AttachmentLabel(Path.GetFileName(name), AttachmentIcon(AttachmentState.IconKind(node, index, name))));
+                    }
+                    row.Children.Add(names);
                     Button action = null;
                     if (!outgoing && transfer == "transferring") action = Button("取消接收", async delegate { await RunOperation(() => core.CancelTransfer(Attribute(node, "id"))); });
                     else if (!outgoing && transfer != "complete") action = Button("保存附件", async delegate { await Receive(node); });
@@ -402,7 +414,7 @@ namespace LanTrans {
                 }
             }
             wrapper.Children.Add(new Border { Child = content, HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left, Background = Contact.Paint(outgoing ? "#E7F3FA" : "#FFFFFF"), BorderBrush = Contact.Paint(outgoing ? "#D3E5EF" : "#E5EBEF"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 10, 12, 10), CornerRadius = new CornerRadius(10) });
-            wrapper.Children.Add(new TextBlock { Text = Delivery(node), Foreground = Contact.Paint("#668276"), FontSize = 11, Margin = new Thickness(3, 5, 3, 0), HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left });
+            wrapper.Children.Add(new TextBlock { Text = Delivery(node) + " · " + time.ToString("HH:mm"), Foreground = Contact.Paint("#668276"), FontSize = 11, Margin = new Thickness(3, 5, 3, 0), HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left });
             return wrapper;
         }
         private Button Button(string label, RoutedEventHandler action) { var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 6, 0, 0) }; if (action != null) button.Click += action; return button; }
@@ -428,8 +440,14 @@ namespace LanTrans {
             UpdateAttachments();
         }
         private FrameworkElement FolderLabel(string text) {
+            return AttachmentLabel(text, RuntimeAssets.FolderIcon());
+        }
+        private static ImageSource AttachmentIcon(string kind) {
+            return kind == "folder" ? RuntimeAssets.FolderIcon() : kind == "image" ? RuntimeAssets.ImageIcon() : RuntimeAssets.FileIcon();
+        }
+        private FrameworkElement AttachmentLabel(string text, ImageSource iconSource) {
     var panel = new DockPanel { Margin = new Thickness(0,2,0,2) };
-    var icon = new Image { Source=RuntimeAssets.FolderIcon(), Width=18, Height=18, Margin=new Thickness(0,0,7,0), VerticalAlignment=VerticalAlignment.Center }; DockPanel.SetDock(icon,Dock.Left); panel.Children.Add(icon);
+    var icon = new Image { Source=iconSource, Width=18, Height=18, Margin=new Thickness(0,0,7,0), VerticalAlignment=VerticalAlignment.Center }; DockPanel.SetDock(icon,Dock.Left); panel.Children.Add(icon);
     panel.Children.Add(new TextBlock { Text=text, TextWrapping=TextWrapping.Wrap, VerticalAlignment=VerticalAlignment.Center }); return panel;
 }
 private readonly Dictionary<string,Task<XElement>> attachmentScans = new Dictionary<string,Task<XElement>>();
@@ -452,7 +470,7 @@ private void UpdateAttachments() {
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 bool image = !folder && !fileOnlyAttachments.Contains(path) && ImageStore.Supports(path);
-                row.Children.Add(new TextBlock { Text = folder ? "文件夹" : image ? "图片" : "文件", Foreground = Contact.Paint("#668276"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0) });
+                row.Children.Add(new Image { Source = AttachmentIcon(folder ? "folder" : AttachmentState.IsImageName(path) ? "image" : "file"), Width = 18, Height = 18, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 10, 0, 0) });
                 var details = new StackPanel { Margin = new Thickness(0, 7, 10, 7), ToolTip = path }; var sizeLabel = new TextBlock { Text="正在统计大小…", FontSize=11, Foreground=Contact.Paint("#71848F") }; ShowAttachmentSize(path,sizeLabel);
                 details.Children.Add(new TextBlock { Text = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), TextWrapping = TextWrapping.Wrap, FontSize = 14, Foreground = Contact.Paint("#29483E") });
                 if (image) {
@@ -708,7 +726,7 @@ private void UpdateAttachments() {
             var examples = new[] {
                 new XElement("message", new XAttribute("id", "preview1"), new XAttribute("peer", "studio"), new XAttribute("name", "林晓"), new XAttribute("direction", "in"), new XAttribute("time", now-450), new XAttribute("delivery", "received"), new XAttribute("encrypted", "1"), new XElement("body", "新版界面的设计稿整理好了，发给你看看。"), new XElement("files", "")),
                 new XElement("message", new XAttribute("id", "preview2"), new XAttribute("peer", "studio"), new XAttribute("name", "林晓"), new XAttribute("direction", "out"), new XAttribute("time", now-380), new XAttribute("delivery", "delivered"), new XAttribute("encrypted", "1"), new XElement("body", "收到，直接把整个文件夹传过来就好。"), new XElement("files", "")),
-                new XElement("message", new XAttribute("id", "preview3"), new XAttribute("peer", "studio"), new XAttribute("name", "林晓"), new XAttribute("direction", "in"), new XAttribute("time", now-230), new XAttribute("delivery", "received"), new XAttribute("encrypted", "1"), new XAttribute("transfer", "offered"), new XElement("body", "源文件和图标也都在里面。"), new XElement("files", "LanTrans 界面设计"))
+                new XElement("message", new XAttribute("id", "preview3"), new XAttribute("peer", "studio"), new XAttribute("name", "林晓"), new XAttribute("direction", "in"), new XAttribute("time", now-230), new XAttribute("delivery", "received"), new XAttribute("encrypted", "1"), new XAttribute("transfer", "offered"), new XElement("body", "源文件和图标也都在里面。"), new XElement("files", "LanTrans 界面设计"), new XElement("attachments", new XElement("attachment", new XAttribute("name", "LanTrans 界面设计"), new XAttribute("type", "folder"))))
             };
             foreach (var node in examples) history[Attribute(node, "id")] = node;
             selectedId = "studio"; UpdateContacts(true); UpdateConversation();
@@ -719,7 +737,8 @@ private void UpdateAttachments() {
             try {
                 window.UpdateLayout();
                 var visual = (FrameworkElement)window.Content;
-                var bitmap = new RenderTargetBitmap((int)visual.ActualWidth, (int)visual.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                var dpi = VisualTreeHelper.GetDpi(visual);
+                var bitmap = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth * dpi.DpiScaleX), (int)Math.Ceiling(visual.ActualHeight * dpi.DpiScaleY), 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
                 bitmap.Render(visual);
                 var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
                 using (var file = File.Create(path)) encoder.Save(file);
@@ -734,6 +753,7 @@ private void UpdateAttachments() {
         internal static bool StartHidden;
         [STAThread]
         private static void Main(string[] args) {
+            AppContext.SetSwitch("Switch.System.Windows.DoNotScaleForDpiChanges", false);
             if (args.Length == 2 && args[0] == "--repair-network") {
                 try { LanNetwork.Repair(Int32.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture)); }
                 catch (Exception error) { MessageBox.Show("局域网连接修复失败：" + error.GetBaseException().Message, "LanTrans"); Environment.ExitCode = 1; }

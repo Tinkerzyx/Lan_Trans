@@ -131,3 +131,11 @@ tests/instances.py 用两个原生测试宿主验证机器身份不依赖进程�
 
 
 0.3.4 的普通附件在后台递归统计逻辑字节数，拒绝无法读取的目录和重解析点，发送前重新核对大小。目录 FileInfo.Size 携带递归总大小，快照 totalBytes 对两端保持一致。发送进度按真实发送的文件内容字节累计（不计目录头）；接收进度取已落盘文件及当前文件读取字节，完成仍以落盘校验为准。统计后源目录变化可能导致实际大小不同，百分比在未完成前最多显示99.9%。
+
+
+## Attachment icon metadata (Windows 0.4.0)
+The local engine XML snapshot may include an optional <attachments> element with ordered <attachment name="..." type="file|folder" /> entries. The native FileInfo mode is authoritative for folders, including directories named with image extensions. The UI classifies regular file image extensions for presentation only; this does not change image transfer limits or file-vs-image sending semantics. Metadata is captured while an offer is live and preserved with the existing history XML after terminal updates and restart. Older snapshots/history without metadata fall back to image extension or ordinary file, never infer directories solely from missing extensions. This is additive local UI snapshot metadata, not an on-wire packet change or C ABI change.
+
+
+## Attachment icon families (Windows 0.4.1)
+Composer action buttons use ImageAdd, FileAdd and FolderAdd vector resources. Content cards and attachment type labels use the separate Image, File and Folder resources. Add marks are never part of message type icons. The folder action reuses the exact file action plus geometry, translated to the folder body center; the plain image resource restores the upper-right rounded outline. Both families provide matching SVG and WPF DrawingImage geometry.

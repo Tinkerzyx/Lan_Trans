@@ -157,6 +157,7 @@ int32_t LT_ICSetAway(LT_IPCore *,uint32_t away);
 /* Local visibility only: hidden emits best-effort EXIT and suppresses presence
    announcements/replies. Receive/discovery and existing authenticated lanes stay
    running. Does not promise network anonymity or revoke existing peer trust. */
+int32_t LT_ICRefreshContacts(LT_IPCore *);
 int32_t LT_ICSetVisible(LT_IPCore *,uint32_t visible);
 enum { LT_IC_STATE_NEW=0, LT_IC_STATE_PREPARED=1, LT_IC_STATE_STARTING=2,
        LT_IC_STATE_RUNNING=3, LT_IC_STATE_FAILED=4, LT_IC_STATE_STOPPED=5 };

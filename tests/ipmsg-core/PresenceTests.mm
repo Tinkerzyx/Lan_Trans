@@ -69,6 +69,7 @@ int main(){@autoreleasepool {
  NSDictionary *visibilityExit=[vis takeOutbound];assert(visibilityExit&&(frame(visibilityExit[@"packet"]).command&255)==2);
  assert([vis routePacket:packet(0x03c00001) address:capIP port:43999]);
  assert([vis presenceSnapshots].count==1&&[[vis presenceSnapshots][0][@"online"]boolValue]);
+ assert(![vis refreshContacts]); // Manual refresh must not reveal hidden identity.
  [vis setDisplayName:@"hidden profile"];assert(![vis setAway:YES]);vis.time=20001;assert(![vis tick]);
  for(unsigned i=0;i<128;i++){NSDictionary *wire=[vis takeOutbound];if(!wire)break;uint32_t mode=frame(wire[@"packet"]).command&255;assert(mode!=1&&mode!=3&&mode!=4);}
  assert(![vis setVisible:YES]);NSDictionary *resumed=[vis takeOutbound];assert(resumed&&(frame(resumed[@"packet"]).command&255)==1);

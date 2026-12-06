@@ -9,11 +9,35 @@ using System.Threading;
 
 namespace LanTrans {
     internal static class RuntimeAssets {
-        internal static System.Windows.Media.Imaging.BitmapFrame FolderIcon() {
-    using(var source=typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans.Folder.png")) {
-        var icon=System.Windows.Media.Imaging.BitmapFrame.Create(source,System.Windows.Media.Imaging.BitmapCreateOptions.None,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad); icon.Freeze(); return icon;
-    }
-}
+        private static readonly System.Collections.Generic.Dictionary<string, System.Windows.Media.DrawingImage> vectorIcons = new System.Collections.Generic.Dictionary<string, System.Windows.Media.DrawingImage>();
+        private static System.Windows.Media.DrawingImage VectorIcon(string name) {
+            System.Windows.Media.DrawingImage image;
+            if (!vectorIcons.TryGetValue(name, out image)) {
+                using (var source = typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans." + name + ".xaml"))
+                    image = (System.Windows.Media.DrawingImage)System.Windows.Markup.XamlReader.Load(source);
+                image.Freeze();
+                vectorIcons.Add(name, image);
+            }
+            return image;
+        }
+        internal static System.Windows.Media.DrawingImage FileIcon() { return VectorIcon("File"); }
+        internal static System.Windows.Media.DrawingImage ImageIcon() { return VectorIcon("Image"); }
+        internal static System.Windows.Media.DrawingImage AddFileIcon() { return VectorIcon("FileAdd"); }
+        internal static System.Windows.Media.DrawingImage AddImageIcon() { return VectorIcon("ImageAdd"); }
+        internal static System.Windows.Media.DrawingImage AddFolderIcon() { return VectorIcon("FolderAdd"); }
+        internal static System.Windows.Media.DrawingImage SettingsIcon() { return VectorIcon("Settings"); }
+        internal static System.Windows.Media.DrawingImage RefreshIcon() { return VectorIcon("Refresh"); }
+        internal static System.Windows.Media.DrawingImage AddContactIcon() { return VectorIcon("AddContact"); }
+        private static System.Windows.Media.DrawingImage folderIcon;
+        internal static System.Windows.Media.DrawingImage FolderIcon() {
+            if (folderIcon == null) {
+                using (var source = typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans.Folder.xaml")) {
+                    folderIcon = (System.Windows.Media.DrawingImage)System.Windows.Markup.XamlReader.Load(source);
+                    folderIcon.Freeze();
+                }
+            }
+            return folderIcon;
+        }
 private static System.Windows.Media.Imaging.BitmapFrame printIcon;
         internal static System.Windows.Media.Imaging.BitmapFrame PrintIcon() {
             if(printIcon==null) using(var source=typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans.Print.png")) {
@@ -29,10 +53,33 @@ private static System.Windows.Media.Imaging.BitmapFrame printIcon;
             }
         }
         internal static System.Drawing.Icon TrayIcon() {
-            using (var source = typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans.Icon.ico"))
-            using (var icon = new System.Drawing.Icon(source, System.Windows.Forms.SystemInformation.SmallIconSize))
-                return (System.Drawing.Icon)icon.Clone();
+            var size = System.Windows.Forms.SystemInformation.SmallIconSize;
+            using (var source = typeof(RuntimeAssets).Assembly.GetManifestResourceStream("LanTrans.Icon.ico")) {
+                using (var icon = new System.Drawing.Icon(source, size)) {
+                    if (icon.Size == size) return (System.Drawing.Icon)icon.Clone();
+                }
+                // ICO frame selection may fall back to 16px for fractional DPI
+                // sizes such as 20px. Downsample a larger official frame instead.
+                source.Position = 0;
+                int frame = 32;
+                while (frame < Math.Max(size.Width, size.Height) && frame < 256) frame *= 2;
+                using (var icon = new System.Drawing.Icon(source, new System.Drawing.Size(frame, frame)))
+                using (var image = icon.ToBitmap())
+                using (var bitmap = new System.Drawing.Bitmap(size.Width, size.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb)) {
+                    using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
+                        graphics.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
+                        graphics.DrawImage(image, new System.Drawing.Rectangle(System.Drawing.Point.Empty, size));
+                    }
+                    IntPtr handle = bitmap.GetHicon();
+                    try { using (var resized = System.Drawing.Icon.FromHandle(handle)) return (System.Drawing.Icon)resized.Clone(); }
+                    finally { DestroyIcon(handle); }
+                }
+            }
         }
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
         internal sealed class DialogOwner : System.Windows.Forms.IWin32Window {
             public IntPtr Handle { get; private set; }
             internal DialogOwner(System.Windows.Window owner) {

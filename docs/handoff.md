@@ -2044,3 +2044,44 @@ Mac发送阶段每250ms观察累计成功入队E减含inflight发送缓存Q的�
 用户最终UI：ChatWindow读取系统colorScheme，浅色气泡#E8F3FE配primary文字，深色#183E76配白字；进度百分比移到进度条右侧，其他行为不变。tests/session/WindowRender.swift仅离线fixture可--light指定浅色，产品不强制主题。bash tools/check-original-core-window.sh两次exit0（/tmp/r6k-final-ui.log、/tmp/r6k-two-theme.log），fixture window-render window-light.png --light exit0（/tmp/r6k-light.log）；已实际查看浅/深两张PNG，确认颜色/文字对比及进度右侧43%。bash tools/build-macos-original-core-app.sh candidate exit0（/tmp/r6k-theme-app.log）。UI不改传输代码，最后不重复全量网络回归/云端CI，不替换当前实机成功实例。
 
 继续收口PR150到main后仅main push最终一次双端CI，不dispatch补一轮。最终UI提交/合并结果记录GitHub回执；475个Windows生产blob与已正式验收4b26eec相同。严格全树hash独立补证边界保留，不因此要求用户重传。原根工作区3项tests/files不stage、不发行；旧146/147源码承接核验后再处理，不关闭无关任务。
+
+
+### Windows UI 0.4.2 / macOS adaptation handoff (2026-12-06)
+
+User requested uploading the accepted Windows UI/material batch and dispatching macOS adaptation. Base main43b3581154857682e66e236c9833305b9438082d; VERSION0.4.2 reflects completed local increments, no extra bump for upload. Source scope, icon family map, screenshot and Mac acceptance instructions: docs/reviews/windows-ui-042-macos-handoff.md. Windows local build/UI/branding/package/decimal-carry/attachment metadata and legacy-folder checks passed; app/DLL/installer hashes and actual commands are recorded there. Runtime and private user paths/logs are excluded. Mac adaptation and same-source dual-device acceptance remain NOT_RUN; next owner=Mac. Read the independent PR branch directly; local-first review/development, then one combined integration/main CI after acceptance. No automatic merge, CloudBase publication, forced client swap or unrelated issue closure.
+
+### MAC-UI-042-M Mac adaptation (2026-12-06)
+
+Accepted Windows PR153 source8c1cbadb0d9d21a52678f7e770c44000cdcd4730; exact tree imported through GitHub API after git fetch timeout. Branch codex/macos-ui-042 reuses clean checkout, preserves three user tests/files edits in root worktree. VERSION0.4.2 retained. Approved SVG paths compiled to native vectors; composer Add family, content plain type family, directory metadata priority, bottom real status/time, contact refresh API with hidden suppression, native overlay scrollers and lazy contact rows implemented. No network/transfer policy change.
+
+Full original-core integration PASS /tmp/ui042-integration.log; final hidden refresh PresenceTests standalone PASS /tmp/ui042-refresh.log; final window/composer/draft checks PASS /tmp/ui042-render-scales.log; 1x/light and 2x/dark/light fixtures actually rendered/viewed, saved docs/reviews/ui042-mac-*.png. Production candidate build /tmp/ui042-app.log and strict signature PASS, version0.4.2/hash0355bfa8f3f4f195063cba37b2a399a664fd1a0dab8e4b2ba0df1a2df669119a. Contract and remaining NOT_RUN in reviews/macos-ui-042-adaptation.md. User installed0.3.5 unchanged; no CI/main merge/CloudBase release. Next Windows reviews final source; then local same-source acceptance and controlled device UI checks. Persistent Mac history does not exist; do not claim history reopen PASS. Physical trackpad/hover/focus/scrollbar margin measurement NOT_RUN, not inferred from offline screenshots.
+
+
+### MAC-UI-042-M 本地设置预览（2026-12-06）
+
+按用户要求继续同分支本地适配，未上传、未合并、未跑云端CI，未替换 /Applications/LanTrans.app。保留上一轮联系人IP、聊天头和按钮间距调整。侧栏设置按钮改为四页弹窗：基本、通知、文件接收、其他；不含打印。基本通过 LT_ICCopyIdentity 读取真实身份，通过 LT_ICSetProfile 更新显示名称与在线广播，使用独立 UserDefaults JSON 保存设置并在启动时恢复名称。关闭窗口菜单栏驻留、菜单打开/退出、Dock重新打开及通知点击打开实现；显式退出仍走 prepareToQuit。
+
+通知使用系统 UserNotifications，控制消息/传输提醒、会话展示方式、摘要和声音，用户可在设置页请求系统通知授权。不把权限拒绝/专注模式当成功显示。接收页默认目录与每次询问生效，仍手动接收、不覆盖；Mac 图片缩略图实际为内存16张/16MiB缓存，故不虚构Windows磁盘缓存目录，提供默认接收目录入口；网络设置入口替代Windows管理员防火墙修复。其他页清空本次会话（不删除文件/活动传输/草稿）、关于许可、退出、诊断沿现有导出入口。没有新增持久聊天历史。
+
+实际执行：LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-original-core-integration.sh exit0，/tmp/ui042-settings-integration.log；包含隔离UserDefaults默认/序列化/UTF8/控制字符/相对路径/损坏设置回退测试及原回环聊天目录图片慢读回归。bash tools/check-original-core-window.sh exit0，/tmp/ui042-settings-window.log；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-settings-app.log；codesign --verify --deep --strict build/macos-original-core-app/LanTrans.app exit0。最终本地执行文件SHA256 ef2988d649990d81d1ca86ce05535316e515d4cbea2ba8c39ab3af263adf6b5c。
+
+CUA已正常退出空闲旧预览并启动本次包，查看真实设备ID/既有名称及全部四页，发现系统TabView文字压缩后改为明确的分段页签并重新构建/启动，实际截图确认标题正常；当前停留基本页供用户查看。没有发送测试消息/文件或清空用户记录。通知授权/真实通知投递、后台关闭后的跨端收发及改名后的Windows可见性仍需本地交互验收，不把仅代码/构建检查写成这些实机PASS。根工作区三份用户tests/files保持不动。下一步由用户预览，本地完善后再与Windows集中收口。
+
+
+### Mac 关闭窗口隐藏 Dock（2026-12-06，本地预览）
+
+用户明确关闭叉叉后Dock不留运行图标、菜单栏继续运行并可唤出。Lifecycle关闭路径在保留原窗口/model/transport的同时orderOut并切换NSApplication activationPolicy accessory；菜单打开/通知点击恢复regular后显示原窗口。关闭收起选项关闭时恢复Dock再移除菜单项，显式退出行为保留。设置文字同步说明隐藏Dock。未操作用户固定在Dock的快捷方式。
+
+bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.log。新增tests/session/MenuBarLifecycleTests.swift，生产Lifecycle定向编译执行exit0 /tmp/ui042-dock-test.log，验证关闭/菜单同动作恢复窗口、regular/accessory、相同model/窗口/草稿、transport未close、关闭驻留选项后正常退出条件。命令已纳入tools/check-original-core-window.sh，不重复网络全量或云端CI。实际当前包替换/预览见对话，系统菜单栏可见性和用户Dock固定项保留边界不混为进程退出。未上传/合并/替换Applications安装版。
+
+
+### 用户确认菜单栏单色图标（2026-12-06）
+
+用户逐次确认原图标轮廓的单色化：文档左侧断口、清除文件夹斜线凸出、箭头下移至48、气泡上移2.5单位（自身线宽），最终明确应用到托盘。assets/LanTrans-menubar.svg保留矢量稿，assets/LanTrans-menubar.png为透明54px三倍图；NSStatusItem按18pt加载并isTemplate，由系统处理深浅色。撤掉之前未经用户确认的SF双气泡替代图标。官方彩色ICO/Dock/app图标不变。build脚本复制专用资源；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-approved-tray.log；未替换Applications/未发行。
+
+
+### MAC-UI-042-M 通知分流复审修复（2026-12-06）
+
+接收Windows正式审阅6209280729，对c8ec836的唯一P2为mode1/2通知分流。与app/Program.cs NotifyPeer核对后抽出MacPreferences.notificationDecision：0仅系统横幅不唤出，1唤出会话且仅新消息额外横幅（传输无横幅），2会话+横幅；对应通知开关关闭两种动作均无。模式1传输若启用声音仍本地系统beep，不为声音额外发横幅。保持原0/1/2持久字段兼容，模式1标签明确新消息另有横幅，未改网络/传输/驻留逻辑。
+
+定向ModelTests编译/执行exit0，/tmp/ui042-notification-policy.log：24组合（3模式×消息/传输×两个开关全组合），并跑现有模型断言；bash tools/check-original-core-window.sh exit0，/tmp/ui042-notification-window.log；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-notification-app.log；严格签名验证通过。未重跑全量原核/云端CI，未强换当前用户进程/发送文件。真实OS横幅投递权限/专注模式仍NOT_RUN。下一owner Windows按新SHA复审唯一P2，接收后再整合155→153→main最终一次CI。
