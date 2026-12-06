@@ -23,6 +23,12 @@ struct FileCard: Identifiable {
     var image = false
     var directory = false
     var previewKey: String { "\(generation)-\(id)" }
+    var date = Date()
+    var iconName: String { Self.iconName(name, directory: directory) }
+    static func iconName(_ name: String, directory: Bool) -> String {
+        if directory { return "Folder" }
+        return ["png","jpg","jpeg","gif","bmp","tif","tiff","webp","heic","heif","avif","svg","ico"].contains(URL(fileURLWithPath:name).pathExtension.lowercased()) ? "Image" : "File"
+    }
     var failure: Int32
     var binding: FileBinding? = nil
     var active: Bool { state <= 3 }
@@ -224,6 +230,10 @@ struct PendingAttachment: Identifiable {
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     var supportsDiscovery: Bool { client.supportsDiscovery }
     var canSelectContact: Bool { !closed && !disconnecting && !fileBusy && pendingAttachments.isEmpty && !sendingAttachments }
+    func refreshContacts() {
+        guard active, supportsDiscovery, !closed else { return }
+        client.refreshContacts { [weak self] result in if result != 0 { self?.error = "刷新联系人失败" } }
+    }
     func startDiscovery() {
         guard supportsDiscovery, !active, !closed else { return }
         start(.browse)

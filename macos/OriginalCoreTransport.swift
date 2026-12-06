@@ -159,6 +159,12 @@ final class SessionTransport: SessionClient {
     private var target: [UInt8] = []
     private var selectedPresence: PresenceContact?
     private var visible = true
+    func refreshContacts(completion: @escaping (Int32) -> Void) {
+        io.async { [self] in
+            let code=handle.map { LT_ICRefreshContacts($0) } ?? 5
+            DispatchQueue.main.async { completion(code) }
+        }
+    }
     func setVisible(_ value: Bool, completion: @escaping (Int32) -> Void) {
         io.async { [self] in
             let code = handle.map { LT_ICSetVisible($0, value ? 1 : 0) } ?? 0

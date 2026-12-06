@@ -23,6 +23,12 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  precondition(FileCard.iconName("folder.png",directory:true)=="Folder")
+  precondition(FileCard.iconName("README",directory:false)=="File")
+  precondition(FileCard.iconName("photo.JPEG",directory:false)=="Image")
+  let ordinaryImage=FileCard(id:1,generation:1,name:"photo.png",total:1,completed:1,state:4,outgoing:true,failure:0)
+  precondition(ordinaryImage.iconName=="Image" && !ordinaryImage.image)
+
   precondition(FileCard.formatSize(1024)=="1.0 KB" && FileCard.formatSize(1048576)=="1.0 MB")
   var completeBytes=FileCard(id:1,generation:1,name:"fixture",total:1048576,completed:1048576,state:3,outgoing:false,directory:true,failure:0)
   precondition(completeBytes.progressDetail=="1.0 MB / 1.0 MB · 100%" && completeBytes.label=="正在完成保存")
