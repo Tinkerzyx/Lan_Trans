@@ -2085,3 +2085,12 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 接收Windows正式审阅6209280729，对c8ec836的唯一P2为mode1/2通知分流。与app/Program.cs NotifyPeer核对后抽出MacPreferences.notificationDecision：0仅系统横幅不唤出，1唤出会话且仅新消息额外横幅（传输无横幅），2会话+横幅；对应通知开关关闭两种动作均无。模式1传输若启用声音仍本地系统beep，不为声音额外发横幅。保持原0/1/2持久字段兼容，模式1标签明确新消息另有横幅，未改网络/传输/驻留逻辑。
 
 定向ModelTests编译/执行exit0，/tmp/ui042-notification-policy.log：24组合（3模式×消息/传输×两个开关全组合），并跑现有模型断言；bash tools/check-original-core-window.sh exit0，/tmp/ui042-notification-window.log；bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/ui042-notification-app.log；严格签名验证通过。未重跑全量原核/云端CI，未强换当前用户进程/发送文件。真实OS横幅投递权限/专注模式仍NOT_RUN。下一owner Windows按新SHA复审唯一P2，接收后再整合155→153→main最终一次CI。
+
+
+### Mac 已确认彩色图标上传及主线CI编译入口修正（2026-12-06）
+
+用户确认的Mac专用图标：原彩色文件夹/文档/气泡/箭头，白色底板，蓝色文件夹底部大圆角、气泡稍上移；不替换Windows官方七帧ICO或菜单栏单色图标。独立assets/LanTrans-macOS-approved.png保留确认稿；macos-icon.swift用原白底轮廓裁切生成外缘杂点并输出10尺寸/倍率图层，两个Mac构建入口显式传入新PNG。最终iconutil输出与本机已安装LanTrans-RoundedBlue.icns逐字cmp一致；实际提取安装包大/小图层查看确认新圆角。Spotlight旧图标缓存曾滞后；已移走36旧测试/备份app至Trash、索引只余/Applications，缓存备份并重建；不将缓存问题当素材未打包。安装版0.4.2未改设备身份或设置。
+
+上传前检查发现main21d5f694eadb9a7359417fff27bfed40c53d40dc唯一CI47625680148：Windows success、Mac failure。失败在check-original-core-ui.sh独立adapter编译引用MacPreferences而未编入ChatModel。将MacPreferences定义原样移到所有adapter入口已有依赖SessionTransport.swift（Foundation），避免transport依赖UI模型；字段/默认值/JSON key/通知决策/校验均不变，不新增网络规则。不是声称旧CI通过。
+
+本地bash tools/check-original-core-ui.sh exit0 /tmp/ui042-icon-ui-check.log（含candidate构建+独立adapter smoke）；bash tools/check-original-core-window.sh exit0 /tmp/ui042-icon-window-check.log（含composer/attachment/menu-bar lifecycle）；ModelTests定向编译运行exit0 /tmp/ui042-icon-model-check.log（含24通知组合/配置持久化）；两构建脚本bash -n与git diff --check通过。图标纯打包定向验证，不重复全量网络/双端CI；版本仍0.4.2。不提交output草图/编译产物；根用户三份tests/files保持。新分支基于最新main，仅以上Mac增量，Windows审阅后集中整合；未自动合并/发行。

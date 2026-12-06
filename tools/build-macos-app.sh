@@ -27,7 +27,7 @@ import plistlib,sys
 p={'CFBundleExecutable':'LanTrans','CFBundleIdentifier':sys.argv[3],'CFBundleName':'LanTrans','CFBundleDisplayName':'LanTrans','CFBundlePackageType':'APPL','CFBundleVersion':sys.argv[2],'CFBundleShortVersionString':sys.argv[2],'CFBundleIconFile':'LanTrans.icns','LSMinimumSystemVersion':'12.0','NSPrincipalClass':'NSApplication','NSHighResolutionCapable':True,'NSLocalNetworkUsageDescription':'LanTrans connects to the local network device you select for encrypted chat and file transfer.'}
 with open(sys.argv[1],'wb') as f:plistlib.dump(p,f)
 PY
-swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans.ico" "$output/LanTrans.iconset"
+swift "$root/tools/macos-icon.swift" "$root/assets/LanTrans-macOS-approved.png" "$output/LanTrans.iconset"
 iconutil -c icns "$output/LanTrans.iconset" -o "$app/Contents/Resources/LanTrans.icns"
 cp "$root/upstream/ipmsg-master/readme.txt" "$app/Contents/Resources/IPMessenger-Notice.txt"
 printf 'LanTrans local development build. Upstream BSD license and notices: IPMessenger-Notice.txt.\n' > "$app/Contents/Resources/Notices.txt"
