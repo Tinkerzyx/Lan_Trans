@@ -1,11 +1,67 @@
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
+import UserNotifications
 
 #if !LANTRANS_WINDOW_RENDER
-@MainActor final class Lifecycle: NSObject, NSApplicationDelegate {
+@MainActor final class Lifecycle: NSObject, NSApplicationDelegate, NSWindowDelegate, UNUserNotificationCenterDelegate {
+    static weak var current: Lifecycle?
     weak var model: ChatModel?
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    weak var mainWindow: NSWindow?
+    private var tray: NSStatusItem?
+    override init() { super.init(); Self.current=self }
+    func install(_ model: ChatModel) {
+        self.model=model;configureTray()
+        model.onNotice = { [weak self, weak model] title,body,transfer in
+            guard let self,let model else{return}
+            let p=model.preferences
+            guard transfer ? p.transferNotifications : p.messageNotifications else{return}
+            if p.notificationMode>0 {self.showWindow()}
+            let content=UNMutableNotificationContent();content.title=title;content.body=p.showPreview ? body : (transfer ? "传输状态已更新" : "收到一条新消息")
+            if p.playSound {content.sound = .default}
+            UNUserNotificationCenter.current().add(UNNotificationRequest(identifier:UUID().uuidString,content:content,trigger:nil)) { _ in }
+        }
+        UNUserNotificationCenter.current().delegate=self
+    }
+    func configureTray() {
+        guard model?.preferences.closeToTray == true else {showWindow();if let tray {NSStatusBar.system.removeStatusItem(tray)};tray=nil;return}
+        if tray == nil {
+            tray=NSStatusBar.system.statusItem(withLength:NSStatusItem.squareLength)
+            let icon=Bundle.main.url(forResource:"LanTrans-menubar",withExtension:"png").flatMap {NSImage(contentsOf:$0)}
+            icon?.size=NSSize(width:18,height:18)
+            icon?.accessibilityDescription="LanTrans"
+            icon?.isTemplate=true
+            tray?.button?.image=icon
+            tray?.button?.toolTip="LanTrans"
+            let menu=NSMenu();let show=NSMenuItem(title:"打开 LanTrans",action:#selector(showWindow),keyEquivalent:"");show.target=self;menu.addItem(show)
+            menu.addItem(.separator());let quit=NSMenuItem(title:"退出 LanTrans",action:#selector(quitApp),keyEquivalent:"q");quit.target=self;menu.addItem(quit);tray?.menu=menu
+        }
+    }
+    @objc func showWindow() {
+        let app=NSApplication.shared
+        app.setActivationPolicy(.regular)
+        mainWindow?.makeKeyAndOrderFront(nil)
+        app.activate(ignoringOtherApps:true)
+    }
+    private func hideToMenuBar(_ window:NSWindow) {
+        // Keep the same window/model and running transport; only change presentation.
+        window.orderOut(nil)
+        NSApplication.shared.setActivationPolicy(.accessory)
+    }
+    @objc func closeMainWindow() {
+        guard let window=mainWindow else{return}
+        if model?.preferences.closeToTray == true {hideToMenuBar(window)} else {window.performClose(nil)}
+    }
+    @objc func quitApp() { NSApplication.shared.terminate(nil) }
+    func windowShouldClose(_ sender:NSWindow)->Bool {if model?.preferences.closeToTray == true {hideToMenuBar(sender);return false};return true}
+    func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {showWindow();return true}
+    nonisolated func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completion:@escaping(UNNotificationPresentationOptions)->Void) { completion(notification.request.content.sound == nil ? [.banner] : [.banner,.sound]) }
+
+    nonisolated func userNotificationCenter(_ center:UNUserNotificationCenter,didReceive response:UNNotificationResponse,withCompletionHandler completion:@escaping()->Void) {
+        Task { @MainActor [weak self] in self?.showWindow();completion() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { model?.preferences.closeToTray != true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model else { return .terminateNow }
         DispatchQueue.main.async { model.prepareToQuit { sender.reply(toApplicationShouldTerminate: true) } }
@@ -13,6 +69,7 @@ import UniformTypeIdentifiers
     }
     func applicationWillTerminate(_ notification: Notification) { model?.shutdown() }
 }
+#if !LANTRANS_LIFECYCLE_TEST
 @main struct LanTransApp: App {
     @NSApplicationDelegateAdaptor(Lifecycle.self) var lifecycle
     @StateObject private var model = ChatModel()
@@ -21,8 +78,10 @@ import UniformTypeIdentifiers
         WindowGroup(title) {
             ChatWindow(model: model)
                 .frame(minWidth: 840, minHeight: 560)
+                .background(MainWindowRegistration())
+                .onChange(of:model.preferences.closeToTray) { _ in lifecycle.configureTray() }
                 .onAppear {
-                    lifecycle.model = model
+                    lifecycle.install(model)
                     model.startDiscovery()
 #if LANTRANS_GUI_TEST
                     if ProcessInfo.processInfo.arguments.contains("--test-light") || Bundle.main.object(forInfoDictionaryKey: "LanTransTestAppearance") as? String == "light" { NSApplication.shared.appearance = NSAppearance(named: .aqua) }
@@ -34,6 +93,7 @@ import UniformTypeIdentifiers
     }
 }
 #endif
+#endif
 struct ChatWindow: View {
     private var unavailableFiles: String {
 #if LANTRANS_ORIGINAL_CORE
@@ -44,6 +104,7 @@ struct ChatWindow: View {
     }
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var model: ChatModel
+    @State private var showSettings = false
     @State private var showManualAddress = false
     @State private var manualAddress = ""
     @State private var targetingAttachment = false
@@ -60,7 +121,6 @@ struct ChatWindow: View {
         HSplitView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 7) {
-                    Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSImage()).resizable().frame(width: 28, height: 28)
                     VStack(alignment: .leading) { Text("LanTrans").font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8); Text("局域网加密聊天").font(.system(size: 10)).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
                     Spacer(minLength: 0)
                     if model.supportsDiscovery {
@@ -83,7 +143,7 @@ struct ChatWindow: View {
                 }
                 Divider()
                 if model.supportsDiscovery {
-                    HStack {
+                    HStack(spacing: 0) {
                         Text("联系人").font(.headline)
                         Spacer()
                         Button { model.refreshContacts() } label: { ApprovedIcon(name: "Refresh") }.buttonStyle(IconHoverStyle()).help("刷新联系人").accessibilityLabel("刷新联系人").disabled(!model.active)
@@ -120,7 +180,7 @@ struct ChatWindow: View {
                             Circle().fill(row.online ? (row.away ? Color.orange : Color.green) : Color.secondary).frame(width: 7, height: 7)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(row.name.isEmpty ? "未命名设备" : row.name).font(.callout)
-                                Text(row.online ? (row.away ? "离开" : "在线") : "离线").font(.caption2).foregroundColor(.secondary)
+                                Text((row.online ? (row.away ? "离开" : "在线") : "离线") + " · " + row.address).font(.caption2).foregroundColor(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 0)
                         }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
@@ -130,14 +190,17 @@ struct ChatWindow: View {
                 }.padding(.trailing, 22) } }.padding(.trailing, -22).frame(maxHeight: .infinity)
 #endif
                 Spacer()
-                HStack { Text("最多保留 500 条").font(.caption).foregroundColor(.secondary); Spacer(); Button { model.loadDiagnostics(); model.showDiagnostics = true } label: { ApprovedIcon(name: "Settings") }.buttonStyle(IconHoverStyle()).help("诊断与设置").accessibilityLabel("诊断与设置") }
+                HStack { Text("最多保留 500 条").font(.caption).foregroundColor(.secondary); Spacer(); Button { model.readLocalIdentity(); showSettings = true } label: { ApprovedIcon(name: "Settings") }.buttonStyle(IconHoverStyle()).help("设置").accessibilityLabel("设置") }
             }.padding(22).frame(width: 212.5).background(Color(nsColor: .windowBackgroundColor))
             VStack(spacing: 0) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 4) { Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()); Text(model.ready ? "加密连接 · 送达表示传输确认" : "从左侧选择联系人开始对话").font(.caption).foregroundColor(.secondary) }
+                HStack(spacing: 8) {
+                    Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()).lineLimit(1)
                     Spacer()
-                    if model.ready { Image(systemName: "lock.shield").foregroundColor(.green) }
-                }.padding(20)
+                    if model.ready {
+                        Text("加密连接").font(.caption).foregroundColor(.secondary)
+                        Image(systemName: "lock.shield").foregroundColor(.green)
+                    }
+                }.padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
                 if model.messages.isEmpty && model.files.isEmpty {
@@ -252,6 +315,7 @@ struct ChatWindow: View {
         .background(InitialWindowFocus())
         .sheet(item: $model.trustOffer) { offer in TrustDialog(offer: offer) { accept in model.confirm(offer, accept: accept) }.onDisappear { model.confirm(offer, accept: false) } }
         .background(OverlayScrollbars())
+        .sheet(isPresented: $showSettings) { MacSettingsView(model:model) }
         .sheet(isPresented: $showManualAddress) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("手动添加联系人").font(.title2.bold())
@@ -324,7 +388,12 @@ struct ChatWindow: View {
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; model.sendImage(url, selection: selection) }
     }
     private func saveFile(_ file: FileCard) {
-        let panel = NSSavePanel(); panel.nameFieldStringValue = file.name; panel.message = file.directory ? "请选择未存在的新文件夹名；LanTrans 不覆盖现存目录。" : "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
+        let destination=URL(fileURLWithPath:model.preferences.receiveDirectory).appendingPathComponent(file.name)
+        if !model.preferences.askDirectory {
+            guard !FileManager.default.fileExists(atPath:destination.path) else {model.error="目标已存在，请更换保存位置或开启每次选择保存目录。";return}
+            model.fileAction(2,card:file,path:destination.path);return
+        }
+        let panel = NSSavePanel(); panel.directoryURL=URL(fileURLWithPath:model.preferences.receiveDirectory); panel.nameFieldStringValue = file.name; panel.message = file.directory ? "请选择未存在的新文件夹名；LanTrans 不覆盖现存目录。" : "请选择未存在的新文件名；LanTrans 不覆盖现存文件。"
         panel.begin { result in guard result == .OK, let url = panel.url else { return }; guard file.generation == model.generation else { return }; model.fileAction(2, card: file, path: url.path) }
     }
     private func exportReport() {
@@ -2346,5 +2415,69 @@ private struct OverlayScrollbars: NSViewRepresentable {
  private static func apply(_ view: NSView) {
   if let scroll=view as? NSScrollView { scroll.scrollerStyle = .overlay; scroll.autohidesScrollers=true; scroll.verticalScroller?.controlSize = .small; scroll.horizontalScroller?.controlSize = .small }
   for child in view.subviews { apply(child) }
+ }
+}
+
+#if !LANTRANS_WINDOW_RENDER
+private struct MainWindowRegistration: NSViewRepresentable {
+ func makeNSView(context:Context)->NSView { NSView() }
+ func updateNSView(_ view:NSView,context:Context) { DispatchQueue.main.async {if let window=view.window,let owner=Lifecycle.current {owner.mainWindow=window;window.delegate=owner;window.standardWindowButton(.closeButton)?.target=owner;window.standardWindowButton(.closeButton)?.action=#selector(Lifecycle.closeMainWindow)}} }
+}
+#endif
+private struct MacSettingsView: View {
+ @ObservedObject var model:ChatModel
+ @Environment(\.dismiss) private var dismiss
+ @State private var value:MacPreferences
+ @State private var error=""
+ @State private var saving=false
+ @State private var confirmClear=false
+ @State private var showAbout=false
+ @State private var selectedTab=0
+ init(model:ChatModel) {self.model=model;_value=State(initialValue:model.preferences)}
+ var body:some View {
+  VStack(spacing:14) {
+   Text("LanTrans 设置").font(.title2.bold())
+   Picker("设置分类",selection:$selectedTab) {Text("基本").tag(0);Text("通知").tag(1);Text("文件接收").tag(2);Text("其他").tag(3)}.pickerStyle(.segmented).labelsHidden()
+   Group {
+    if selectedTab==0 { ScrollView { VStack(alignment:.leading,spacing:16) {
+     Text("本机设备标识").font(.headline)
+     Text(model.localDeviceID).font(.system(.caption,design:.monospaced)).textSelection(.enabled)
+     Text("我的显示名称").font(.headline)
+     TextField("显示在对方联系人中的名字",text:$value.displayName).textFieldStyle(.roundedBorder)
+     Text("这是其他设备联系人列表中看到的名字，不会改变设备标识。").font(.caption).foregroundColor(.secondary)
+     Toggle("关闭窗口后隐藏 Dock 图标，收起到菜单栏继续收发",isOn:$value.closeToTray)
+    }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else if selectedTab==1 {
+    ScrollView { VStack(alignment:.leading,spacing:16) {
+     Toggle("新消息提醒",isOn:$value.messageNotifications)
+     Picker("提醒方式",selection:$value.notificationMode) {Text("系统横幅（不抢焦点）").tag(0);Text("显示会话并提醒").tag(1);Text("横幅与会话同时提醒").tag(2)}
+     Toggle("文件传输完成 / 失败提醒",isOn:$value.transferNotifications)
+     Toggle("通知中显示消息摘要",isOn:$value.showPreview)
+     Toggle("播放系统提示音",isOn:$value.playSound)
+     Text("通知是否显示取决于 macOS 通知权限与专注模式；不显示摘要时不在横幅中透露消息内容。").font(.caption).foregroundColor(.secondary)
+     Button("允许系统通知…") { UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound]) {granted,problem in DispatchQueue.main.async {error=problem?.localizedDescription ?? (granted ? "通知已允许" : "请在系统设置 → 通知中允许 LanTrans")}} }
+    }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else if selectedTab==2 {
+    ScrollView { VStack(alignment:.leading,spacing:16) {
+     Text("默认保存目录").font(.headline)
+     HStack {TextField("保存目录",text:$value.receiveDirectory).textFieldStyle(.roundedBorder);Button("选择…") {let panel=NSOpenPanel();panel.canChooseFiles=false;panel.canChooseDirectories=true;panel.canCreateDirectories=true;panel.begin {if $0 == .OK,let url=panel.url {value.receiveDirectory=url.path}}}}
+     Toggle("每次接收时选择保存目录",isOn:$value.askDirectory)
+     Text("附件始终手动接收，不覆盖同名项目，不自动打开。图片预览支持 PNG / JPEG / GIF / BMP，最多 50 MiB；普通文件与目录沿用当前传输限制。").font(.caption).foregroundColor(.secondary)
+     Text("Mac 缩略图仅在内存中缓存（最多 16 张 / 16 MiB），没有独立图片缓存目录；保存的图片在接收目录中。").font(.caption).foregroundColor(.secondary)
+     Button("打开默认接收目录") {do {try FileManager.default.createDirectory(atPath:value.receiveDirectory,withIntermediateDirectories:true);NSWorkspace.shared.open(URL(fileURLWithPath:value.receiveDirectory))}catch {self.error=error.localizedDescription}}
+     Button("打开 macOS 网络设置…") {NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.Network-Settings.extension")!)}
+     Text("局域网收发使用 TCP / UDP 2425。Mac 不自动改防火墙；请在系统设置检查局域网权限和网络隔离。").font(.caption).foregroundColor(.secondary)
+    }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else {
+    ScrollView { VStack(alignment:.leading,spacing:16) {
+     Button("清空本次聊天记录…") {confirmClear=true}
+     Text("仅清空本次会话内显示，不删除接收文件，不取消活动传输与待发送附件。").font(.caption).foregroundColor(.secondary)
+     Button("关于与开源许可") {showAbout=true}
+     Button("退出 LanTrans") {NSApplication.shared.terminate(nil)}
+     Button("传输诊断") {dismiss();DispatchQueue.main.asyncAfter(deadline:.now()+0.3){model.loadDiagnostics();model.showDiagnostics=true}}
+    }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } }
+   }.frame(maxWidth:.infinity,maxHeight:.infinity).background(Color(nsColor:.controlBackgroundColor)).cornerRadius(8)
+   if !error.isEmpty {Text(error).font(.caption).foregroundColor(.orange)}
+   HStack {Spacer();Button("取消") {dismiss()};Button("保存设置") {saving=true;model.savePreferences(value) {message in saving=false;if let message {error=message}else{dismiss()}}}.buttonStyle(.borderedProminent).disabled(saving)}
+  }.padding(20).frame(width:560,height:490).background(OverlayScrollbars())
+  .alert("清空本次聊天记录？",isPresented:$confirmClear) {Button("取消",role:.cancel){};Button("清空",role:.destructive){model.clearLocalConversation()}} message:{Text("已接收文件和活动传输将保留。")}
+  .sheet(isPresented:$showAbout) { VStack(alignment:.leading,spacing:14) {Text("LanTrans Ver. \(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.2")").font(.title2);Text("基于开源 IP Messenger 内核");ScrollView {Text((try? String(contentsOf:Bundle.main.resourceURL!.appendingPathComponent("IPMessenger-Notice.txt"),encoding:.utf8)) ?? "IP Messenger 使用 BSD 许可；完整源代码与声明随应用附带。").font(.caption).textSelection(.enabled)};Button("关闭"){showAbout=false}}.padding(24).frame(width:500,height:360) }
  }
 }

@@ -159,6 +159,21 @@ final class SessionTransport: SessionClient {
     private var target: [UInt8] = []
     private var selectedPresence: PresenceContact?
     private var visible = true
+    func localIdentity(completion: @escaping (String) -> Void) {
+        io.async { [self] in
+            var bytes=[UInt8](repeating:0,count:256);var length:UInt32=0
+            let result=handle.map { LT_ICCopyIdentity($0,&bytes,UInt32(bytes.count),&length) } ?? 5
+            let value=result==0 ? String(decoding:bytes.prefix(Int(length)),as:UTF8.self) : ""
+            DispatchQueue.main.async { completion(value) }
+        }
+    }
+    func setDisplayName(_ name: String, completion: @escaping (Int32) -> Void) {
+        io.async { [self] in
+            let bytes=Array(name.utf8)
+            let result=handle.map { h in bytes.withUnsafeBufferPointer { LT_ICSetProfile(h,$0.baseAddress,UInt32($0.count)) } } ?? 0
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
     func refreshContacts(completion: @escaping (Int32) -> Void) {
         io.async { [self] in
             let code=handle.map { LT_ICRefreshContacts($0) } ?? 5
@@ -259,7 +274,7 @@ final class SessionTransport: SessionClient {
 #else
             if result == 0 { result = LT_ICPrepare(handle) }
 #endif
-            let name = Array("LanTrans Mac".utf8)
+            let name = Array(MacPreferences.load().displayName.utf8)
             if result == 0 { result = name.withUnsafeBufferPointer { LT_ICSetProfile(handle, $0.baseAddress, UInt32($0.count)) } }
             if result == 0 { result = LT_ICSetVisible(handle, visible ? 1 : 0) }
             if result == 0 { result = LT_ICStart(handle) }

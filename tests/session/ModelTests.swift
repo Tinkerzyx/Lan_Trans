@@ -23,6 +23,20 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  let suite="LanTrans.Settings.Tests."+UUID().uuidString
+  let defaults=UserDefaults(suiteName:suite)!
+  defer {defaults.removePersistentDomain(forName:suite)}
+  let initial=MacPreferences.load(defaults)
+  precondition(initial.closeToTray && initial.messageNotifications && initial.askDirectory && !initial.showPreview)
+  var settings=initial;settings.displayName="Mac 测试名称";settings.closeToTray=false;settings.notificationMode=2;settings.askDirectory=false
+  defaults.set(try! JSONEncoder().encode(settings),forKey:MacPreferences.key)
+  precondition(MacPreferences.load(defaults)==settings)
+  settings.displayName=String(repeating:"中",count:27);precondition(settings.validationError != nil)
+  settings.displayName="bad\nname";precondition(settings.validationError != nil)
+  settings.displayName="valid";settings.receiveDirectory="relative";precondition(settings.validationError != nil)
+  defaults.set(try! JSONEncoder().encode(settings),forKey:MacPreferences.key)
+  precondition(MacPreferences.load(defaults)==initial)
+  print("PASS settings isolated persistence, defaults, UTF-8/control/path validation, corrupt preference fallback")
   precondition(FileCard.iconName("folder.png",directory:true)=="Folder")
   precondition(FileCard.iconName("README",directory:false)=="File")
   precondition(FileCard.iconName("photo.JPEG",directory:false)=="Image")

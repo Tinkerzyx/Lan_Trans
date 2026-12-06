@@ -2,6 +2,29 @@ import Foundation
 import Combine
 import CoreGraphics
 
+struct MacPreferences: Codable, Equatable {
+    var displayName = "LanTrans Mac"
+    var closeToTray = true
+    var messageNotifications = true
+    var notificationMode = 0
+    var transferNotifications = true
+    var showPreview = false
+    var playSound = false
+    var askDirectory = true
+    var receiveDirectory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first!.appendingPathComponent("LanTrans").path
+    static let key = "LanTrans.Preferences.v1"
+    static func load(_ defaults: UserDefaults = .standard) -> Self {
+        guard let data=defaults.data(forKey:key),let value=try? JSONDecoder().decode(Self.self,from:data) else{return Self()};return value.validationError == nil ? value : Self()
+    }
+    var validationError: String? {
+        let name=displayName.trimmingCharacters(in:.whitespacesAndNewlines)
+        if name.isEmpty || name.utf8.count>79 || name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) {return "显示名称不能为空、含控制字符或超过 79 个 UTF-8 字节。"}
+        if !receiveDirectory.hasPrefix("/") {return "请选择绝对路径作为保存目录。"}
+        if !(0...2).contains(notificationMode) {return "提醒方式无效。"}
+        return nil
+    }
+}
+
 struct Contact: Identifiable { let id: String; var name: String }
 struct ChatMessage: Identifiable {
     let id: String
@@ -84,6 +107,21 @@ struct PendingAttachment: Identifiable {
     private var previewTickets: [String: UUID] = [:]
     private var savePaths: [String: URL] = [:]
     private let imageClient: ImagePreviewClient
+    @Published var preferences = MacPreferences.load()
+    @Published var localDeviceID = "正在读取…"
+    var onNotice: ((String,String,Bool) -> Void)?
+    func readLocalIdentity() { client.localIdentity { [weak self] value in self?.localDeviceID=value.isEmpty ? "尚未就绪" : value } }
+    func savePreferences(_ value: MacPreferences, completion: @escaping (String?) -> Void) {
+        var updated=value;updated.displayName=updated.displayName.trimmingCharacters(in:.whitespacesAndNewlines)
+        if let error=updated.validationError {completion(error);return}
+        do {try FileManager.default.createDirectory(atPath:updated.receiveDirectory,withIntermediateDirectories:true)} catch {completion("无法创建保存目录："+error.localizedDescription);return}
+        client.setDisplayName(updated.displayName) { [weak self] code in
+            guard let self else{return}
+            guard code==0 else {completion("显示名称更新失败，请稍后重试。");return}
+            do {let data=try JSONEncoder().encode(updated);UserDefaults.standard.set(data,forKey:MacPreferences.key);self.preferences=updated;completion(nil)} catch {completion(error.localizedDescription)}
+        }
+    }
+    func clearLocalConversation() { messages.removeAll(); files.removeAll(where: {!$0.active}) }
     @Published var files: [FileCard] = []
     @Published private(set) var pendingAttachments: [PendingAttachment] = []
     @Published private(set) var sendingAttachments = false
@@ -321,7 +359,9 @@ struct PendingAttachment: Identifiable {
             append(ChatMessage(id: "\(e.generation)-out-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: true, text: e.text, date: Date(), delivery: "待发"))
             if draft == pendingRequests[e.request] { draft = "" }
             pendingRequests[e.request] = nil
-        case 6: append(ChatMessage(id: "\(e.generation)-in-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: false, text: e.text, date: Date(), delivery: ""))
+        case 6:
+            onNotice?(contact?.name ?? "新消息",e.text,false)
+            append(ChatMessage(id: "\(e.generation)-in-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: false, text: e.text, date: Date(), delivery: ""))
         case 7, 8:
             if let index = messages.firstIndex(where: { $0.generation == e.generation && $0.packet == e.packet && $0.outgoing }) { messages[index].delivery = e.kind == 7 ? "送达" : "超时未送达"; if e.kind == 8 && draft.isEmpty { draft = messages[index].text } }
         case 9: error = "消息未发送，请稍后重试。草稿已保留。"; pendingRequests[e.request] = nil
@@ -339,6 +379,8 @@ struct PendingAttachment: Identifiable {
                       bound.nativeGeneration != 0, bound.peer == e.peerID, bound.peer == contact?.id else { return }
             }
             if let old = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }), old.binding != e.fileBinding { return }
+            let priorState=files.first(where: { $0.generation==e.generation && $0.id==e.transfer })?.state
+            if [UInt32(4),5,6,7,8].contains(e.fileState), priorState != e.fileState { onNotice?("文件传输",e.fileState==5 ? "文件已保存" : e.fileState==4 ? "发送完成（无对方落盘确认）" : "传输未完成",true) }
             fileSubmitting = false
             if let i = files.firstIndex(where: { $0.generation == e.generation && $0.id == e.transfer }) { files[i].state = e.fileState; files[i].total = e.total; files[i].completed = e.completed; files[i].failure = e.exitCode }
             else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, directory: (e.attribute & 255) == 2, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
