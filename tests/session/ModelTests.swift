@@ -1,6 +1,7 @@
 import Foundation
 final class FakeClient: SessionClient {
  var supportsBackgroundReceive = false
+ var requiresBoundFileSource = false
  var inboxResult:Int32=0
  var inboxCalls=0
  func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {inboxCalls+=1;completion(inboxResult)}
@@ -155,7 +156,7 @@ final class FakeClient: SessionClient {
   autoModel.inbox.apply(SessionEvent(generation:70,kind:22,text:"arrived before presence snapshot",peerID:b.id))
   precondition(autoClient.selectedContacts.isEmpty && autoModel.unreadByPeer[b.id]==1)
   autoModel.apply(SessionEvent(contacts:[a,b],generation:70,kind:12))
-  precondition(autoClient.selectedContacts==[b] && autoClient.disconnected.isEmpty && autoModel.generation==70 && autoModel.unreadByPeer[b.id]==1)
+  precondition(autoClient.selectedContacts==[b] && autoClient.disconnected.isEmpty && autoModel.generation==70 && autoModel.unreadByPeer[b.id]==nil)
   autoClient.completion?(70,0)
   autoModel.apply(SessionEvent(generation:70,kind:2,peerID:b.id,name:b.name));autoModel.apply(SessionEvent(generation:70,kind:4))
   autoModel.draft="keep my draft"
@@ -167,36 +168,56 @@ final class FakeClient: SessionClient {
   autoModel.selectContact(a)
   precondition(autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b] && autoModel.draft=="keep my draft")
   autoModel.draft="";autoModel.selectContact(a)
-  precondition(autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b,a] && autoClient.disconnected.isEmpty)
+  precondition(autoModel.unreadByPeer[a.id]==nil && autoClient.selectedContacts==[b,a] && autoClient.disconnected.isEmpty)
   autoClient.completion?(70,0)
-  precondition(autoModel.unreadByPeer[a.id]==2)
+  precondition(autoModel.unreadByPeer[a.id]==nil)
   autoModel.apply(SessionEvent(generation:70,kind:2,peerID:a.id,name:a.name))
   precondition(autoModel.unreadByPeer[a.id]==nil)
-  let retryClient=FakeClient();retryClient.supportsBackgroundReceive=true
-  let retryModel=ChatModel(client:retryClient);retryModel.startDiscovery();retryClient.completion?(72,0)
-  retryModel.apply(SessionEvent(contacts:[a,b],generation:72,kind:12))
-  retryModel.inbox.apply(SessionEvent(generation:72,kind:22,text:"first",peerID:a.id))
-  precondition(retryModel.unreadByPeer[a.id]==1)
-  retryClient.completion?(72,1)
-  precondition(retryModel.browsing && retryModel.contact==nil && !retryModel.ready && retryModel.unreadByPeer[a.id]==1)
-  retryModel.inbox.apply(SessionEvent(generation:72,kind:22,text:"second",peerID:a.id))
-  precondition(retryModel.unreadByPeer[a.id]==2 && retryClient.selectedContacts==[a])
-  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name))
-  precondition(retryModel.contact==nil && retryModel.unreadByPeer[a.id]==2)
-  retryModel.selectContact(a);retryClient.completion?(72,0)
-  precondition(retryModel.unreadByPeer[a.id]==2 && retryModel.error==nil)
-  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));retryModel.apply(SessionEvent(generation:72,kind:4))
-  precondition(retryModel.contact?.id==a.id && retryModel.unreadByPeer[a.id]==nil)
-  retryModel.selectContact(b);let oldCallback=retryClient.completion!
-  retryModel.selectContact(a);let currentCallback=retryClient.completion!
-  oldCallback(72,1);oldCallback(999,0)
-  precondition(retryModel.error==nil && retryModel.generation==72 && !retryModel.browsing)
-  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:b.id,name:b.name))
-  precondition(retryModel.contact==nil)
-  currentCallback(72,0);retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));retryModel.apply(SessionEvent(generation:72,kind:4))
-  oldCallback(72,1)
-  precondition(retryModel.contact?.id==a.id && retryModel.ready && retryModel.error==nil && retryClient.disconnected.isEmpty)
-  print("PASS failed open keeps unread and restores home, later content counts without retry loop, manual retry clears only on displayed identity, stale callbacks/identity ignored")
+  let historyClient=FakeClient();historyClient.supportsBackgroundReceive=true
+  let historyModel=ChatModel(client:historyClient);historyModel.startDiscovery();historyClient.completion?(72,0)
+  historyModel.apply(SessionEvent(contacts:[a,b],generation:72,kind:12))
+  historyModel.selectContact(a);historyClient.completion?(72,0)
+  historyModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));historyModel.apply(SessionEvent(generation:72,kind:4))
+  historyModel.apply(SessionEvent(generation:72,kind:6,packet:1,text:"A history"))
+  historyModel.files.append(FileCard(id:800,generation:72,name:"saved.txt",total:10,completed:10,state:5,outgoing:false,failure:0))
+  historyModel.selectContact(b);let staleOpen=historyClient.completion!
+  historyClient.completion?(72,0);historyModel.apply(SessionEvent(generation:72,kind:2,peerID:b.id,name:b.name));historyModel.apply(SessionEvent(generation:72,kind:4))
+  historyModel.apply(SessionEvent(generation:72,kind:6,packet:2,text:"B history"))
+  var offlineA=a;offlineA=PresenceContact(id:a.id,name:a.name,online:false,away:false,address:a.address)
+  historyModel.apply(SessionEvent(contacts:[offlineA,b],generation:72,kind:12))
+  let selections=historyClient.selectedContacts.count
+  historyModel.selectContact(offlineA)
+  precondition(historyModel.displayedContact?.id==a.id && historyModel.displayedMessages.map(\.text)==["A history"] && historyModel.displayedFiles.first?.state==5)
+  historyModel.draft="offline draft";precondition(!historyModel.canSend && !historyModel.canOfferFile && historyModel.captureFileSource()==nil)
+  precondition(historyClient.selectedContacts.count==selections && historyClient.disconnected.isEmpty && historyModel.generation==72)
+  historyModel.apply(SessionEvent(generation:72,kind:6,packet:3,text:"B later"))
+  precondition(historyModel.unreadByPeer[b.id]==1 && historyModel.displayedMessages.count==1)
+  historyModel.draft="";historyModel.selectContact(b)
+  precondition(historyModel.displayedMessages.map(\.text)==["B history","B later"] && historyModel.unreadByPeer[b.id]==nil)
+  historyModel.apply(SessionEvent(contacts:[],generation:72,kind:12))
+  precondition(historyModel.discoveredContacts.count==2 && historyModel.discoveredContacts.allSatisfy {!$0.online})
+  historyModel.selectContact(historyModel.discoveredContacts.first {$0.id==a.id}!)
+  precondition(historyModel.displayedMessages.first?.text=="A history")
+  historyModel.apply(SessionEvent(contacts:[a,b],generation:72,kind:12));historyModel.selectContact(a)
+  let currentOpen=historyClient.completion!;staleOpen(999,1)
+  precondition(historyModel.generation==72)
+  currentOpen(72,1)
+  precondition(historyModel.displayedContact?.id==a.id && historyModel.displayedMessages.first?.text=="A history" && !historyModel.canSend)
+  historyClient.requiresBoundFileSource=true
+  historyModel.selectContact(a);historyClient.completion?(72,0)
+  historyModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));historyModel.apply(SessionEvent(generation:72,kind:4))
+  let historical=historyModel.displayedFiles.first {$0.historyKey != nil}!
+  let historyFileCalls=historyClient.fileCalls.count
+  historyModel.fileAction(3,card:historical)
+  precondition(historyClient.fileCalls.count==historyFileCalls)
+  let newSource=FileSourceBinding(generation:72,nativeGeneration:72,peer:a.id,context:55)
+  historyModel.apply(SessionEvent(fileSourceBinding:newSource,generation:72,kind:13))
+  precondition(historyModel.displayedFiles.contains {$0.name=="saved.txt" && $0.state==5})
+  let newBinding=FileBinding(generation:72,nativeGeneration:72,peer:a.id,transfer:800,context:55)
+  historyModel.apply(SessionEvent(fileBinding:newBinding,generation:72,kind:11,text:"new.txt",peerID:a.id,transfer:800,total:2,completed:2,fileState:5))
+  precondition(historyModel.displayedFiles.count==2 && Set(historyModel.displayedFiles.map(\.previewKey)).count==2)
+  print("PASS fresh file context preserves completed historical cards, reused transfer ID has distinct display key, historical action cannot use live authorization")
+  print("PASS offline view has no connect/trust/restart, per-peer history preserved, online receive routed while viewing offline, expired discovery retained, failed connection does not hide history")
   let attachmentClient=FakeClient();attachmentClient.supportsBackgroundReceive=true
   let attachmentModel=ChatModel(client:attachmentClient);attachmentModel.startDiscovery();attachmentClient.completion?(71,0)
   attachmentModel.apply(SessionEvent(contacts:[a,b],generation:71,kind:12))

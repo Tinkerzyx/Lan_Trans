@@ -30,7 +30,8 @@ struct FileCard: Identifiable {
     let outgoing: Bool
     var image = false
     var directory = false
-    var previewKey: String { "\(generation)-\(id)" }
+    var historyKey: String? = nil
+    var previewKey: String { historyKey ?? "\(generation)-\(id)" }
     var date = Date()
     var iconName: String { Self.iconName(name, directory: directory) }
     static func iconName(_ name: String, directory: Bool) -> String {
@@ -106,7 +107,10 @@ struct PendingAttachment: Identifiable {
             do {let data=try JSONEncoder().encode(updated);UserDefaults.standard.set(data,forKey:MacPreferences.key);self.preferences=updated;completion(nil)} catch {completion(error.localizedDescription)}
         }
     }
-    func clearLocalConversation() { messages.removeAll(); files.removeAll(where: {!$0.active}) }
+    func clearLocalConversation() {
+        if let id=displayedContact?.id {conversations[id]=nil}
+        if displayedContact?.id==contact?.id {messages.removeAll();files.removeAll(where:{!$0.active})}
+    }
     @Published var files: [FileCard] = []
     @Published private(set) var pendingAttachments: [PendingAttachment] = []
     @Published private(set) var sendingAttachments = false
@@ -213,6 +217,42 @@ struct PendingAttachment: Identifiable {
     @Published var discoveredContacts: [PresenceContact] = []
     @Published private(set) var unreadByPeer: [String:Int] = [:]
     private var pendingIncomingPeer: String?
+    @Published private(set) var viewedContact: Contact?
+    private struct ConversationSnapshot {
+        let messages: [ChatMessage]
+        let files: [FileCard]
+    }
+    private var conversations: [String:ConversationSnapshot] = [:]
+    var displayedContact: Contact? { viewedContact ?? contact }
+    var displayedMessages: [ChatMessage] {
+        guard let id=displayedContact?.id else {return []}
+        return contact?.id==id ? messages : conversations[id]?.messages ?? []
+    }
+    var displayedFiles: [FileCard] {
+        guard let id=displayedContact?.id else {return []}
+        let archived=conversations[id]?.files ?? []
+        let current=contact?.id==id ? files : []
+        let live=Set(current.map(\.arrival))
+        var result=archived.filter {!live.contains($0.arrival)} + current
+        if client.supportsBackgroundReceive && !discoveredContacts.contains(where:{$0.id==id && $0.online}) {
+            for i in result.indices where result[i].active {result[i].state=7;result[i].failure=2;result[i].binding=nil}
+        }
+        return result
+    }
+    var viewingConnectedPeer: Bool {
+        guard client.supportsBackgroundReceive else {return true}
+        guard let shown=displayedContact,shown.id==contact?.id else {return false}
+        return discoveredContacts.contains {$0.id==shown.id && $0.online}
+    }
+    private func rememberConversation() {
+        guard let id=contact?.id else {return}
+        let live=Set(files.map(\.arrival))
+        var history=(conversations[id]?.files ?? []).filter {!live.contains($0.arrival)} + files
+        for i in history.indices {if history[i].active {history[i].state=7;history[i].failure=2};history[i].binding=nil;history[i].historyKey="history-\(history[i].arrival)"}
+        history=Array(history.suffix(100))
+        if conversations[id] == nil && conversations.count>=32 {conversations.removeValue(forKey:conversations.keys.sorted().first!)}
+        conversations[id]=ConversationSnapshot(messages:messages,files:history)
+    }
     @Published var contact: Contact?
     @Published var messages: [ChatMessage] = []
     @Published var status = "未连接"
@@ -258,8 +298,9 @@ struct PendingAttachment: Identifiable {
         inbox.onIncoming = { [weak self] peer in self?.receivedFromInbox(peer) }
     }
     var draftBytes: Int { draft.utf8.count }
-    var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
+    var canSend: Bool { client.supportsTextSend && viewingConnectedPeer && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
     var supportsDiscovery: Bool { client.supportsDiscovery }
+    var canViewContact: Bool { !closed && !disconnecting }
     var canSelectContact: Bool { !closed && !disconnecting && !fileBusy && pendingAttachments.isEmpty && !sendingAttachments }
     func refreshContacts() {
         guard active, supportsDiscovery, !closed else { return }
@@ -270,7 +311,13 @@ struct PendingAttachment: Identifiable {
         start(.browse)
     }
     func selectContact(_ row: PresenceContact) {
-        guard supportsDiscovery, row.online, discoveredContacts.contains(row), canSelectContact else { return }
+        guard supportsDiscovery, discoveredContacts.contains(row), canViewContact else { return }
+        if client.supportsBackgroundReceive {
+            guard draft.isEmpty || displayedContact?.id==row.id else {error="请先发送或清空当前草稿，再切换联系人。";return}
+            viewedContact=Contact(id:row.id,name:row.name)
+            unreadByPeer[row.id]=nil
+            if !row.online || !canSelectContact {pendingIncomingPeer=nil;return}
+        } else if !row.online || !canSelectContact { return }
         if contact?.id == row.id, ready, let selected = currentSelection,
            selected.address == row.address, selected.port == row.port { unreadByPeer[row.id] = nil; return }
         guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
@@ -278,19 +325,19 @@ struct PendingAttachment: Identifiable {
     }
     private func receivedFromInbox(_ peer: String) {
         guard active, !closed, !disconnecting, !peer.isEmpty else { return }
-        if contact?.id == peer { return }
+        if displayedContact?.id == peer { return }
         if unreadByPeer[peer] != nil || unreadByPeer.count < 32 {
             unreadByPeer[peer] = min(999, (unreadByPeer[peer] ?? 0) + 1)
         }
         // Only authenticated business events reach this callback. Resolve the
         // stable peer ID against discovery; never route by a display name/IP.
-        if browsing && !automaticOpenSuppressed && currentSelection == nil && contact == nil {
+        if browsing && viewedContact == nil && !automaticOpenSuppressed && currentSelection == nil && contact == nil {
             if pendingIncomingPeer == nil { pendingIncomingPeer = peer }
             openPendingIncoming()
         }
     }
     private func openPendingIncoming() {
-        guard browsing, !automaticOpenSuppressed, currentSelection == nil, contact == nil,
+        guard browsing, viewedContact == nil, !automaticOpenSuppressed, currentSelection == nil, contact == nil,
               canSelectContact, draft.isEmpty, let peer = pendingIncomingPeer,
               let row = discoveredContacts.first(where: { $0.id == peer && $0.online }) else { return }
         selectContact(row)
@@ -304,6 +351,7 @@ struct PendingAttachment: Identifiable {
         guard canSelectContact else { return }
         guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
         if active,client.supportsBackgroundReceive,case .contact(let row)=target {
+            rememberConversation()
             currentSelection=row;browsing=false;ready=false;contact=nil;messages.removeAll();files.removeAll();clearPreviews();fileSourceBinding=nil;fileSupported=false;pendingRequests.removeAll()
             let request = UUID(), expectedGeneration = generation
             selectionRequest = request
@@ -390,9 +438,13 @@ struct PendingAttachment: Identifiable {
                 guard !browsing, currentSelection == nil || currentSelection?.id == e.peerID else { return }
             }
             if let previous = contact, previous.id != e.peerID { fileSourceBinding = nil; fileSupported = false; clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
-            unreadByPeer[e.peerID] = nil
+            if displayedContact == nil || displayedContact?.id==e.peerID {unreadByPeer[e.peerID] = nil}
             pendingIncomingPeer = nil
+            if client.supportsBackgroundReceive, contact?.id != e.peerID, let old=conversations[e.peerID] {
+                messages=old.messages
+            }
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
+            if viewedContact == nil {viewedContact=contact}
         case 3: withdrawFileContext(); ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
         case 4: fileSupported = !client.requiresBoundFileSource && e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
         case 5:
@@ -400,6 +452,7 @@ struct PendingAttachment: Identifiable {
             if draft == pendingRequests[e.request] { draft = "" }
             pendingRequests[e.request] = nil
         case 6:
+            if client.supportsBackgroundReceive,let id=contact?.id,displayedContact?.id != id {receivedFromInbox(id)}
             onNotice?(contact?.name ?? "新消息",e.text,false)
             append(ChatMessage(id: "\(e.generation)-in-\(e.packet)", generation: e.generation, packet: e.packet, outgoing: false, text: e.text, date: Date(), delivery: ""))
         case 7, 8:
@@ -441,10 +494,13 @@ struct PendingAttachment: Identifiable {
             }
             fileSourceBinding = source; fileSupported = true
         case 12:
-            discoveredContacts = e.contacts
+            var retained=discoveredContacts.filter {old in !e.contacts.contains {$0.id==old.id}}
+            for i in retained.indices {retained[i]=PresenceContact(id:retained[i].id,name:retained[i].name,online:false,away:false,address:retained[i].address,port:retained[i].port)}
+            discoveredContacts = Array((e.contacts + retained).prefix(512))
             openPendingIncoming()
             if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
+            rememberConversation()
             interruptAttachmentBatch()
             clearPreviews()
             fileSourceBinding = nil; fileSubmitting = false; fileSupported = false
@@ -461,6 +517,7 @@ struct PendingAttachment: Identifiable {
         }
     }
     private func withdrawFileContext() {
+        if client.supportsBackgroundReceive {rememberConversation()}
         interruptAttachmentBatch()
         // Remove old cards before admitting reused transfer IDs in a new context.
         // Captured panels retain their immutable old binding and cannot act anew.
@@ -484,10 +541,11 @@ struct PendingAttachment: Identifiable {
         return "连接未能继续，请检查对端是否运行、网络是否相同，再查看诊断详情。"
     }
     var fileBusy: Bool { attachmentOfferPending || fileSubmitting || files.contains { $0.generation == generation && $0.active } }
-    var canOfferFile: Bool { ready && fileSupported && !disconnecting && !fileBusy }
+    var canOfferFile: Bool { viewingConnectedPeer && ready && fileSupported && !disconnecting && !fileBusy }
     var canOfferDirectory: Bool { canOfferFile && client.supportsDirectorySend }
     var canOfferImage: Bool { canOfferFile && client.supportsImageSend }
     func captureFileSource() -> FileSourceBinding? {
+        guard viewingConnectedPeer else {return nil}
         guard canOfferFile else { return nil }
         if client.requiresBoundFileSource { return fileSourceBinding }
         return FileSourceBinding(generation: generation, nativeGeneration: 0, peer: contact?.id ?? "")
@@ -503,13 +561,13 @@ struct PendingAttachment: Identifiable {
         }
     }
     func fileAction(_ operation: UInt32, card: FileCard, path: String? = nil) {
-        guard card.generation == generation,
+        guard card.historyKey == nil, card.generation == generation,
               let current = files.first(where: { $0.id == card.id && $0.generation == card.generation }),
               current.binding == card.binding else { return }
         fileAction(operation, id: card.id, path: path, binding: card.binding)
     }
     func fileAction(_ operation: UInt32, id: UInt64 = 0, path: String? = nil, binding: FileBinding? = nil) {
-        guard ready, !disconnecting, !closed else { return }
+        guard viewingConnectedPeer, ready, !disconnecting, !closed else { return }
         if operation == 1 { guard !client.requiresBoundFileSource, canOfferFile else { return }; fileSubmitting = true }
         else {
             guard let card = files.first(where: { $0.id == id && $0.generation == generation && $0.active }), card.binding == binding else { return }
