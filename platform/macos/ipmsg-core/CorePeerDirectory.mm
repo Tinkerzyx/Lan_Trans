@@ -23,6 +23,12 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     BOOL _preferFiles;
     NSUInteger _filePresenceBudget;
     LTIPFileLane *_files;
+    NSMutableDictionary<NSData *,LTIPFileLane *> *_inbox;
+    NSMutableDictionary<NSData *,NSDictionary *> *_held;
+    BOOL _inboxReady;
+    int _inboxUDP;
+    uint64_t _inboxGeneration;
+    NSUInteger _inboxCursor;
     NSData *_filePeer;
     BOOL _fileChecked;
     uint64_t _fileContext,_fileTicket,_fileRevision;
@@ -52,7 +58,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 @end
 @implementation LTIPPeerDirectory
 - (instancetype)initWithProviders:(LT_ICProviders *)providers host:(id<LTIPCoreHost>)host {
-    self=[super init];if(self){_providers=providers;_host=host;_records=[NSMutableDictionary new];_order=[NSMutableArray new];_discovered=[NSMutableDictionary new];_control=[NSMutableArray new];_displayName=@"LanTrans";_preferControl=YES;_sources=[NSMutableDictionary new];_broadcasts=@[];
+    self=[super init];if(self){_providers=providers;_host=host;_inbox=[NSMutableDictionary new];_held=[NSMutableDictionary new];_records=[NSMutableDictionary new];_order=[NSMutableArray new];_discovered=[NSMutableDictionary new];_control=[NSMutableArray new];_displayName=@"LanTrans";_preferControl=YES;_sources=[NSMutableDictionary new];_broadcasts=@[];
         if(LT_DCreate(LT_ICProvidersIdentity(providers),68,[self clock],&_presence)!=LT_D_OK)return nil;
         _queue=dispatch_queue_create("LanTrans.upstream-peer-control",DISPATCH_QUEUE_SERIAL);
         dispatch_queue_set_specific(_queue,(__bridge void *)self,(__bridge void *)self,NULL);
@@ -80,14 +86,18 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         NSUInteger prior=_control.count;[self drainPresenceActions];_filePresenceBudget=_control.count-prior;
     }
 }
-- (void)stopFilesOnQueue {BOOL ready=_files!=nil;if([_leased[@"file"]boolValue])_leased=nil;[_files stop];_files=nil;_filePeer=nil;_fileChecked=NO;_fileContext=_fileTicket=_fileRevision=0;if(ready)[self refreshFileAnnouncement];}
+- (void)stopFilesOnQueue {BOOL ready=_files!=nil;if([_leased[@"file"]boolValue]&&(!_leased[@"fileLane"]||_leased[@"fileLane"]==_files))_leased=nil;[_files stop];_files=nil;_filePeer=nil;_fileChecked=NO;_fileContext=_fileTicket=_fileRevision=0;if(ready)[self refreshFileAnnouncement];}
 - (void)closeOnQueue {
+    _inboxReady=NO;
+    for(LTIPFileLane *lane in _inbox.allValues)[lane stop];[_inbox removeAllObjects];[_held removeAllObjects];
     [self stopFilesOnQueue];
     _closed=YES;for(NSDictionary *record in _records.allValues)[record[@"lane"] stop];
     [_records removeAllObjects];[_order removeAllObjects];[_discovered removeAllObjects];[_control removeAllObjects];_leased=nil;_providers=nullptr;_announcing=NO;LT_DFree(_presence);_presence=nullptr;
 }
 - (void)expire {
-    uint64_t now=[self clock];for(NSData *p in [_discovered.allKeys copy])if(!_records[p][@"lane"]&&now-[_discovered[p][@"seen"]unsignedLongLongValue]>=120000)[_discovered removeObjectForKey:p];
+    uint64_t now=[self clock];
+    for(NSData *p in [_held.allKeys copy])if(now-[_held[p][@"time"]unsignedLongLongValue]>=120000)[_held removeObjectForKey:p];
+    for(NSData *p in [_discovered.allKeys copy])if(!_records[p][@"lane"]&&now-[_discovered[p][@"seen"]unsignedLongLongValue]>=120000)[_discovered removeObjectForKey:p];
     for(NSData *peer in [_order copy]){
         NSDictionary *r=_records[peer];if(!r[@"lane"] && now-[r[@"created"] unsignedLongLongValue]>=120000){[_records removeObjectForKey:peer];[_order removeObject:peer];}
     }
@@ -162,6 +172,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     NSUInteger total=_control.count+(_leased?1:0),bytes=[_leased[@"packet"]length];
     for(NSDictionary *packet in _control)bytes+=[packet[@"packet"]length];
     for(NSDictionary *r in _records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];total+=n;bytes+=b;}}
+    total+=_inbox.count*64;bytes+=_inbox.count*1024*1024;
     if(_files){total+=64;bytes+=1024*1024;} // Reserve fixed bounded file queue; worker never waits on this actor.
     return total+slots<=128 && bytes+slots*60000<=4*1024*1024;
 }
@@ -193,6 +204,8 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (void)updateCapabilities:(NSData *)peer crypto:(NSNumber *)crypto reason:(NSString *)reason {
  NSDictionary *old=_records[peer];if(!old)return;
  if(crypto&&[old[@"crypto"]isEqual:crypto])return;
+ LTIPFileLane *inbox=_inbox[peer];if(inbox){[inbox stop];[_inbox removeObjectForKey:peer];}
+ [_held removeObjectForKey:peer];
  NSMutableDictionary *updated=[old mutableCopy];uint64_t revision=[old[@"cap_revision"]unsignedLongLongValue];
  if(!revision||revision==UINT64_MAX){updated[@"cap_revision"]=@0;updated[@"crypto"]=@0;}
  else {updated[@"cap_revision"]=@(revision+1);if(crypto)updated[@"crypto"]=crypto;}
@@ -227,7 +240,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         LTIPChatLane *lane=[[LTIPChatLane alloc]initWithProviders:self->_providers host:self->_host];if(!lane)return LT_IC_ERROR;
         LT_DEndpoint endpoint{};memcpy(endpoint.address,[r[@"address"] bytes],4);endpoint.port=[r[@"port"] unsignedShortValue];
         status=[lane configurePeer:p publicKey:der endpoint:endpoint startPacket:start];if(status)return status;
-        NSMutableDictionary *active=[r mutableCopy];active[@"lane"]=lane;active[@"known"]=@1;self->_records[p]=[active copy];LT_DContact presence{};if([self contactForPeer:p output:&presence]){self->_presenceDirty=YES;[self noticePresence];}return LT_IC_OK;
+        NSMutableDictionary *active=[r mutableCopy];active[@"lane"]=lane;active[@"known"]=@1;self->_records[p]=[active copy];[self drainHeld:p];LT_DContact presence{};if([self contactForPeer:p output:&presence]){self->_presenceDirty=YES;[self noticePresence];}return LT_IC_OK;
     }];
 }
 - (NSArray<NSDictionary *> *)snapshots {
@@ -246,7 +259,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         command|=_away?0x100:0;
         // FILEATTACHOPT + CAPFILEENCOPT only after real listener/key/lane
         // preparation. The strict encrypted request/grant checks stay intact.
-        if(_files&&(command&255)!=2)command|=0x00240000;
+        if((_files||_inboxReady)&&(command&255)!=2)command|=0x00240000;
     }
     if(!_controlPacket){for(unsigned i=0;i<4&&!_controlPacket;i++){if(SecRandomCopyBytes(kSecRandomDefault,4,(uint8_t *)&_controlPacket)!=errSecSuccess)return NO;_controlPacket&=INT32_MAX;if(_controlPacket>INT32_MAX-64)_controlPacket=0;}}
     if(!_controlPacket||_controlPacket>=INT32_MAX)return NO;
@@ -320,6 +333,42 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
         return LT_IC_OK;
     }];
 }
+// Background ingress shares identity/UDP with discovery, but owns receive-only
+// per-peer stream engines. They never accept on the selected outgoing listener.
+- (int32_t)startInboxUDP:(int)udp generation:(uint64_t)generation {
+ return [self run:^int32_t{if(self->_closed||udp<0||!generation)return LT_IC_NOT_READY;
+  self->_inboxUDP=udp;self->_inboxGeneration=generation;self->_inboxReady=YES;[self refreshFileAnnouncement];return LT_IC_OK;}];
+}
+- (LTIPFileLane *)inboxLane:(NSData *)peer {
+ LTIPFileLane *lane=_inbox[peer];if(lane)return lane;
+ if(!_inboxReady||_inbox.count>=2||![self room:64])return nil;
+ NSDictionary *r=_records[peer];LT_DContact contact{};
+ if(!r[@"lane"]||[r[@"known"]unsignedIntValue]!=1||![self contactForPeer:peer output:&contact]||!contact.online||
+    ![r[@"address"]isEqual:addressBytes(contact.profile.source)]||[r[@"port"]unsignedIntValue]!=contact.profile.source.port)return nil;
+ uint64_t context=allocateFileContext();if(!context)return nil;
+ uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);
+ lane=[[LTIPFileLane alloc]initWithProviders:_providers peer:peer key:r[@"key"] address:address port:[r[@"port"]unsignedShortValue] udp:_inboxUDP listener:-2 generation:_inboxGeneration host:_host];
+ if(lane){lane.context=context;_inbox[peer]=lane;}return lane;
+}
+- (NSDictionary *)inboxContext:(NSData *)peer {
+ __block NSDictionary *result=nil;[self run:^int32_t{LTIPFileLane *lane=self->_inbox[peer];NSDictionary *r=self->_records[peer];
+  if(lane&&r[@"lane"])result=@{@"context":@(lane.context),@"ticket":r[@"ticket"],@"revision":r[@"cap_revision"]};return LT_IC_OK;}];return result;
+}
+- (int32_t)inboxCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path peer:(NSData *)peer context:(uint64_t)context ticket:(uint64_t)ticket revision:(uint64_t)revision {
+ return [self run:^int32_t{NSDictionary *r=[self inboxContext:peer];
+  if(!r||operation<2||operation>4||[r[@"context"]unsignedLongLongValue]!=context||[r[@"ticket"]unsignedLongLongValue]!=ticket||[r[@"revision"]unsignedLongLongValue]!=revision)return LT_IC_NOT_READY;
+  return [self->_inbox[peer] command:operation transfer:transfer path:path];}];
+}
+- (void)stopInbox {
+ [self run:^int32_t{self->_inboxReady=NO;for(LTIPFileLane *lane in self->_inbox.allValues)[lane stop];[self->_inbox removeAllObjects];[self->_held removeAllObjects];[self refreshFileAnnouncement];return LT_IC_OK;}];
+}
+- (void)drainHeld:(NSData *)peer {
+ NSDictionary *held=_held[peer];NSDictionary *r=_records[peer];if(!held||!r[@"lane"])return;
+ [_held removeObjectForKey:peer];
+ if([held[@"ticket"]unsignedLongLongValue]!=[r[@"ticket"]unsignedLongLongValue]||[self clock]-[held[@"time"]unsignedLongLongValue]>=120000)return;
+ NSData *packet=held[@"packet"];LTIPFileLane *lane=[self inboxLane:peer];
+ if(![lane receive:packet]){uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);[r[@"lane"]routePacket:packet address:address port:[r[@"port"]unsignedShortValue]];}
+}
 - (BOOL)routePacket:(NSData *)packet address:(uint32_t)networkAddress port:(uint16_t)hostPort {
     if(!packet.length||packet.length>60000)return NO;
     __block BOOL allowed=NO;(void)[self run:^int32_t{if(!self->_closed)allowed=[self admitAddress:networkAddress];return LT_IC_OK;}];
@@ -335,7 +384,14 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     (void)[self run:^int32_t{
         if(self->_closed)return LT_IC_NOT_READY;
         if(ack && [self active])handled=YES;
-        for(NSDictionary *r in self->_records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane && [r[@"address"] isEqual:address] && [r[@"port"] unsignedIntValue]==hostPort){
+        for(NSDictionary *r in self->_records.allValues){LTIPChatLane *lane=r[@"lane"];
+            if(ip2&&self->_inboxReady&&[r[@"address"]isEqual:address]&&[r[@"port"]unsignedIntValue]==hostPort){
+                NSData *peer=r[@"peer"];
+                if(!lane&&[r[@"known"]unsignedIntValue]==1){[self confirmPeer:peer ticket:[r[@"ticket"]unsignedLongLongValue] fingerprint:r[@"fingerprint"]];lane=self->_records[peer][@"lane"];}
+                if(!lane){if(!self->_held[peer]&&self->_held.count<8){self->_held[peer]=@{@"packet":data,@"ticket":r[@"ticket"],@"time":@([self clock])};LTIPReport(self->_host,@"inbox_trust_required",[[NSString alloc]initWithData:peer encoding:NSASCIIStringEncoding]);}return LT_IC_OK;}
+                {LTIPFileLane *receiver=[self inboxLane:peer];if([receiver receive:data])return LT_IC_OK;}
+            }
+            if(lane && [r[@"address"] isEqual:address] && [r[@"port"] unsignedIntValue]==hostPort){
             handled=YES;if(ip2&&self->_files&&[r[@"peer"]isEqual:self->_filePeer]&&[self->_files receive:data])return LT_IC_OK;
             if(![self room:ip2?2:0]){[self report:@"peer_output_backpressure" text:@""];return LT_IC_LIMIT;}
             [lane routePacket:data address:networkAddress port:hostPort];return LT_IC_OK;
@@ -345,6 +401,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (int32_t)tick {
     return [self run:^int32_t{if(self->_closed)return LT_IC_NOT_READY;[self expire];
+        for(NSData *peer in [self->_inbox.allKeys copy]){if([self->_inbox[peer] tick]!=LT_IC_OK){[self->_inbox[peer] stop];[self->_inbox removeObjectForKey:peer];}}
         if(self->_files&&[self->_files tick]!=LT_IC_OK){[self stopFilesOnQueue];[self report:@"file_lane_stopped" text:@""];}
         LT_DStats stats{};LT_DStatus(self->_presence,&stats);uint32_t before[LT_D_CONTACTS]={};
         for(uint32_t i=0;i<stats.contacts;i++){LT_DContact c{};LT_DGet(self->_presence,i,&c);before[i]=c.online;}
@@ -356,12 +413,15 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (BOOL)validWire:(NSDictionary *)record {
     if(_closed||[self clock]>=[record[@"expires"]unsignedLongLongValue])return NO;
-    if([record[@"file"]boolValue])return [_files outboundCurrent:record];
+    if([record[@"file"]boolValue])return [(record[@"fileLane"]?:_files) outboundCurrent:record];
     LTIPChatLane *lane=record[@"owner"][@"lane"];return lane?[lane outboundCurrent:record]:YES;
 }
 - (NSDictionary *)takeFileWire {
- NSDictionary *wire=[_files takeOutbound];if(!wire)return nil;
- return @{@"packet":wire[@"packet"],@"owner":_records[_filePeer],@"expires":wire[@"expires"],@"file":@YES,@"transfer":wire[@"transfer"],@"offer":wire[@"offer"],@"epoch":wire[@"epoch"]};
+ LTIPFileLane *lane=_files;NSData *peer=_filePeer;
+ NSDictionary *wire=[lane takeOutbound];
+ if(!wire&&_inbox.count){NSArray *peers=_inbox.allKeys;for(NSUInteger i=0;i<peers.count;i++){NSUInteger n=(_inboxCursor+i)%peers.count;NSData *p=peers[n];LTIPFileLane *candidate=_inbox[p];wire=[candidate takeOutbound];if(wire){lane=candidate;peer=p;_inboxCursor=(n+1)%peers.count;break;}}}
+ if(!wire)return nil;
+ return @{@"packet":wire[@"packet"],@"owner":_records[peer],@"fileLane":lane,@"expires":wire[@"expires"],@"file":@YES,@"transfer":wire[@"transfer"],@"offer":wire[@"offer"],@"epoch":wire[@"epoch"]};
 }
 - (NSDictionary *)takeAvailable {
     if(_closed)return nil;
@@ -387,7 +447,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (BOOL)sendOutbound:(NSDictionary *)packet perform:(void (^)(void))send {
  __block BOOL sent=NO;(void)[self run:^int32_t{
   if(packet!=self->_leased||![self validWire:packet])return LT_IC_NOT_READY;
-  if([packet[@"file"]boolValue])sent=[self->_files sendOutbound:packet perform:send];else {send();sent=YES;}
+  if([packet[@"file"]boolValue])sent=[(packet[@"fileLane"]?:self->_files) sendOutbound:packet perform:send];else {send();sent=YES;}
   return LT_IC_OK;
  }];return sent;
 }

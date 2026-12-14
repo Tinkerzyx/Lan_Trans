@@ -41,6 +41,7 @@ struct TrustBinding: Equatable {
     let fingerprint: String
     let address: [UInt8]
     let port: UInt16
+    var background = false
 }
 struct TrustOffer: Identifiable {
     let generation: UInt64
@@ -94,6 +95,9 @@ struct SessionEvent {
 }
 protocol SessionClient: AnyObject {
     var onEvent: ((SessionEvent) -> Void)? { get set }
+    var onInboxEvent: ((SessionEvent) -> Void)? { get set }
+    var supportsBackgroundReceive: Bool { get }
+    func inboxFile(_ operation: UInt32, binding: FileBinding, path: String?, completion: @escaping (Int32) -> Void)
     var reportURL: URL { get }
     var supportsTextSend: Bool { get }
     var supportsImageSend: Bool { get }
@@ -119,6 +123,9 @@ protocol SessionClient: AnyObject {
     func close()
 }
 extension SessionClient {
+    var supportsBackgroundReceive: Bool {false}
+    var onInboxEvent: ((SessionEvent) -> Void)? {get {nil} set {}}
+    func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {completion(5)}
     func localIdentity(completion: @escaping (String) -> Void) { completion("") }
     func setDisplayName(_ name: String, completion: @escaping (Int32) -> Void) { completion(5) }
     func refreshContacts(completion: @escaping (Int32) -> Void) { completion(5) }

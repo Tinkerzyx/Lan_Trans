@@ -133,6 +133,37 @@ struct OriginalFileMetadata: Decodable {
 
 // Same UI protocol, one serial owner of the original core; no MacSession network loop.
 final class SessionTransport: SessionClient {
+    var onInboxEvent: ((SessionEvent) -> Void)?
+#if LANTRANS_ORIGINAL_CORE_TEST
+    private var inboxEnabled=false
+    func testBackgroundReceive() {io.sync {inboxEnabled=true}}
+    var supportsBackgroundReceive:Bool {inboxEnabled}
+#else
+    var supportsBackgroundReceive:Bool {true}
+#endif
+    private var inboxTrustOffers:[UInt64:LT_ICPeerOffer]=[:]
+    private var declinedInboxTickets=Set<UInt64>()
+    private var inboxStates:[String:UInt32]=[:]
+    private func emitInbox(_ event:SessionEvent) {DispatchQueue.main.async { [weak self] in self?.onInboxEvent?(event)}}
+    func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {
+        io.async { [self] in
+            guard let h=handle,binding.generation==generation else {DispatchQueue.main.async {completion(5)};return}
+            var context=LT_ICFileContext();let identity=Array(binding.peer.utf8),bytes=Array((path ?? "").utf8)
+            var result=identity.withUnsafeBufferPointer {LT_ICInboxContext(h,binding.nativeGeneration,$0.baseAddress,UInt32($0.count),&context)}
+            if result==0 && context.context==binding.context {result=identity.withUnsafeBufferPointer {p in bytes.withUnsafeBufferPointer {v in LT_ICInboxCommand(h,&context,p.baseAddress,UInt32(p.count),operation,binding.transfer,v.baseAddress,UInt32(v.count))}}}else{result=5}
+            DispatchQueue.main.async {completion(result)}
+        }
+    }
+    private func backgroundTrust(_ offer:TrustOffer,accept:Bool) {
+        guard offer.generation==generation,let h=handle,let shown=offer.binding,let row=inboxTrustOffers[shown.ticket],shown==inboxBinding(row) else{return}
+        inboxTrustOffers.removeValue(forKey:shown.ticket)
+        guard accept else{declinedInboxTickets.insert(shown.ticket);return}
+        let p=Array(shown.peer.utf8),f=Array(shown.fingerprint.utf8)
+        let code=p.withUnsafeBufferPointer {p in f.withUnsafeBufferPointer {f in LT_ICConfirmPeer(h,p.baseAddress,UInt32(p.count),shown.ticket,f.baseAddress,UInt32(f.count))}}
+        if code != 0 {emitInbox(SessionEvent(generation:generation,kind:23,exitCode:code,text:"设备信任未建立，请重试。"))}
+    }
+    private func inboxBinding(_ row:LT_ICPeerOffer)->TrustBinding {var value=binding(row);value.background=true;return value}
+
     var supportsTextSend: Bool { true }
     var supportsImageSend: Bool { true }
     var supportsDirectorySend: Bool { true }
@@ -241,7 +272,15 @@ final class SessionTransport: SessionClient {
     func connectContact(_ contact: PresenceContact, completion: @escaping (UInt64, Int32) -> Void) {
         guard contact.online, contact.port != 0, contact.id.hasPrefix("LT3-"), contact.id.utf8.count == 68,
               contact.id.dropFirst(4).allSatisfy({ $0.isHexDigit }) else { completion(0, 1); return }
-        start(contact.address, selection: contact, completion: completion)
+        io.async { [self] in
+            if supportsBackgroundReceive,let h=handle {
+                _=LT_ICUnselectFiles(h)
+                var address=in_addr();guard inet_pton(AF_INET,contact.address,&address)==1 else {DispatchQueue.main.async {completion(0,1)};return}
+                target=withUnsafeBytes(of:address.s_addr) {Array($0)};selectedPresence=contact
+                peer="";ready=false;proposal=nil;publishedSource=nil;fileContext=nil;fileEvents.removeAll();fileOrder.removeAll();lastPrepareLog=[]
+                DispatchQueue.main.async {completion(self.generation,0)}
+            }else{start(contact.address,selection:contact,completion:completion)}
+        }
     }
     private func start(_ ip: String?, selection: PresenceContact?, completion: @escaping (UInt64, Int32) -> Void) {
         io.async { [self] in
@@ -278,7 +317,11 @@ final class SessionTransport: SessionClient {
             if result == 0 { result = name.withUnsafeBufferPointer { LT_ICSetProfile(handle, $0.baseAddress, UInt32($0.count)) } }
             if result == 0 { result = LT_ICSetVisible(handle, visible ? 1 : 0) }
             if result == 0 { result = LT_ICStart(handle) }
-            let gen = generation, code = result
+            if result == 0 && supportsBackgroundReceive {
+                result = LT_ICInboxStart(handle)
+                journal.record("prepare",["generation":generation,"state":result==0 ? 1:0,"result":UInt64(UInt32(bitPattern:result))])
+            }
+                        let gen = generation, code = result
             DispatchQueue.main.async { completion(gen, code) }
             guard result == 0 else { if let h = handle { LT_ICFree(h) }; handle = nil; return }
             proposal = nil; peer = ""; ready = false; previousContacts = []; lastPrepareLog = []
@@ -369,7 +412,8 @@ final class SessionTransport: SessionClient {
                 // Only the explicitly selected, validated key/endpoint is
                 // remembered. Native confirmation rechecks its exact ticket;
                 // Store still rejects an existing identity/key conflict.
-                trust(TrustOffer(generation: generation, fingerprint: fp, peer: peer, binding: binding(row)), accept: true)
+                if supportsBackgroundReceive && row.known==0 {emit(SessionEvent(trustBinding:binding(row),generation:generation,kind:3,text:fp))}
+                else {trust(TrustOffer(generation: generation, fingerprint: fp, peer: peer, binding: binding(row)), accept: true)}
                 break
             }
         }
@@ -384,7 +428,23 @@ final class SessionTransport: SessionClient {
             let text = String(decoding: bytes[Int(meta.code_length)..<end], as: UTF8.self)
             let sourcePeer = String(decoding: bytes[end..<Int(n)], as: UTF8.self)
             guard LT_ICPop2(h, meta.generation, meta.sequence) == 0 else { finish(reason: "core_event_failed", failed: true); return }
-            if code == "file_trace" {
+            if supportsBackgroundReceive && code=="file_event" {
+                var background=LT_ICFileContext();let identity=Array(sourcePeer.utf8)
+                let result=identity.withUnsafeBufferPointer {LT_ICInboxContext(h,meta.generation,$0.baseAddress,UInt32($0.count),&background)}
+                if result==0,var event=OriginalFileMetadata.event(text,generation:generation,nativeGeneration:meta.generation,peer:sourcePeer,expectedContext:background.context) {
+                    let key="\(sourcePeer):\(background.context):\(event.transfer)"
+                    if inboxStates[key] != event.fileState {journal.record("file_event",["generation":meta.generation,"context":background.context,"transfer":event.transfer,"state":UInt64(event.fileState),"error":UInt64(UInt32(bitPattern:event.exitCode)),"direction":UInt64(event.direction),"done":event.completed,"total":event.total]);if inboxStates.count>=100 {inboxStates.removeAll()};inboxStates[key]=event.fileState}
+                    event.kind=21;event.name=contacts.first(where:{$0.id==sourcePeer})?.name ?? "局域网设备";emitInbox(event);continue
+                }
+            }
+            if supportsBackgroundReceive && code=="inbox_trust_required" {
+                for i in 0..<32 {var row=LT_ICPeerOffer();if LT_ICPeerAt(h,UInt32(i),&row) != 0 {break}
+                    let id=withUnsafeBytes(of:row.peer) {String(decoding:$0,as:UTF8.self)}
+                    if id==text && inboxTrustOffers[row.ticket]==nil && !declinedInboxTickets.contains(row.ticket) {inboxTrustOffers[row.ticket]=row;let shown=inboxBinding(row);emitInbox(SessionEvent(trustBinding:shown,generation:generation,kind:20,text:shown.fingerprint,peerID:id,name:contacts.first(where:{$0.id==id})?.name ?? "局域网设备"))}
+                }
+            } else if supportsBackgroundReceive && code=="chat_authenticated",(sourcePeer != peer || !ready) {
+                incoming &+= 1;emitInbox(SessionEvent(generation:generation,kind:22,packet:incoming,text:text,peerID:sourcePeer,name:contacts.first(where:{$0.id==sourcePeer})?.name ?? "局域网设备"))
+            } else if code == "file_trace" {
                 if let data = text.data(using:.utf8), let trace = try? JSONDecoder().decode(NativeFileTrace.self,from:data),
                    trace.direction <= 1, trace.category < 15 || (101...108).contains(trace.category) || (201...203).contains(trace.category) {
                     explain(trace)
@@ -437,6 +497,7 @@ final class SessionTransport: SessionClient {
     func trust(_ gen: UInt64, accept: Bool) {}
     func trust(_ offer: TrustOffer, accept: Bool) {
         io.async { [self] in
+            if offer.binding?.background==true {backgroundTrust(offer,accept:accept);return}
             guard offer.generation == generation, let h = handle, let row = proposal, !ready,
                   let shown = offer.binding, shown == binding(row), shown.fingerprint == offer.fingerprint else { return }
             guard accept else { finish(reason: "trust_declined"); return }

@@ -236,11 +236,14 @@ struct PendingAttachment: Identifiable {
     private var quitCompletion: (() -> Void)?
     private var pendingRequests: [UInt64: String] = [:]
     private var fileSourceBinding: FileSourceBinding?
+    let inbox:BackgroundInbox
     private let client: SessionClient
-    init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService()) {
+    init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService(), inboxCache:URL?=nil) {
+        self.inbox=BackgroundInbox(client:client,cache:inboxCache)
         self.imageClient = images
         self.client = client
         client.onEvent = { [weak self] event in self?.apply(event) }
+        inbox.onNotice = { [weak self] title,text,file in self?.onNotice?(title,text,file) }
     }
     var draftBytes: Int { draft.utf8.count }
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
@@ -268,7 +271,11 @@ struct PendingAttachment: Identifiable {
     private func changeTarget(_ target: ConnectionTarget) {
         guard canSelectContact else { return }
         guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
-        if active { queuedTarget = target; disconnect(preservingTarget: true) }
+        if active,client.supportsBackgroundReceive,case .contact(let row)=target {
+            currentSelection=row;browsing=false;ready=false;contact=nil;messages.removeAll();files.removeAll();clearPreviews();fileSourceBinding=nil;fileSupported=false;pendingRequests.removeAll()
+            client.connectContact(row) { [weak self] gen,code in if code != 0 {self?.error="联系人连接未准备好"}else{self?.generation=gen} }
+        }
+        else if active { queuedTarget = target; disconnect(preservingTarget: true) }
         else { start(target) }
     }
     func connect() {
@@ -289,7 +296,7 @@ struct PendingAttachment: Identifiable {
         }
         let completion: (UInt64, Int32) -> Void = { [weak self] gen, result in
             guard let self, !self.closed else { return }
-            if result == 0 { self.generation = gen; if self.disconnecting { self.client.disconnect(gen) } }
+            if result == 0 { self.generation = gen;self.inbox.start(gen); if self.disconnecting { self.client.disconnect(gen) } }
             else { self.active = false; self.browsing = false; self.status = "连接未开始"; self.error = "无法启动局域网连接，请查看诊断详情。" }
         }
         switch target {
@@ -553,5 +560,139 @@ struct PendingAttachment: Identifiable {
         guard let completion = quitCompletion else { return }
         quitCompletion = nil; shutdown(); completion()
     }
-    func shutdown() { clearPreviews(); closed = true; active = false; ready = false; generation = 0; trustOffer = nil; outstandingTrust = nil; client.close() }
+    func shutdown() {
+        inbox.stop(); clearPreviews(); closed = true; active = false; ready = false; generation = 0; trustOffer = nil; outstandingTrust = nil; client.close() }
+}
+
+
+// Background receive state is owned by the application, never the selected chat.
+struct InboxAttachment: Identifiable {
+    var card: FileCard
+    let peerName: String
+    var savedURL: URL?
+    var preview: ImageThumbnail?
+    var note = ""
+    var id: String { "\(card.binding?.peer ?? ""):\(card.binding?.context ?? 0):\(card.id)" }
+}
+struct InboxMessage: Identifiable {
+    let id=UUID()
+    let peer: String
+    let name: String
+    let text: String
+}
+struct IncomingImagePolicy {
+    static let maxBytes: UInt64 = 50 * 1024 * 1024
+    static let budget: UInt64 = 256 * 1024 * 1024
+    static func allows(_ card: FileCard) -> Bool {
+        let name=card.name
+        return !card.outgoing && card.image && !card.directory && card.total>0 && card.total<=maxBytes &&
+            !name.isEmpty && name.utf8.count<=255 && !["/","\\",":"].contains(where:name.contains) &&
+            name != "." && name != ".." && !name.unicodeScalars.contains(where:CharacterSet.controlCharacters.contains) &&
+            ["png","jpg","jpeg","gif","bmp"].contains((name as NSString).pathExtension.lowercased())
+    }
+}
+@MainActor final class BackgroundInbox: ObservableObject {
+    @Published private(set) var attachments:[InboxAttachment]=[]
+    @Published private(set) var messages:[InboxMessage]=[]
+    @Published var trustOffer:TrustOffer?
+    @Published var error:String?
+    var onNotice:((String,String,Bool)->Void)?
+    private let client:SessionClient
+    private let images:ImagePreviewClient
+    private let cache:URL
+    private var generation:UInt64=0
+    private var trustQueue:[TrustOffer]=[]
+    private var cacheAttempts=Set<String>()
+    private var reserved:[String:UInt64]=[:]
+    init(client:SessionClient,images:ImagePreviewClient=ImagePreviewService(),cache:URL?=nil) {
+        self.client=client;self.images=images
+        self.cache=cache ?? FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("LanTrans/Images",isDirectory:true)
+        client.onInboxEvent = { [weak self] event in self?.apply(event) }
+    }
+    func start(_ gen:UInt64) {generation=gen}
+    func stop() {generation=0;trustOffer=nil;trustQueue.removeAll();images.cancelAll();reserved.removeAll()}
+    func confirm(_ offer:TrustOffer,accept:Bool) {
+        guard generation==offer.generation,trustOffer?.id==offer.id else{return}
+        trustOffer=nil;client.trust(offer,accept:accept)
+        if !trustQueue.isEmpty {trustOffer=trustQueue.removeFirst()}
+    }
+    func apply(_ event:SessionEvent) {
+        guard generation != 0,event.generation==generation else{return}
+        switch event.kind {
+        case 20:
+            guard let binding=event.trustBinding,binding.background,binding.peer==event.peerID else{return}
+            let offer=TrustOffer(generation:generation,fingerprint:event.text,peer:event.name,binding:binding)
+            guard trustOffer?.id != offer.id,!trustQueue.contains(where:{$0.id==offer.id}),trustQueue.count<8 else{return}
+            if trustOffer==nil {trustOffer=offer}else{trustQueue.append(offer)}
+        case 22:
+            onNotice?(event.name,event.text,false)
+            messages.append(InboxMessage(peer:event.peerID,name:event.name,text:event.text))
+            if messages.count>500 {messages.removeFirst()}
+        case 23: error=event.text
+        case 21:
+            guard let binding=event.fileBinding,binding.peer==event.peerID,binding.context != 0,event.direction==0 else{return}
+            var card=FileCard(id:event.transfer,generation:event.generation,name:event.text,total:event.total,completed:event.completed,state:event.fileState,outgoing:false,image:event.attribute & 0x01000000 != 0,directory:event.attribute & 255 == 2,failure:event.exitCode,binding:binding)
+            let key="\(binding.peer):\(binding.context):\(card.id)"
+            cacheAttempts=Set(attachments.map(\.id)).intersection(cacheAttempts)
+            let previousState=attachments.first(where:{$0.id==key})?.card.state
+            if let i=attachments.firstIndex(where:{$0.id==key}) {
+                guard attachments[i].card.binding==binding else{return}
+                card=attachments[i].card;card.state=event.fileState;card.completed=event.completed;card.failure=event.exitCode
+                attachments[i].card=card
+            }else{
+                // Never evict active transfers to make room for another offer.
+                if attachments.count>=100 {
+                    guard let i=attachments.firstIndex(where:{!$0.card.active}) else{return};attachments.remove(at:i)
+                }
+                attachments.append(InboxAttachment(card:card,peerName:event.name))
+            }
+            if card.state==2,IncomingImagePolicy.allows(card),!cacheAttempts.contains(key) {autoCache(key)}
+            if card.state>=4 {reserved[key]=nil}
+            if card.state>=4 && previousState != card.state {onNotice?(event.name,card.state==5 ? "文件已保存" : "传输未完成",true)}
+            if card.state==5,let i=attachments.firstIndex(where:{$0.id==key}),let url=attachments[i].savedURL,card.image,attachments[i].preview==nil {
+                images.request(url,expectedName:card.name) { [weak self] result in
+                    guard let self,self.generation==event.generation,let index=self.attachments.firstIndex(where:{$0.id==key}) else{return}
+                    switch result {case .success(let thumbnail):
+                        self.attachments[index].preview=thumbnail
+                        let keep=Set(self.attachments.filter {$0.preview != nil}.suffix(ImagePreviewService.cacheCount).map(\.id))
+                        for i in self.attachments.indices where !keep.contains(self.attachments[i].id) {self.attachments[i].preview=nil}
+                    case .failure(let failure):self.attachments[index].note=failure.message}
+                }
+            }
+        default:break
+        }
+    }
+    private func autoCache(_ key:String) {
+        guard let item=attachments.first(where:{$0.id==key}),IncomingImagePolicy.allows(item.card) else{return}
+        cacheAttempts.insert(key)
+        do {
+            try FileManager.default.createDirectory(at:cache,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            var used:UInt64=0,count=0
+            if let paths=FileManager.default.enumerator(at:cache,includingPropertiesForKeys:[.isRegularFileKey,.fileSizeKey],options:[]) {
+                for case let url as URL in paths {
+                    count+=1;if count>4096 {throw CocoaError(.fileReadTooLarge)}
+                    let values=try url.resourceValues(forKeys:[.isRegularFileKey,.fileSizeKey]);if values.isRegularFile==true {used+=UInt64(max(0,values.fileSize ?? 0))}
+                }
+            }
+            let pending=reserved.values.reduce(0,+)
+            guard used<=IncomingImagePolicy.budget,pending<=IncomingImagePolicy.budget-used,item.card.total<=IncomingImagePolicy.budget-used-pending else{throw CocoaError(.fileWriteOutOfSpace)}
+            let work=cache.appendingPathComponent(UUID().uuidString,isDirectory:true)
+            try FileManager.default.createDirectory(at:work,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
+            reserved[key]=item.card.total
+            save(item,to:work.appendingPathComponent(item.card.name))
+        }catch{if let i=attachments.firstIndex(where:{$0.id==key}) {attachments[i].note="自动缓存未开始，请手动选择保存位置。"}}
+    }
+    func save(_ item:InboxAttachment,to url:URL) {
+        guard item.card.state==2,let current=attachments.first(where:{$0.id==item.id}),current.card.state==2,current.card.binding==item.card.binding,let binding=item.card.binding else{return}
+        guard !FileManager.default.fileExists(atPath:url.path) else {error="目标已存在，请选择新位置。";return}
+        if let i=attachments.firstIndex(where:{$0.id==item.id}) {attachments[i].savedURL=url}
+        client.inboxFile(2,binding:binding,path:url.path) { [weak self] code in
+            guard let self,self.generation==binding.generation else{return}
+            if code != 0 {self.reserved[item.id]=nil;self.error="接收未开始，请检查对端是否在线后重试。"}
+        }
+    }
+    func cancel(_ item:InboxAttachment) {
+        guard let binding=item.card.binding,let current=attachments.first(where:{$0.id==item.id}),current.card.active else{return}
+        client.inboxFile(current.card.state==2 ? 4 : 3,binding:binding,path:nil) {_ in}
+    }
 }

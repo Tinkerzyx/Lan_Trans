@@ -2094,3 +2094,16 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 上传前检查发现main21d5f694eadb9a7359417fff27bfed40c53d40dc唯一CI47625680148：Windows success、Mac failure。失败在check-original-core-ui.sh独立adapter编译引用MacPreferences而未编入ChatModel。将MacPreferences定义原样移到所有adapter入口已有依赖SessionTransport.swift（Foundation），避免transport依赖UI模型；字段/默认值/JSON key/通知决策/校验均不变，不新增网络规则。不是声称旧CI通过。
 
 本地bash tools/check-original-core-ui.sh exit0 /tmp/ui042-icon-ui-check.log（含candidate构建+独立adapter smoke）；bash tools/check-original-core-window.sh exit0 /tmp/ui042-icon-window-check.log（含composer/attachment/menu-bar lifecycle）；ModelTests定向编译运行exit0 /tmp/ui042-icon-model-check.log（含24通知组合/配置持久化）；两构建脚本bash -n与git diff --check通过。图标纯打包定向验证，不重复全量网络/双端CI；版本仍0.4.2。不提交output草图/编译产物；根用户三份tests/files保持。新分支基于最新main，仅以上Mac增量，Windows审阅后集中整合；未自动合并/发行。
+
+
+### MAC-INBOX-01 后台接收候选（2026-12-14）
+
+用户复现Windows拖2420MB目录提示不支持；Mac未选联系人只有UDP、无文件公告。沿用户确认规则改后台可接收与一次设备信任；只图片消息按原Windows50MiB/256MiB规则自动缓存，普通文件/目录手动保存，无逐附件弹确认。详情docs/tasks/background-receive.md。分支codex/background-receive基于main776ee40fc68094dd7df98176ef0f4d482d419e26，root三份用户tests/files不动。
+
+改动复用原IP2验签/密钥/CTR/目录流和不覆盖保存；receive-only内部listener=-2不争抢发送listener，core InboxStart/Context/Command+UnselectFiles固定宽度/UTF8长度接口，目录内per-peer接收lane与UI独立。启动真实监听后公告，首次未知设备业务请求只保留有界报文并提示设备信任，已知Store pin重启自动激活。当前设备key变化仍按原Store冲突拒绝，未完成“换钥提示并显式重新信任”的产品入口；IP变化、多peer并发预算/停止/丢线及切换会话需要进一步定向/实机验证，不能将初版当全部完成。上线前还需审输出队列和资源预算，现仍沿128slots/4MiB总预算，最多2后台lane，容量不足不会放宽授权。
+
+最终本地：LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-final-background.log，原生库由同源码build-ipmsg-core预构建（日志/tmp/inbox-final-app.log），两进程同Store不选任何联系人、首次信任/重启不重复、图片缓存bytes、普通PNG后缀手动、Windows原目录流接收PASS；bash tools/check-original-core-window.sh exit0 /tmp/inbox-final-window.log；bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-final-app.log；strict codesign exit0，候选执行文件c3446f75352a6320946a725c7e707d47da71f60b5dd113e8b5912152dcd6b1be。LANTRANS_CRYPTO_PYTHON=... bash tools/check-original-core-integration.sh完整exit0 /tmp/inbox-original-integration.log，覆盖旧checked目录图片/聊天/slowdrain；最后之后仅后台日志/独立lease微调，最终新后台与窗口重跑通过，不谎称最后微调后完整又跑一次。
+
+过程失败保留：新测试临时目录未realpath导致Store拒绝，修正后启动PASS；目录测试oracle首用错误BODY key索引/目录root名称导致失败，改与原fixture相同后两轮PASS。窗口曾与native重编或源码编辑撞车触发input modified错误，最终源码冻结后串行重跑PASS；不将中断/失败当通过。
+
+候选尚未安装替换/Applications用户0.4.2、尚未实机Windows跨端验收或升版/合main/CI/发行。下一Windows先审候选完整SHA与规则，再按实机操作卡准备合成图片/小普通文件/嵌套目录；Mac继续补多peer、信任拒绝/换钥/IP变更、会话切换的边界验证，满足后才给用户正式换包。功能发布前用build/bump-version.ps1集中一次升版，不手改VERSION。Mac无pwsh，当前0.4.2仅开发候选。

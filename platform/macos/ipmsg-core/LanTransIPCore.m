@@ -106,6 +106,7 @@ int32_t LT_ICDirectoryHeaderRead(const uint8_t *bytes,uint32_t length,LT_ICDirec
 @property(assign) BOOL away;
 @property(strong) NSData *filePeer;
 @property(assign) BOOL filesChecked;
+@property(assign) BOOL inboxEnabled;
 @property(assign) uint64_t nextFileTransfer;
 #ifdef LANTRANS_IPCORE_TESTING
 @property(assign) BOOL testStartEnabled;
@@ -130,7 +131,7 @@ static __weak LTIPFacade *preparedOwner;
     if(!self.closed) ++self.generation;
     self.closed=YES;self.state=LT_IC_STATE_FAILED;self.boundPort=0;
     [self.runtime stopAndWait]; // No pump/receive work may race best-effort EXIT.
-    [self.chatLane stopFiles];self.filePeer=nil;self.filesChecked=NO; // Join file runner before original sockets/Store release.
+    [self.chatLane stopInbox];[self.chatLane stopFiles];self.filePeer=nil;self.filesChecked=NO; // Join file runner before original sockets/Store release.
     @try {[self.engine lt_sendGoodbyePackets:[self.chatLane goodbyePackets]];}
     @finally {[self.engine shutdownServer];} // fd closes only after EXIT attempt.
     [self.chatLane stop];self.engine.lt_chatLane=nil;self.chatLane=nil;
@@ -439,7 +440,7 @@ int32_t LT_ICFilesPrepare(LT_IPCore *core,uint64_t generation,const uint8_t *pee
   NSData *identity=[NSData dataWithBytes:peer length:length];
   // Directory stops/joins revoked workers before Facade closes the borrowed fd.
   if(h.filesChecked&&![h.chatLane fileContext:h.filePeer]){
-   if(h.engine.tcpSocket>=0)close(h.engine.tcpSocket);h.engine.tcpSocket=-1;h.filePeer=nil;h.filesChecked=NO;
+   if(!h.inboxEnabled){if(h.engine.tcpSocket>=0)close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}h.filePeer=nil;h.filesChecked=NO;
   }
   out->struct_size=sizeof(*out);out->generation=h.generation;out->error=LT_IC_NOT_READY;
   NSDictionary *caps=[h.chatLane fileCapabilities:identity];
@@ -447,16 +448,16 @@ int32_t LT_ICFilesPrepare(LT_IPCore *core,uint64_t generation,const uint8_t *pee
   out->ticket=[caps[@"ticket"]unsignedLongLongValue];out->revision=[caps[@"revision"]unsignedLongLongValue];
   NSDictionary *current=h.filesChecked&&[h.filePeer isEqual:identity]?[h.chatLane fileContext:identity]:nil;
   if(!current){
-   if(h.filePeer||h.engine.tcpSocket!=-1){out->state=2;out->error=LT_IC_BUSY;return LT_IC_OK;}
+   if(h.filePeer||(!h.inboxEnabled&&h.engine.tcpSocket!=-1)){out->state=2;out->error=LT_IC_BUSY;return LT_IC_OK;}
    uint16_t port=0;
 #ifdef LANTRANS_IPCORE_TESTING
    uint32_t address=htonl(INADDR_LOOPBACK);
 #else
    uint32_t address=htonl(INADDR_ANY);
 #endif
-   int32_t result=[h.engine lt_bindTCPAddress:address port:h.boundPort boundPort:&port];
+   int32_t result=h.inboxEnabled?LT_IC_OK:[h.engine lt_bindTCPAddress:address port:h.boundPort boundPort:&port];
    if(!result){result=[h.chatLane enableFilesChecked:identity ticket:out->ticket revision:out->revision udp:h.engine.udpSocket listener:h.engine.tcpSocket generation:h.generation];
-    if(result){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}
+    if(result){if(!h.inboxEnabled){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}}
     else {h.filePeer=identity;h.filesChecked=YES;current=[h.chatLane fileContext:identity];}}
    if(result){out->state=2;out->error=result;return LT_IC_OK;}
   }
@@ -709,3 +710,33 @@ int32_t LT_ICTestDelayedSubscription(LT_IPCore *core,uint32_t delay){
 }
 uint64_t LT_ICTestCompleted(void){return atomic_load(&completedTestCallbacks);}
 #endif
+
+int32_t LT_ICInboxStart(LT_IPCore *core){
+ if(!core)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||h.state!=LT_IC_STATE_RUNNING)return LT_IC_NOT_READY;if(h.inboxEnabled)return LT_IC_OK;
+  if(h.engine.tcpSocket!=-1||h.filePeer)return LT_IC_BUSY;
+#ifdef LANTRANS_IPCORE_TESTING
+  uint32_t address=htonl(INADDR_LOOPBACK);
+#else
+  uint32_t address=htonl(INADDR_ANY);
+#endif
+  uint16_t port=0;int32_t result=[h.engine lt_bindTCPAddress:address port:h.boundPort boundPort:&port];if(result)return result;
+  result=[h.chatLane startInboxUDP:h.engine.udpSocket generation:h.generation];
+  if(result){close(h.engine.tcpSocket);h.engine.tcpSocket=-1;}else h.inboxEnabled=YES;return result;
+ });
+}
+int32_t LT_ICInboxContext(LT_IPCore *core,uint64_t generation,const uint8_t *peer,uint32_t length,LT_ICFileContext *out){
+ if(out)memset(out,0,sizeof(*out));if(!core||!peer||length!=68||!out)return LT_IC_ARGUMENT;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||!h.inboxEnabled||generation!=h.generation)return LT_IC_NOT_READY;
+  NSDictionary *r=[h.chatLane inboxContext:[NSData dataWithBytes:peer length:length]];if(!r)return LT_IC_NOT_READY;
+  out->struct_size=sizeof(*out);out->state=1;out->generation=h.generation;out->context=[r[@"context"]unsignedLongLongValue];out->ticket=[r[@"ticket"]unsignedLongLongValue];out->revision=[r[@"revision"]unsignedLongLongValue];return LT_IC_OK;});
+}
+int32_t LT_ICInboxCommand(LT_IPCore *core,const LT_ICFileContext *expected,const uint8_t *peer,uint32_t length,uint32_t operation,uint64_t transfer,const uint8_t *path,uint32_t n){
+ if(!core||!expected||!peer||length!=68||operation<2||operation>4||!transfer||n>4096||(!path&&n)||(n&&memchr(path,0,n))||((operation==2)!=(n!=0)))return LT_IC_ARGUMENT;
+ LT_ICFileContext saved=*expected;if(saved.struct_size!=sizeof(saved)||saved.reserved||saved.state!=1||saved.error||!saved.context||!saved.ticket||!saved.revision)return LT_IC_NOT_READY;
+ return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||!h.inboxEnabled||saved.generation!=h.generation)return LT_IC_NOT_READY;
+  NSData *value=[NSData dataWithBytes:path length:n];if(n&&![[NSString alloc]initWithData:value encoding:NSUTF8StringEncoding])return LT_IC_ARGUMENT;
+  return [h.chatLane inboxCommand:operation transfer:transfer path:value peer:[NSData dataWithBytes:peer length:length] context:saved.context ticket:saved.ticket revision:saved.revision];});
+}
+
+int32_t LT_ICUnselectFiles(LT_IPCore *core){if(!core)return LT_IC_ARGUMENT;return run(^int32_t{LTIPFacade *h=owner(core);if(h.closed||!h.inboxEnabled)return LT_IC_NOT_READY;[h.chatLane stopFiles];h.filePeer=nil;h.filesChecked=NO;return LT_IC_OK;});}

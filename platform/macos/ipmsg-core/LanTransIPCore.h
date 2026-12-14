@@ -195,6 +195,14 @@ typedef struct LT_ICEvent2 {
 int32_t LT_ICRead2(LT_IPCore *,LT_ICEvent2 *,uint8_t *,uint32_t,uint32_t *);
 int32_t LT_ICPop2(LT_IPCore *,uint64_t generation,uint64_t sequence);
 
+/* Background receive service; identity/key validation and explicit device trust
+   precede decrypted business delivery. Inbox commands cannot initiate sends. */
+int32_t LT_ICUnselectFiles(LT_IPCore *);
+int32_t LT_ICInboxStart(LT_IPCore *);
+int32_t LT_ICInboxContext(LT_IPCore *,uint64_t,const uint8_t *,uint32_t,LT_ICFileContext *);
+int32_t LT_ICInboxCommand(LT_IPCore *,const LT_ICFileContext *,const uint8_t *,uint32_t,uint32_t,uint64_t,const uint8_t *,uint32_t);
+
+
 #ifdef __cplusplus
 }
 #endif

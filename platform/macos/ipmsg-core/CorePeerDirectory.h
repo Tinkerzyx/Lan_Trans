@@ -25,6 +25,10 @@
 - (int32_t)enableFilesChecked:(NSData *)peer ticket:(uint64_t)ticket revision:(uint64_t)revision udp:(int)udp listener:(int)listener generation:(uint64_t)generation;
 - (NSDictionary *)fileContext:(NSData *)peer;
 - (int32_t)fileCommandChecked:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path peer:(NSData *)peer ticket:(uint64_t)ticket revision:(uint64_t)revision context:(uint64_t)context;
+- (int32_t)startInboxUDP:(int)udp generation:(uint64_t)generation;
+- (NSDictionary *)inboxContext:(NSData *)peer;
+- (int32_t)inboxCommand:(uint32_t)operation transfer:(uint64_t)transfer path:(NSData *)path peer:(NSData *)peer context:(uint64_t)context ticket:(uint64_t)ticket revision:(uint64_t)revision;
+- (void)stopInbox;
 - (void)stopFiles;
 - (void)stop;
 @end
