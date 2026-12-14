@@ -1,0 +1,51 @@
+[
+  {
+    "source_branch": "codex/review-pr141-source-links",
+    "source_sha": "5c03116a2df7fc2f9810e36803a6012fae6a99bc",
+    "source_path": "docs/handoff.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/review-pr141-source-links--handoff.md",
+    "kind": "unique-handoff-excerpt"
+  },
+  {
+    "source_branch": "codex/review-pr141-source-links",
+    "source_sha": "5c03116a2df7fc2f9810e36803a6012fae6a99bc",
+    "source_path": "docs/reviews/pr141-mac-source-links-review.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/review-pr141-source-links--pr141-mac-source-links-review.md",
+    "kind": "complete-document"
+  },
+  {
+    "source_branch": "codex/task143-r4-metadata-replay",
+    "source_sha": "c916e9c50e5ee71a237d858c63a0b139f30cbbb0",
+    "source_path": "docs/handoff.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/task143-r4-metadata-replay--handoff.md",
+    "kind": "unique-handoff-excerpt"
+  },
+  {
+    "source_branch": "codex/task-013c2b-windows-report",
+    "source_sha": "ed54b165bc3a512aec5c6d97cd457aa36cb1f896",
+    "source_path": "docs/reviews/task-013c2b-windows-prepare.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/task-013c2b-windows-report--task-013c2b-windows-prepare.md",
+    "kind": "complete-document"
+  },
+  {
+    "source_branch": "codex/task-013e2b4e-windows-receipt",
+    "source_sha": "bc588ac9527c73879069b0d8b005c0139b141983",
+    "source_path": "docs/reviews/task-013e2b4e-windows-receipt.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/task-013e2b4e-windows-receipt--task-013e2b4e-windows-receipt.md",
+    "kind": "complete-document"
+  },
+  {
+    "source_branch": "codex/task-013f3-d8w-dispatch",
+    "source_sha": "92e01ead97f6e21edd1b55d93aba04cc7d5f332d",
+    "source_path": "docs/handoff.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/task-013f3-d8w-dispatch--handoff.md",
+    "kind": "unique-handoff-excerpt"
+  },
+  {
+    "source_branch": "codex/task-013f3-d8w-dispatch",
+    "source_sha": "92e01ead97f6e21edd1b55d93aba04cc7d5f332d",
+    "source_path": "docs/tasks/task-013f3-d8w.md",
+    "archive_path": "docs/archive/2026-12-15-branch-cleanup/task-013f3-d8w-dispatch--task-013f3-d8w.md",
+    "kind": "complete-document"
+  }
+]
