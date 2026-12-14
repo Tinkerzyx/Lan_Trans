@@ -28,3 +28,14 @@ P2修正：InboxMessage保存Date，FileCard更新保留初始Date；所有来�
 
 
 R3：父窗口恢复唯一可关闭后台错误提示，默认目录保存失败可“选择其他位置”；不覆盖、命令失败与重试、信任错误模型测试。相同Date排序新增全局到达序号及ID断言。真实合成回环新增state3正文在途切换联系人后继续exact保存（同generation）及拒绝/换key不交付负例。换key自动恢复或显式重新信任入口、多peer完整正文/IP变更及实机仍未完成，详handoff。
+
+
+## R4 稳定身份与端点迁移
+
+信任主键为现有LT3设备身份+Store pin；名称、IPv4/端口仅为可变资料和连接端点。源端点变化先撤销旧context/停止旧lane/丢弃旧ticket，随后对新端点重新交换并校验原pin，不凭同名自动认人，也不以MAC替代密钥。旧端点报文不能激活新通道。
+
+新增BackgroundConcurrent两个独立key/身份的真实签名加密对端，TCP各发送1byte并同时hold，Swift观察两个state3后共同放行，两个body落盘核exact bytes；同runtime不选联系人迁移其中peer的UDP/TCP端口，用原pin重认证，不弹新信任，随后第三个文件保存并核bytes，Stop清理。受macOS默认loopback仅绑定127.0.0.1限制，该socket试验为端口变更，不冒称真实IPv4变化；独立PresenceTests从127.0.0.1注入到127.0.0.2原生产routePacket路径，验证旧context/ticket撤销、旧源不能复活、同pin新ticket/context建立。实际跨网卡换IP交由真机操作卡。
+
+换钥仍保留拒绝不自动替换pin；显式换钥重新信任入口另行处理，不将其写成已完成。普通改名/换IP不应触发该入口。
+
+R4最终验证：原生完整check-ipmsg-core、后台四进程负正例+双peer真实正文/端口迁移全部exit0；candidate构建/strict签名通过，exe SHA256 61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。来自其他端点的EXIT不撤销现有通道。详细命令、失败修正与未测边界见handoff的R4段。下一Windows复审本轮native改动；换钥显式重新信任入口和最终实体测试仍待完成，不安装/合并/云端CI。

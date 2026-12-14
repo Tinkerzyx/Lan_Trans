@@ -113,6 +113,22 @@ int main(){@autoreleasepool {
  [capDirectory stopInbox];clear(capDirectory);assert(![capDirectory inboxContext:capPeer]);
  assert(![capDirectory startInboxUDP:capUDP.fd generation:1]);clear(capDirectory);
  assert([capDirectory inboxLane:capPeer]&&[capDirectory inboxLane:secondPeer]);
+ // Inject IPv4 source migration through the production routing entry. No
+ // secondary loopback alias is configured and no packet is sent to 127.0.0.2.
+ NSDictionary *oldInbox=[capDirectory inboxContext:capPeer];assert(oldInbox);
+ uint64_t oldContext=[oldInbox[@"context"]unsignedLongLongValue];
+ const uint32_t movedIP=htonl(0x7f000002);
+ assert([capDirectory routePacket:packet(0x03e40001,"renamed same device") address:movedIP port:43999]);
+ assert(![capDirectory inboxContext:capPeer]);
+ assert([capDirectory inboxCommand:4 transfer:1 path:[NSData data] peer:capPeer context:oldContext ticket:[oldInbox[@"ticket"]unsignedLongLongValue] revision:[oldInbox[@"revision"]unsignedLongLongValue]]==LT_IC_NOT_READY);
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:capIP port:43999]);
+ assert(![capDirectory inboxContext:capPeer]); // Old source must not reactivate.
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:movedIP port:43999]);
+ NSDictionary *movedOffer=nil;for(NSDictionary *r in [capDirectory snapshots])if([r[@"peer"]isEqual:capPeer])movedOffer=r;
+ assert(movedOffer&&[movedOffer[@"known"]unsignedIntValue]==1&&[movedOffer[@"ticket"]unsignedLongLongValue]!=capTicket);
+ assert(![capDirectory confirmPeer:capPeer ticket:[movedOffer[@"ticket"]unsignedLongLongValue] fingerprint:movedOffer[@"fingerprint"]]);clear(capDirectory);
+ assert([capDirectory inboxLane:capPeer]);assert([[capDirectory inboxContext:capPeer][@"context"]unsignedLongLongValue]!=oldContext);
+ puts("PASS injected IPv4 migration revokes old context/ticket, rejects old source, preserves same-key pin and prepares new context; no name-based trust");
  [capDirectory stopFiles];[capDirectory stopInbox];clear(capDirectory);
  // Remove second synthetic contact so original queue-pressure assertions below
  // retain their two-announcement transition fixture.

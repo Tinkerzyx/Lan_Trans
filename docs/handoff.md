@@ -2127,3 +2127,17 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 bash tools/check-original-core-window.sh exit0 /tmp/inbox-r3-window.log；window-render --inbox-error --light exit0 /tmp/inbox-r3-error-render.log，实际view_image检查build/ipmsg-core/inbox-error.png，顶部唯一橙色“目标已存在，请选择新位置”+关闭按钮可见；bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-r3-app.log；strict codesign PASS；exeSHA256 c8832c8e6ac6586a34cfca0b1be3b5db0894138dd06cec7b98d47de4948b28d4。未重跑无关native/网络全量CI，root用户三dirty未动。
 
 剩余明确NOT_RUN：两个peer并发完整正文/压力、peer IP变化与缓存/通道撤销恢复、换钥显式重新信任入口、最终实机Windows与Mac操作卡。R2测试只证通道共存不能替代双peer完整正文。本轮不换用户app、merge、升版或发行。下一Windows复审新P2/同Date tie修正和新验证，Mac再补未完边界后才给真机候选。
+
+
+### MAC-INBOX-01 R4 设备端点恢复与双peer正文（2026-12-14）
+
+已拉取Windows三轮review6330197985，接受范围为6980ee98876e90a5e23a374d746b0f6b0f60c3f4的静态修正，不等于最终实机验收。沿用户本轮意见，继续使用现有LT3稳定设备标识+Store pin，不按名称/IP/MAC授予信任。修复已认证peer换端点后旧lane一直占用记录、持续BUSY而无法恢复：撤销旧文件/聊天lane、待授权包、旧ticket与旧发现端点，接收新发现后用原pin重新认证。来自其他端点的EXIT不撤销当前设备。wire、Store pin及加密格式不变；新发现仅能撤销旧授权，不给新端点业务授权。
+
+最终实际命令与结果：
+- bash tools/check-ipmsg-core.sh exit0，/tmp/inbox-r4-native-final.log。含旧C/Swift ABI、预算/租约、原目录流/sink、实际Windows向量、新IPv4注入迁移回归。新源127.0.0.2经过生产routePacket，旧context命令拒绝/旧源key回答拒绝/同pin新ticket与context成功；未配置IP alias或谎称真实换IP套接字。
+- LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0，/tmp/inbox-r4-background-final.log。旧四进程测试（首次/同Store重启/拒绝/换key拒绝）全部通过；新增两个独立身份/RSA对端，在真实TCP均发1byte后hold，Swift确认两张state3卡后共同继续正文，两个图片落盘exact bytes。同runtime无选择联系人，其中一个peer换UDP/TCP端口，保持key/身份，未弹新信任，普通文件手动保存exact bytes，Stop正常完成。此为真实端口变化，非真实IPv4变化。
+- bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/inbox-r4-app-final.log；codesign --verify --deep --strict build/macos-original-core-app/LanTrans.app exit0。执行文件SHA256=61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。Python py_compile、bash -n、git diff --check均通过。UI/模型未改，本轮不重复R3窗口测试；未运行Windows本地基线或云端CI。
+
+过程失败保留：最初完整原生回归停在旧DiscoveryPump Capability snapshot断言，该用例假设端点变化后保留旧授权；现按新行为核旧snapshot NOT_READY、旧key源拒绝、新发现/同pin新ticket后恢复。调整测试没有放宽产品授权。最初真实socket实验绑定127.0.0.2得到errno49，最终改真实端口迁移，并另以生产路由注入覆盖IPv4，不把初次失败称PASS。最终又全跑原生与后台套件成功。
+
+候选保持0.4.2，不覆盖/Applications、不合main/CI/发行，根目录三份用户tests/files不动。下一owner Windows审阅端：复审R4完整SHA的native端点撤销/恢复、旧源/错EXIT检查和新测试，反馈至PR157和Issue158；接收后Mac继续完成换key显式重新信任产品入口及定向验证，再给双方同版本实机卡。实际跨网卡IP变化、最终实体Windows/Mac图片/普通文件/嵌套目录和物理UI仍NOT_RUN；并发测试证明两份有限合成正文，不声称大目录/长时压力或迁移中断续传通过。当前用户无需重发大目录。

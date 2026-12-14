@@ -285,7 +285,15 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
             NSData *peer=[NSData dataWithBytes:event.token length:68];
             if(!memcmp(event.token,LT_ICProvidersIdentity(self->_providers),68))return LT_IC_OK;
             NSData *ip=addressBytes(source);NSDictionary *active=self->_records[peer];
-            if(active[@"lane"] && (![active[@"address"]isEqual:ip]||[active[@"port"]unsignedIntValue]!=source.port)){[self updateCapabilities:peer crypto:@0 reason:@"file_context_endpoint_changed"];[self report:@"peer_endpoint_changed" text:@""];return LT_IC_BUSY;}
+            if(active[@"lane"] && (![active[@"address"]isEqual:ip]||[active[@"port"]unsignedIntValue]!=source.port)){
+                if(mode==2)return LT_IC_NOT_READY; // An EXIT from another endpoint cannot retire the current device.
+                // Presence can revoke an old endpoint but cannot authorize a new
+                // one. Discard old lanes/ticket and recheck the persisted key at
+                // the new endpoint before any business packet is admitted.
+                [self updateCapabilities:peer crypto:nil reason:@"file_context_endpoint_changed"];
+                [active[@"lane"] stop];[self->_records removeObjectForKey:peer];[self->_order removeObject:peer];[self->_discovered removeObjectForKey:peer];
+                [self report:@"peer_endpoint_changed" text:@""];
+            }
             if(mode==2){
                 if(LT_DReceive(self->_presence,&event,[self clock])==LT_D_OK){[self updateCapabilities:peer crypto:nil reason:@"file_context_peer_exit"];self->_presenceDirty=YES;[self noticePresence];
                     [self->_discovered removeObjectForKey:peer];if(!active[@"lane"]){[self->_records removeObjectForKey:peer];[self->_order removeObject:peer];}}

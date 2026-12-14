@@ -128,8 +128,13 @@ int main(){@autoreleasepool{
  remote.send(v1(peerToken,0x03e40003,"Synthetic full file peer"),macPort);fullCaps=waitCapabilities(0x41d00004,31,31);
  remote.send(v1(peerToken,0x03e40002,""),macPort);auto exited=waitCapabilities(0x41d00004,2,0);check(exited.revision>fullCaps.revision,"Source EXIT invalidates online observation revision");
  remote.send(v1(peerToken,0x03e40001,"Synthetic full file peer"),macPort);fullCaps=waitCapabilities(0x41d00004,31,31);
- badSource.send(v1(peerToken,0x03e40003,"Moved endpoint"),macPort);event(core,"peer_endpoint_changed");auto moved=waitCapabilities(0,24,0);check(moved.revision>fullCaps.revision,"Endpoint replacement clears old crypto capability binding");
- remote.send(v1(peerToken,0x73,completeAnswer),macPort);waitCapabilities(0x41d00004,31,31);
+ badSource.send(v1(peerToken,0x03e40002,""),macPort);usleep(20000);check(capabilities().ticket==offer.ticket,"Wrong-endpoint EXIT preserves active ticket");
+ badSource.send(v1(peerToken,0x03e40003,"Moved endpoint"),macPort);event(core,"peer_endpoint_changed");LT_ICPeerFileCapabilities moved{};
+ check(LT_ICGetPeerFileCapabilities(core,capabilityState.generation,span(peerToken),68,&moved)==LT_IC_NOT_READY&&!moved.ticket,"Endpoint replacement removes stale capability authorization");
+ remote.send(v1(peerToken,0x73,completeAnswer),macPort);event(core,"key_without_discovery");
+ remote.send(v1(peerToken,0x03e40001,"Restored endpoint"),macPort);remote.send(v1(peerToken,0x73,completeAnswer),macPort);event(core,"peer_offer_ready");
+ auto previousTicket=offer.ticket;check(!LT_ICPeerAt(core,0,&offer)&&offer.known&&offer.ticket!=previousTicket&&offer.port==remote.port,"Same persistent pin yields a fresh endpoint-bound ticket");
+ check(!LT_ICConfirmPeer(core,offer.peer,68,offer.ticket,offer.fingerprint,64),"Reauthenticate recovered endpoint against existing pin");waitCapabilities(0x41d00004,31,31);
  std::cout<<"PASS native host/crypto capability observations, real reference65920006, confirmed ticket/endpoint/revision, downgrade/malformed/source/EXIT revocation; not local file readiness\n";
  // Native checked readiness: actual original TCP bind, then atomic actor checks.
  LT_ICFileContext context{};auto prepare=[&](){check(!LT_ICFilesPrepare(core,capabilityState.generation,span(peerToken),68,&context),"Prepare checked file context");};
