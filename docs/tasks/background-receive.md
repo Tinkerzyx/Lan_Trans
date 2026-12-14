@@ -25,3 +25,6 @@
 review6329711991的P1修正：room普通slots仍按60000bytes，lane通过独立参数按64项/1MiB预留；2 inbox+1 outgoing共192项/3MiB，后台启用总320项/4MiB，未启用仍128项，公告转换预算包含inbox。旧provider单租约也是共存阻塞，目录专用shared pinned lease最多3个且引用计数释放，旧exclusive入口合同保持。新增原目录同runtime两peer/两inbox/发送通道双顺序/重新prepare/Stop释放自动断言。该测试为生产通道创建/停止，不虚构两个peer正文都完成的吞吐矩阵。
 
 P2修正：InboxMessage保存Date，FileCard更新保留初始Date；所有来源（所选普通文字/文件、后台文字/附件）用ConversationEntry按时间稳定排序，同peer过滤后逐条呈现，不再分组置顶；后台文字/附件显示底部状态·时间，移除顶部重复发送人。新增F1→T2→F3→发文字→收文字交错排序、peer过滤与终态date保留断言。窗口离线渲染检查不等同真实屏幕交互验收。
+
+
+R3：父窗口恢复唯一可关闭后台错误提示，默认目录保存失败可“选择其他位置”；不覆盖、命令失败与重试、信任错误模型测试。相同Date排序新增全局到达序号及ID断言。真实合成回环新增state3正文在途切换联系人后继续exact保存（同generation）及拒绝/换key不交付负例。换key自动恢复或显式重新信任入口、多peer完整正文/IP变更及实机仍未完成，详handoff。

@@ -6,14 +6,15 @@ from ChatPeerTests import Harness,LOCAL,REMOTE,open_envelope,parse,Cipher,algori
 from OriginalCoreFileOracle import FileOracle
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-def run(binary,root,key,repeat):
+def run(binary,root,key,repeat,negative=None):
  peer=Harness.__new__(Harness);peer.key=key;peer.public=None
  peer.sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);peer.sock.bind(('127.0.0.1',0));peer.sock.settimeout(.04)
  with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as s:s.bind(('127.0.0.1',0));bind=s.getsockname()[1]
  peer.target=('127.0.0.1',bind)
  oracle=FileOracle(peer,root);oracle.stage=0;oracle.names=['auto.png'];oracle.attribute=b'1000001';oracle.payload=(root/'images/source.png').read_bytes()
- args=[binary,'--root',str(root),'--test-store',str(root.parent/'keys'),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])]
+ args=[binary,'--root',str(root),'--test-store',str(root.parent/('keys-reject' if negative=='reject' else 'keys')),'--test-bind',str(bind),'--test-target',str(peer.sock.getsockname()[1])]
  if repeat:args+=['--repeat']
+ if negative:args+=['--'+negative]
  p=subprocess.Popen(args,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
  phase=0;wire=None;last=0;end=time.monotonic()+80;advertised=False;requests=0
  try:
@@ -56,10 +57,17 @@ def run(binary,root,key,repeat):
     body=fields[b'BODY'].split(b':');assert int(body[0],16)==0x993300+phase
     session=bytes.fromhex(body[3 if phase==2 else 4].decode());packet=int(fields[b'PKT'],16)
     encoder=Cipher(algorithms.AES(session),modes.CTR(str(packet).encode().ljust(16,b'\0'))).encryptor()
-    connection.sendall(encoder.update(oracle.payload)+encoder.finalize())
+    encrypted=encoder.update(oracle.payload)+encoder.finalize()
+    if phase==1:
+     connection.sendall(encrypted[:1])
+     deadline=time.monotonic()+8
+     while not (root/'switched-during-receive').exists() and time.monotonic()<deadline:time.sleep(.01)
+     assert (root/'switched-during-receive').exists(),'conversation switch during in-flight receive did not finish'
+     connection.sendall(encrypted[1:])
+    else:connection.sendall(encrypted)
     wire=None
   if p.poll() is None:p.kill();raise AssertionError('background fixture deadline')
-  output=p.communicate(timeout=3)[0].decode();print(output);assert p.returncode==0 and requests==3 and advertised,output
+  output=p.communicate(timeout=3)[0].decode();print(output);assert p.returncode==0 and requests==(0 if negative else 3) and advertised,output
  finally:
   if p.poll() is None:p.kill();p.wait()
   oracle.close();peer.sock.close()
@@ -70,4 +78,8 @@ def main(binary):
   for i in range(2):
    work=root/str(i);work.mkdir();subprocess.run(['build/ipmsg-core/make-images',str(work/'images')],check=True)
    run(binary,work,key,i==1)
+  for negative in ['reject','changed-key']:
+   work=root/negative;work.mkdir();subprocess.run(['build/ipmsg-core/make-images',str(work/'images')],check=True)
+   changed=rsa.generate_private_key(public_exponent=65537,key_size=2048)
+   run(binary,work,changed,False,negative)
 if __name__=='__main__':main(sys.argv[1])

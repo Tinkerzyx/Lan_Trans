@@ -12,6 +12,17 @@ import Foundation
   let client=SessionTransport();client.testBackgroundReceive();client.testAutomaticTrust(true)
   let model=ChatModel(client:client,inboxCache:root.appendingPathComponent(repeatRun ? "cache2" : "cache1"))
   model.startDiscovery();spin({model.generation>0 || !model.active},"startup callback"); print("START",model.active,model.generation,model.error ?? "none"); fflush(stdout); precondition(model.active && model.generation>0)
+  if args.contains("--reject") || args.contains("--changed-key") {
+   if args.contains("--reject") {
+    spin({model.inbox.trustOffer != nil},"fresh inbound consent to decline")
+    model.inbox.confirm(model.inbox.trustOffer!,accept:false)
+   }
+   let end=Date().addingTimeInterval(2)
+   while Date()<end {RunLoop.current.run(until:Date().addingTimeInterval(0.01));precondition(model.inbox.trustOffer==nil && model.inbox.attachments.isEmpty && model.inbox.messages.isEmpty)}
+   var stopped=false;model.prepareToQuit {stopped=true};spin({stopped},"negative inbox quit")
+   print("PASS rejected/changed-key inbound has no repeated consent, plaintext delivery or file save")
+   return
+  }
   if !repeatRun {
    spin({model.inbox.trustOffer != nil},"first inbound consent without selecting any contact")
    precondition(model.contact==nil && !model.ready && model.inbox.attachments.isEmpty)
@@ -33,7 +44,14 @@ import Foundation
   precondition(model.inbox.attachments.first {$0.id==ordinary.id}!.card.state==2)
   try! Data().write(to:root.appendingPathComponent("manual-authorized"))
   model.inbox.save(ordinary,to:root.appendingPathComponent("ordinary-saved.png"))
-  spin({model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==5},"manual save")
+  spin({model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==3},"background receiving before conversation selection")
+  let runtime=model.generation
+  guard let sender=model.discoveredContacts.first(where:{$0.online}) else {fatalError("sender absent")}
+  model.selectContact(sender)
+  spin({model.ready},"select conversation while background TCP body is held")
+  precondition(model.generation==runtime && model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==3)
+  try! Data().write(to:root.appendingPathComponent("switched-during-receive"))
+  spin({model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==5},"manual save after switching conversation")
   precondition(try! Data(contentsOf:root.appendingPathComponent("ordinary-saved.png")) == Data("ordinary-file".utf8))
   try! Data().write(to:root.appendingPathComponent("ordinary-done"))
   spin({model.inbox.attachments.contains {$0.card.directory && $0.card.state==2}},"directory offered")
@@ -42,7 +60,7 @@ import Foundation
   try! Data().write(to:root.appendingPathComponent("directory-authorized"))
   model.inbox.save(directory,to:root.appendingPathComponent("tree"))
   spin({model.inbox.attachments.first {$0.id==directory.id}?.card.state==5},"manual directory save",seconds:30)
-  precondition(model.inbox.trustOffer==nil && model.contact==nil)
+  precondition(model.inbox.trustOffer==nil)
   let generation=model.generation
   guard let row=model.discoveredContacts.first(where:{$0.online}) else {fatalError("sender absent")}
   model.selectContact(row)

@@ -1,5 +1,8 @@
 import Foundation
 final class FakeClient: SessionClient {
+ var inboxResult:Int32=0
+ var inboxCalls=0
+ func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {inboxCalls+=1;completion(inboxResult)}
  var onEvent: ((SessionEvent) -> Void)?
  let reportURL = URL(fileURLWithPath: "/synthetic-report")
  var completion: ((UInt64, Int32) -> Void)?
@@ -23,6 +26,28 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  let inboxClient=FakeClient(),background=BackgroundInbox(client:FakeClient())
+  _=background
+  let inboxModel=BackgroundInbox(client:inboxClient)
+  inboxModel.start(1)
+  let inboxBinding=FileBinding(generation:1,nativeGeneration:1,peer:"peer",transfer:1,context:1)
+  inboxModel.apply(SessionEvent(fileBinding:inboxBinding,generation:1,kind:21,text:"ordinary.bin",peerID:"peer",transfer:1,total:1,fileState:2))
+  let pending=inboxModel.attachments[0]
+  let temporary=FileManager.default.temporaryDirectory.appendingPathComponent("inbox-error-"+UUID().uuidString)
+  try! Data("original".utf8).write(to:temporary)
+  defer {try? FileManager.default.removeItem(at:temporary)}
+  inboxModel.save(pending,to:temporary)
+  precondition(inboxModel.error?.contains("目标已存在")==true && inboxClient.inboxCalls==0)
+  precondition(try! Data(contentsOf:temporary)==Data("original".utf8))
+  inboxClient.inboxResult=5
+  let fresh=temporary.appendingPathExtension("new")
+  inboxModel.save(pending,to:fresh)
+  precondition(inboxModel.error?.contains("接收未开始")==true && inboxClient.inboxCalls==1 && inboxModel.attachments[0].savedURL==nil)
+  inboxClient.inboxResult=0;inboxModel.save(pending,to:fresh)
+  precondition(inboxModel.error==nil && inboxClient.inboxCalls==2 && inboxModel.attachments[0].savedURL==fresh)
+  inboxModel.apply(SessionEvent(generation:1,kind:23,text:"设备信任未建立，请重试。"))
+  precondition(inboxModel.error?.contains("信任未建立")==true)
+  print("PASS inbox errors: no-overwrite visible error, failed command clears target, retry clears error, trust failure published")
   let timelinePeer="timeline-peer"
   let f1=FileCard(id:901,generation:1,name:"first",total:1,completed:0,state:2,outgoing:false,failure:0,binding:FileBinding(generation:1,nativeGeneration:1,peer:timelinePeer,transfer:901,context:1))
   let t2=InboxMessage(peer:timelinePeer,name:"peer",text:"second")
@@ -31,6 +56,7 @@ final class FakeClient: SessionClient {
   let t5=InboxMessage(peer:timelinePeer,name:"peer",text:"fifth")
   let timeline=ConversationEntry.ordered(messages:[outgoing],files:[],inboxMessages:[t2,t5],inboxFiles:[InboxAttachment(card:f1,peerName:"peer"),InboxAttachment(card:f3,peerName:"peer")],peer:timelinePeer)
   precondition(timeline.count==5 && timeline.map(\.date)==[f1.date,t2.date,f3.date,outgoing.date,t5.date])
+  precondition(timeline.map(\.id)==[ConversationEntry.inboxFile(InboxAttachment(card:f1,peerName:"peer")).id,ConversationEntry.inboxMessage(t2).id,ConversationEntry.inboxFile(InboxAttachment(card:f3,peerName:"peer")).id,ConversationEntry.message(outgoing).id,ConversationEntry.inboxMessage(t5).id])
   precondition(ConversationEntry.ordered(messages:[],files:[],inboxMessages:[t2],inboxFiles:[],peer:"other").isEmpty)
   var updated=f1;updated.state=5;updated.completed=1;precondition(updated.date==f1.date)
   print("PASS chronological F1/T2/F3 before selection + outgoing/T5 interleave, peer filter and card date retention")

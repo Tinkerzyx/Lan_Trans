@@ -3,8 +3,14 @@ import Combine
 import CoreGraphics
 
 
+private enum ConversationClock {
+    static let lock=NSLock()
+    static var value:UInt64=0
+    static func next()->UInt64 {lock.lock();defer {lock.unlock()};value+=1;return value}
+}
 struct Contact: Identifiable { let id: String; var name: String }
 struct ChatMessage: Identifiable {
+    let arrival=ConversationClock.next()
     let id: String
     let generation: UInt64
     let packet: UInt32
@@ -14,6 +20,7 @@ struct ChatMessage: Identifiable {
     var delivery: String
 }
 struct FileCard: Identifiable {
+    let arrival=ConversationClock.next()
     let id: UInt64
     let generation: UInt64
     var name: String
@@ -575,6 +582,7 @@ struct InboxAttachment: Identifiable {
     var id: String { "\(card.binding?.peer ?? ""):\(card.binding?.context ?? 0):\(card.id)" }
 }
 struct InboxMessage: Identifiable {
+    let arrival=ConversationClock.next()
     let id=UUID()
     let date=Date()
     let peer: String
@@ -686,10 +694,11 @@ struct IncomingImagePolicy {
     func save(_ item:InboxAttachment,to url:URL) {
         guard item.card.state==2,let current=attachments.first(where:{$0.id==item.id}),current.card.state==2,current.card.binding==item.card.binding,let binding=item.card.binding else{return}
         guard !FileManager.default.fileExists(atPath:url.path) else {error="目标已存在，请选择新位置。";return}
+        error=nil
         if let i=attachments.firstIndex(where:{$0.id==item.id}) {attachments[i].savedURL=url}
         client.inboxFile(2,binding:binding,path:url.path) { [weak self] code in
             guard let self,self.generation==binding.generation else{return}
-            if code != 0 {self.reserved[item.id]=nil;self.error="接收未开始，请检查对端是否在线后重试。"}
+            if code != 0 {self.reserved[item.id]=nil;if let i=self.attachments.firstIndex(where:{$0.id==item.id}) {self.attachments[i].savedURL=nil};self.error="接收未开始，请检查对端是否在线后重试。"}
         }
     }
     func cancel(_ item:InboxAttachment) {
@@ -704,8 +713,9 @@ enum ConversationEntry:Identifiable {
     case message(ChatMessage), file(FileCard), inboxMessage(InboxMessage), inboxFile(InboxAttachment)
     var id:String {switch self {case .message(let m):return "chat:"+m.id;case .file(let f):return "file:\(f.generation):\(f.id)";case .inboxMessage(let m):return "inbox:"+m.id.uuidString;case .inboxFile(let f):return "inboxfile:"+f.id}}
     var date:Date {switch self {case .message(let m):return m.date;case .file(let f):return f.date;case .inboxMessage(let m):return m.date;case .inboxFile(let f):return f.card.date}}
+    var arrival:UInt64 {switch self {case .message(let m):return m.arrival;case .file(let f):return f.arrival;case .inboxMessage(let m):return m.arrival;case .inboxFile(let f):return f.card.arrival}}
     static func ordered(messages:[ChatMessage],files:[FileCard],inboxMessages:[InboxMessage],inboxFiles:[InboxAttachment],peer:String?)->[Self] {
         let all=messages.map(Self.message)+files.map(Self.file)+inboxMessages.filter{peer==nil || $0.peer==peer}.map(Self.inboxMessage)+inboxFiles.filter{peer==nil || $0.card.binding?.peer==peer}.map(Self.inboxFile)
-        return all.enumerated().sorted { $0.element.date==$1.element.date ? $0.offset<$1.offset : $0.element.date<$1.element.date }.map(\.element)
+        return all.enumerated().sorted { $0.element.date==$1.element.date ? $0.element.arrival<$1.element.arrival : $0.element.date<$1.element.date }.map(\.element)
     }
 }

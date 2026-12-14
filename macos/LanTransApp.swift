@@ -206,6 +206,10 @@ struct ChatWindow: View {
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
+                if let error=inbox.error {
+                    HStack(alignment:.top) {Image(systemName:"exclamationmark.triangle");Text(error).font(.callout).textSelection(.enabled);Spacer();Button("关闭") {inbox.error=nil}.controlSize(.small)}
+                        .foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)).accessibilityIdentifier("inbox-error")
+                }
                 if model.messages.isEmpty && model.files.isEmpty && inbox.attachments.isEmpty && inbox.messages.isEmpty {
                     VStack(spacing: 14) { Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 42, weight: .light)).foregroundColor(.secondary); Text(model.ready ? "连接已就绪，可以发送消息" : "让两台电脑在同一局域网相遇").font(.headline); Text("连接时自动交换并校验密钥。\n消息与草稿不会写入诊断报告。").font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -2514,7 +2518,10 @@ private struct InboxConversation:View {
                     if item.card.active {HStack {ProgressView(value:item.card.total>0 ? Double(item.card.completed)/Double(item.card.total) : 0);Text(item.card.percentLabel ?? "").font(.caption.monospacedDigit())}}
                     if let thumbnail=item.preview {Image(nsImage:NSImage(cgImage:thumbnail.image,size:.zero)).resizable().scaledToFit().frame(maxWidth:180,maxHeight:160)}
                     if !item.note.isEmpty {Text(item.note).font(.caption).foregroundColor(.secondary)}
-                    if item.card.state==2 {Button(item.card.directory ? "保存文件夹…" : "保存文件…") {save(item)}}
+                    if item.card.state==2 {
+                        Button(item.card.directory ? "保存文件夹…" : "保存文件…") {save(item)}
+                        if !preferences.askDirectory {Button("选择其他位置…") {save(item,choose:true)}}
+                    }
                     if item.card.state==5,let url=item.savedURL {Button("在访达中显示") {NSWorkspace.shared.activateFileViewerSelecting([url])}}
                 }.padding(12).frame(maxWidth:420,alignment:.leading).background(fill).cornerRadius(10)
                 HStack(spacing:5) {Text(item.card.label);Text("·");Text(item.card.date,style:.time)}.font(.caption2).foregroundColor(.secondary)
@@ -2525,8 +2532,8 @@ private struct InboxConversation:View {
         }
     }
     private var fill:Color {scheme == .dark ? Color(red:24/255,green:62/255,blue:118/255) : Color(red:232/255,green:243/255,blue:254/255)}
-    private func save(_ item:InboxAttachment) {
-        if !preferences.askDirectory {inbox.save(item,to:URL(fileURLWithPath:preferences.receiveDirectory).appendingPathComponent(item.card.name));return}
+    private func save(_ item:InboxAttachment,choose:Bool=false) {
+        if !preferences.askDirectory && !choose {inbox.save(item,to:URL(fileURLWithPath:preferences.receiveDirectory).appendingPathComponent(item.card.name));return}
         let panel=NSSavePanel();panel.directoryURL=URL(fileURLWithPath:preferences.receiveDirectory);panel.nameFieldStringValue=item.card.name;panel.message="选择未存在的新位置；不会覆盖已有文件。"
         panel.begin {if $0 == .OK,let url=panel.url {inbox.save(item,to:url)}}
     }
