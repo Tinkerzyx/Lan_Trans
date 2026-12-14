@@ -10,6 +10,7 @@ private enum ConversationClock {
 }
 struct Contact: Identifiable { let id: String; var name: String }
 struct ChatMessage: Identifiable {
+    var historyRecordID: String? = nil
     let arrival=ConversationClock.next()
     let id: String
     let generation: UInt64
@@ -30,6 +31,8 @@ struct FileCard: Identifiable {
     let outgoing: Bool
     var image = false
     var directory = false
+    var historyRecordID: String? = nil
+    var savedLocalPath: String? = nil
     var historyKey: String? = nil
     var previewKey: String { historyKey ?? "\(generation)-\(id)" }
     var date = Date()
@@ -82,6 +85,28 @@ struct PendingAttachment: Identifiable {
     let directory: Bool
     let bytes: Int64?
 }
+// Persist presentation data only: no transport identities, keys, tickets or contexts.
+private struct HistoryRecord: Codable {
+    let id: String
+    let peer: String
+    let name: String
+    let date: Date
+    let text: String?
+    let outgoing: Bool
+    let delivery: String?
+    let filename: String?
+    let total: UInt64?
+    let completed: UInt64?
+    let state: UInt32?
+    let failure: Int32?
+    let image: Bool?
+    let directory: Bool?
+    let savedPath: String?
+}
+private struct HistoryArchive: Codable {
+    let schema: Int
+    let records: [HistoryRecord]
+}
 @MainActor final class ChatModel: ObservableObject {
     @Published private(set) var previews: [String: ImagePreviewItem] = [:]
     @Published private(set) var previewNotes: [String: String] = [:]
@@ -108,7 +133,7 @@ struct PendingAttachment: Identifiable {
         }
     }
     func clearLocalConversation() {
-        if let id=displayedContact?.id {conversations[id]=nil}
+        if let id=displayedContact?.id {conversations[id]=nil;inbox.clearHistory(peer:id)}
         if displayedContact?.id==contact?.id {messages.removeAll();files.removeAll(where:{!$0.active})}
     }
     @Published var files: [FileCard] = []
@@ -287,15 +312,135 @@ struct PendingAttachment: Identifiable {
     private var quitCompletion: (() -> Void)?
     private var pendingRequests: [UInt64: String] = [:]
     private var fileSourceBinding: FileSourceBinding?
+    private let historyURL: URL?
+    private var historySubscription: AnyCancellable?
+    @Published private(set) var historyError: String?
+    private var historyWritable = true
     let inbox:BackgroundInbox
     private let client: SessionClient
-    init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService(), inboxCache:URL?=nil) {
+    init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService(), inboxCache:URL?=nil, historyURL:URL?=nil) {
+        self.historyURL=historyURL
         self.inbox=BackgroundInbox(client:client,cache:inboxCache)
         self.imageClient = images
         self.client = client
         client.onEvent = { [weak self] event in self?.apply(event) }
         inbox.onNotice = { [weak self] title,text,file in self?.onNotice?(title,text,file) }
         inbox.onIncoming = { [weak self] peer in self?.receivedFromInbox(peer) }
+        restoreHistory()
+        if historyURL != nil {
+            historySubscription=Publishers.Merge(objectWillChange,inbox.objectWillChange)
+                .debounce(for:.milliseconds(300),scheduler:DispatchQueue.main)
+                .sink { [weak self] _ in self?.flushHistory() }
+        }
+    }
+    func flushHistory() {
+        guard let url=historyURL,historyWritable else {return}
+        var records:[HistoryRecord]=[]
+        let peers=Set(conversations.keys).union(contact.map{[$0.id]} ?? [])
+        for peer in peers {
+            let snapshot=conversations[peer]
+            let texts=contact?.id==peer ? messages : snapshot?.messages ?? []
+            let oldFiles=snapshot?.files ?? [], liveFiles=contact?.id==peer ? files : []
+            let liveIDs=Set(liveFiles.map(\.arrival))
+            let cards=oldFiles.filter {!liveIDs.contains($0.arrival)}+liveFiles
+            let name=discoveredContacts.first {$0.id==peer}?.name ?? (contact?.id==peer ? contact!.name : "局域网设备")
+            for m in texts {
+                records.append(HistoryRecord(id:m.historyRecordID ?? "chat:"+m.id,peer:peer,name:name,date:m.date,text:m.text,outgoing:m.outgoing,delivery:m.delivery,filename:nil,total:nil,completed:nil,state:nil,failure:nil,image:nil,directory:nil,savedPath:nil))
+            }
+            for f in cards {
+                records.append(historyFileRecord(f,peer:peer,name:name,id:f.historyRecordID ?? "file:"+f.previewKey,path:f.savedLocalPath))
+            }
+        }
+        for m in inbox.messages {
+            records.append(HistoryRecord(id:"inbox:"+m.id.uuidString,peer:m.peer,name:m.name,date:m.date,text:m.text,outgoing:false,delivery:"已收到",filename:nil,total:nil,completed:nil,state:nil,failure:nil,image:nil,directory:nil,savedPath:nil))
+        }
+        for f in inbox.attachments {
+            guard let peer=f.peer else {continue}
+            records.append(historyFileRecord(f.card,peer:peer,name:f.peerName,id:f.card.historyRecordID ?? "inboxfile:"+f.id,path:f.savedURL?.path))
+        }
+        let valid=records.filter {Self.validPeer($0.peer)}.sorted {$0.date<$1.date}
+        let peerLimit=Set(valid.reversed().map(\.peer).reduce(into:[String]()) {if !$0.contains($1) && $0.count<32 {$0.append($1)}})
+        var fileCount=0
+        var selected=Array(valid.reversed().filter {r in
+            guard peerLimit.contains(r.peer) else {return false}
+            if r.filename != nil {fileCount+=1;return fileCount<=100}
+            return true
+        }.prefix(500).reversed())
+        do {
+            var data=try JSONEncoder().encode(HistoryArchive(schema:1,records:selected))
+            while data.count>8*1024*1024 && !selected.isEmpty {
+                selected.removeFirst()
+                data=try JSONEncoder().encode(HistoryArchive(schema:1,records:selected))
+            }
+            let fm=FileManager.default
+            try fm.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            let parent=try url.deletingLastPathComponent().resourceValues(forKeys:[.isSymbolicLinkKey])
+            guard parent.isSymbolicLink != true else {throw CocoaError(.fileWriteNoPermission)}
+            if fm.fileExists(atPath:url.path) {
+                let values=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
+                guard values.isRegularFile==true,values.isSymbolicLink != true else {throw CocoaError(.fileWriteNoPermission)}
+                if try Data(contentsOf:url)==data {return}
+            }
+            try data.write(to:url,options:[.atomic])
+            try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
+            if historyError != nil {historyError=nil}
+        } catch {if historyError==nil {historyError="历史记录未能保存："+error.localizedDescription}}
+    }
+    func rebuildHistoryStorage() {
+        guard !historyWritable,let url=historyURL else {return}
+        do {
+            let values=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
+            guard values.isRegularFile==true,values.isSymbolicLink != true else {throw CocoaError(.fileWriteNoPermission)}
+            let backup=url.deletingLastPathComponent().appendingPathComponent("history-unreadable-"+UUID().uuidString+".json")
+            try FileManager.default.moveItem(at:url,to:backup)
+            historyWritable=true;historyError=nil
+            flushHistory()
+        } catch {historyError="无法重建历史记录："+error.localizedDescription}
+    }
+    private func historyFileRecord(_ f:FileCard,peer:String,name:String,id:String,path:String?)->HistoryRecord {
+        HistoryRecord(id:id,peer:peer,name:name,date:f.date,text:nil,outgoing:f.outgoing,delivery:nil,filename:f.name,total:f.total,completed:f.completed,state:f.active ? 7 : f.state,failure:f.active ? 2 : f.failure,image:f.image,directory:f.directory,savedPath:f.state==5 ? path : nil)
+    }
+    private static func validPeer(_ peer:String)->Bool {
+        peer.hasPrefix("LT3-") && peer.utf8.count==68 && peer.dropFirst(4).allSatisfy {$0.isHexDigit}
+    }
+    private func restoreHistory() {
+        guard let url=historyURL,FileManager.default.fileExists(atPath:url.path) else {return}
+        do {
+            let values=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey,.isSymbolicLinkKey])
+            guard values.isRegularFile==true,values.isSymbolicLink != true,(values.fileSize ?? 0)<=8*1024*1024 else {throw CocoaError(.fileReadCorruptFile)}
+            let archive=try JSONDecoder().decode(HistoryArchive.self,from:Data(contentsOf:url))
+            guard archive.schema==1,archive.records.count<=500,archive.records.filter({$0.filename != nil}).count<=100,Set(archive.records.map(\.peer)).count<=32 else {throw CocoaError(.fileReadCorruptFile)}
+            var seen=Set<String>()
+            // Validate the whole document before importing anything.
+            for r in archive.records {
+                guard Self.validPeer(r.peer),r.id.utf8.count<=512,seen.insert(r.id).inserted,r.name.utf8.count<=512,
+                      r.date.timeIntervalSince1970.isFinite,abs(r.date.timeIntervalSinceNow)<200*365*86400,
+                      (r.text != nil) != (r.filename != nil) else {throw CocoaError(.fileReadCorruptFile)}
+                if let text=r.text {guard text.utf8.count<=16384 else {throw CocoaError(.fileReadCorruptFile)}}
+                if let name=r.filename {
+                    guard name.utf8.count<=4096,(4...8).contains(r.state ?? 0),let total=r.total,let done=r.completed,total<=64*1024*1024*1024,done<=64*1024*1024*1024 else {throw CocoaError(.fileReadCorruptFile)}
+                }
+                if let path=r.savedPath {guard path.hasPrefix("/"),path.utf8.count<=4096,!path.utf8.contains(0) else {throw CocoaError(.fileReadCorruptFile)}}
+            }
+            for r in archive.records {
+                if !discoveredContacts.contains(where:{$0.id==r.peer}) {
+                    discoveredContacts.append(PresenceContact(id:r.peer,name:r.name,online:false,away:false))
+                }
+                if let text=r.text {
+                    // Restore as ordinary historical text; never emit a live event.
+                    let message=ChatMessage(historyRecordID:r.id,id:"restored:"+r.id,generation:0,packet:0,outgoing:r.outgoing,text:text,date:r.date,delivery:r.delivery=="待发" ? "未确认送达" : r.delivery ?? "")
+                    let old=conversations[r.peer]
+                    conversations[r.peer]=ConversationSnapshot(messages:(old?.messages ?? [])+[message],files:old?.files ?? [])
+                } else if let name=r.filename {
+                    var card=FileCard(id:UInt64(inbox.attachments.count+1),generation:0,name:name,total:r.total ?? 0,completed:r.completed ?? 0,state:r.state ?? 7,outgoing:r.outgoing,image:r.image ?? false,directory:r.directory ?? false,failure:r.failure ?? 2)
+                    card.date=r.date;card.historyRecordID=r.id;card.historyKey="restored:"+r.id;card.savedLocalPath=r.savedPath
+                    inbox.restoreHistorical(card,peer:r.peer,name:r.name,path:r.savedPath)
+                }
+            }
+        } catch {
+            historyWritable=false
+            historyError="历史记录无法读取，原文件已保留，不会覆盖。"
+        }
     }
     var draftBytes: Int { draft.utf8.count }
     var canSend: Bool { client.supportsTextSend && viewingConnectedPeer && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
@@ -479,7 +624,10 @@ struct PendingAttachment: Identifiable {
             else { files.append(FileCard(id: e.transfer, generation: e.generation, name: e.text.isEmpty ? "所选文件" : e.text, total: e.total, completed: e.completed, state: e.fileState, outgoing: e.direction == 1, image: e.attribute & 0x01000000 != 0, directory: (e.attribute & 255) == 2, failure: e.exitCode, binding: e.fileBinding)); if files.count > 100 { let removed = files.removeFirst(); discardPreview(removed.previewKey) } }
             if let card = files.first(where: { $0.generation == e.generation && $0.id == e.transfer }) {
                 if [UInt32(6),7,8].contains(e.fileState) { discardPreview(card.previewKey) }
-                if e.fileState == 5, card.image, let url = savePaths.removeValue(forKey: card.previewKey) { loadSavedImage(card, url: url) }
+                if e.fileState == 5, let url = savePaths.removeValue(forKey:card.previewKey) {
+                    if let i=files.firstIndex(where:{$0.previewKey==card.previewKey}) {files[i].savedLocalPath=url.path}
+                    if card.image {loadSavedImage(card,url:url)}
+                }
             }
             advanceAttachmentBatch()
         case 13:
@@ -575,7 +723,7 @@ struct PendingAttachment: Identifiable {
             else { guard operation == 3 else { return } }
         }
         let key = "\(generation)-\(id)"
-        if operation == 2, let path, files.contains(where: { $0.previewKey == key && $0.image }) { savePaths[key] = URL(fileURLWithPath: path) }
+        if operation == 2, let path, files.contains(where: { $0.previewKey == key }) { savePaths[key] = URL(fileURLWithPath: path) }
         if operation == 3 || operation == 4 { discardPreview(key) }
         let gen = generation
         let completion: (UInt64, Int32) -> Void = { [weak self] _, code in
@@ -664,6 +812,7 @@ struct PendingAttachment: Identifiable {
     func loadDiagnostics() { client.report { [weak self] text in self?.diagnostics = text } }
     func prepareToQuit(_ completion: @escaping () -> Void) {
         guard quitCompletion == nil else { return }
+        flushHistory()
         quitCompletion = completion; queuedTarget = nil
         if active {
             disconnect()
@@ -675,6 +824,7 @@ struct PendingAttachment: Identifiable {
         quitCompletion = nil; shutdown(); completion()
     }
     func shutdown() {
+        flushHistory();historySubscription=nil
         inbox.stop(); clearPreviews(); closed = true; active = false; ready = false; generation = 0; trustOffer = nil; outstandingTrust = nil; client.close() }
 }
 
@@ -686,7 +836,9 @@ struct InboxAttachment: Identifiable {
     var savedURL: URL?
     var preview: ImageThumbnail?
     var note = ""
-    var id: String { "\(card.binding?.peer ?? ""):\(card.binding?.context ?? 0):\(card.id)" }
+    var archivedPeer: String? = nil
+    var peer: String? {archivedPeer ?? card.binding?.peer}
+    var id: String {card.historyKey ?? "\(card.binding?.peer ?? ""):\(card.binding?.context ?? 0):\(card.id)"}
 }
 struct InboxMessage: Identifiable {
     let arrival=ConversationClock.next()
@@ -725,6 +877,24 @@ struct IncomingImagePolicy {
         self.client=client;self.images=images
         self.cache=cache ?? FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("LanTrans/Images",isDirectory:true)
         client.onInboxEvent = { [weak self] event in self?.apply(event) }
+    }
+    func restoreHistorical(_ card:FileCard,peer:String,name:String,path:String?) {
+        attachments.append(InboxAttachment(card:card,peerName:name,savedURL:path.map {URL(fileURLWithPath:$0)},archivedPeer:peer))
+        if card.image,card.state==5,let path,FileManager.default.fileExists(atPath:path) {
+            let id=card.historyKey
+            images.request(URL(fileURLWithPath:path),expectedName:card.name) { [weak self] result in
+                guard let self,let index=self.attachments.firstIndex(where:{$0.card.historyKey==id}) else {return}
+                if case .success(let preview)=result {
+                    self.attachments[index].preview=preview
+                    let keep=Set(self.attachments.filter {$0.preview != nil}.suffix(ImagePreviewService.cacheCount).map(\.id))
+                    for i in self.attachments.indices where !keep.contains(self.attachments[i].id) {self.attachments[i].preview=nil}
+                }
+            }
+        }
+    }
+    func clearHistory(peer:String) {
+        messages.removeAll {$0.peer==peer}
+        attachments.removeAll {$0.peer==peer && !$0.card.active}
     }
     func start(_ gen:UInt64) {generation=gen}
     func stop() {generation=0;trustOffer=nil;trustQueue.removeAll();images.cancelAll();reserved.removeAll()}
@@ -821,11 +991,11 @@ struct IncomingImagePolicy {
 // retain the original card date; source prefix keeps row identities disjoint.
 enum ConversationEntry:Identifiable {
     case message(ChatMessage), file(FileCard), inboxMessage(InboxMessage), inboxFile(InboxAttachment)
-    var id:String {switch self {case .message(let m):return "chat:"+m.id;case .file(let f):return "file:\(f.generation):\(f.id)";case .inboxMessage(let m):return "inbox:"+m.id.uuidString;case .inboxFile(let f):return "inboxfile:"+f.id}}
+    var id:String {switch self {case .message(let m):return "chat:"+m.id;case .file(let f):return "file:"+f.previewKey;case .inboxMessage(let m):return "inbox:"+m.id.uuidString;case .inboxFile(let f):return "inboxfile:"+f.id}}
     var date:Date {switch self {case .message(let m):return m.date;case .file(let f):return f.date;case .inboxMessage(let m):return m.date;case .inboxFile(let f):return f.card.date}}
     var arrival:UInt64 {switch self {case .message(let m):return m.arrival;case .file(let f):return f.arrival;case .inboxMessage(let m):return m.arrival;case .inboxFile(let f):return f.card.arrival}}
     static func ordered(messages:[ChatMessage],files:[FileCard],inboxMessages:[InboxMessage],inboxFiles:[InboxAttachment],peer:String?)->[Self] {
-        let all=messages.map(Self.message)+files.map(Self.file)+inboxMessages.filter{peer==nil || $0.peer==peer}.map(Self.inboxMessage)+inboxFiles.filter{peer==nil || $0.card.binding?.peer==peer}.map(Self.inboxFile)
+        let all=messages.map(Self.message)+files.map(Self.file)+inboxMessages.filter{peer==nil || $0.peer==peer}.map(Self.inboxMessage)+inboxFiles.filter{peer==nil || $0.peer==peer}.map(Self.inboxFile)
         return all.enumerated().sorted { $0.element.date==$1.element.date ? $0.element.arrival<$1.element.arrival : $0.element.date<$1.element.date }.map(\.element)
     }
 }

@@ -73,7 +73,7 @@ import UserNotifications
 #if !LANTRANS_LIFECYCLE_TEST
 @main struct LanTransApp: App {
     @NSApplicationDelegateAdaptor(Lifecycle.self) var lifecycle
-    @StateObject private var model = ChatModel()
+    @StateObject private var model = ChatModel(historyURL:FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("LanTrans/History/conversations-v1.json"))
     private var title: String { "LanTrans Ver. " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown") }
     var body: some Scene {
         WindowGroup(title) {
@@ -107,6 +107,7 @@ struct ChatWindow: View {
     @ObservedObject var model: ChatModel
     @ObservedObject private var inbox:BackgroundInbox
     init(model:ChatModel) {self.model=model;self.inbox=model.inbox}
+    @State private var showHistoryRecovery = false
     @State private var showSettings = false
     @State private var showManualAddress = false
     @State private var manualAddress = ""
@@ -215,6 +216,10 @@ struct ChatWindow: View {
                     }
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
+                if let error=model.historyError {
+                    HStack {Text(error).font(.callout);Spacer();Button("重建历史存储") {showHistoryRecovery=true}}
+                        .foregroundColor(.orange).padding(10)
+                }
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
                 if let error=inbox.error {
                     HStack(alignment:.top) {Image(systemName:"exclamationmark.triangle");Text(error).font(.callout).textSelection(.enabled);Spacer();Button("关闭") {inbox.error=nil}.controlSize(.small)}
@@ -339,6 +344,11 @@ struct ChatWindow: View {
             conversation
         }
         .background(InitialWindowFocus())
+        .alert("重建历史存储？",isPresented:$showHistoryRecovery) {
+            Button("取消",role:.cancel) {}
+            Button("保留原文件并重建") {model.rebuildHistoryStorage()}
+        } message: {Text("无法读取的原文件会保留为备份，再保存当前可见记录；不会删除已接收文件。")}
+
         .sheet(item: Binding(get:{model.trustOffer ?? inbox.trustOffer},set:{_ in})) { offer in
             TrustDialog(offer:offer) { accept in if offer.binding?.background==true {inbox.confirm(offer,accept:accept)}else{model.confirm(offer,accept:accept)} }.interactiveDismissDisabled()
         }
@@ -2495,8 +2505,8 @@ private struct MacSettingsView: View {
      Text("局域网收发使用 TCP / UDP 2425。Mac 不自动改防火墙；请在系统设置检查局域网权限和网络隔离。").font(.caption).foregroundColor(.secondary)
     }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else {
     ScrollView { VStack(alignment:.leading,spacing:16) {
-     Button("清空本次聊天记录…") {confirmClear=true}
-     Text("仅清空本次会话内显示，不删除接收文件，不取消活动传输与待发送附件。").font(.caption).foregroundColor(.secondary)
+     Button("清空当前聊天记录…") {confirmClear=true}
+     Text("清空当前联系人的本地聊天记录，不删除接收文件，不取消活动传输与待发送附件。").font(.caption).foregroundColor(.secondary)
      Button("关于与开源许可") {showAbout=true}
      Button("退出 LanTrans") {NSApplication.shared.terminate(nil)}
      Button("传输诊断") {dismiss();DispatchQueue.main.asyncAfter(deadline:.now()+0.3){model.loadDiagnostics();model.showDiagnostics=true}}
@@ -2505,7 +2515,7 @@ private struct MacSettingsView: View {
    if !error.isEmpty {Text(error).font(.caption).foregroundColor(.orange)}
    HStack {Spacer();Button("取消") {dismiss()};Button("保存设置") {saving=true;model.savePreferences(value) {message in saving=false;if let message {error=message}else{dismiss()}}}.buttonStyle(.borderedProminent).disabled(saving)}
   }.padding(20).frame(width:560,height:490).background(OverlayScrollbars())
-  .alert("清空本次聊天记录？",isPresented:$confirmClear) {Button("取消",role:.cancel){};Button("清空",role:.destructive){model.clearLocalConversation()}} message:{Text("已接收文件和活动传输将保留。")}
+  .alert("清空当前聊天记录？",isPresented:$confirmClear) {Button("取消",role:.cancel){};Button("清空",role:.destructive){model.clearLocalConversation()}} message:{Text("已接收文件和活动传输将保留。")}
   .sheet(isPresented:$showAbout) { VStack(alignment:.leading,spacing:14) {Text("LanTrans Ver. \(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.2")").font(.title2);Text("基于开源 IP Messenger 内核");ScrollView {Text((try? String(contentsOf:Bundle.main.resourceURL!.appendingPathComponent("IPMessenger-Notice.txt"),encoding:.utf8)) ?? "IP Messenger 使用 BSD 许可；完整源代码与声明随应用附带。").font(.caption).textSelection(.enabled)};Button("关闭"){showAbout=false}}.padding(24).frame(width:500,height:360) }
  }
 }
@@ -2525,6 +2535,7 @@ private struct InboxConversation:View {
             };Spacer(minLength:65)}
         case .inboxFile(let item):
             HStack {
+                if item.card.outgoing {Spacer(minLength:65)}
                 VStack(alignment:.leading,spacing:5) {
                 VStack(alignment:.leading,spacing:8) {
                     HStack {ApprovedIcon(name:item.card.iconName);Text(item.card.name).font(.headline).lineLimit(2);Spacer(minLength:10)
@@ -2545,7 +2556,7 @@ private struct InboxConversation:View {
                 }.padding(12).frame(maxWidth:420,alignment:.leading).background(fill).cornerRadius(10)
                 HStack(spacing:5) {Text(item.card.label);Text("·");Text(item.card.date,style:.time)}.font(.caption2).foregroundColor(.secondary)
                 }
-                Spacer(minLength:65)
+                if !item.card.outgoing {Spacer(minLength:65)}
             }
         default:EmptyView()
         }

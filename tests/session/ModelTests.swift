@@ -218,6 +218,85 @@ final class FakeClient: SessionClient {
   precondition(historyModel.displayedFiles.count==2 && Set(historyModel.displayedFiles.map(\.previewKey)).count==2)
   print("PASS fresh file context preserves completed historical cards, reused transfer ID has distinct display key, historical action cannot use live authorization")
   print("PASS offline view has no connect/trust/restart, per-peer history preserved, online receive routed while viewing offline, expired discovery retained, failed connection does not hide history")
+  let historyRoot=FileManager.default.temporaryDirectory.appendingPathComponent("persistent-history-"+UUID().uuidString)
+  try! FileManager.default.createDirectory(at:historyRoot,withIntermediateDirectories:true)
+  defer {try? FileManager.default.removeItem(at:historyRoot)}
+  let historyURL=historyRoot.appendingPathComponent("history.json")
+  let diskClient=FakeClient();diskClient.supportsBackgroundReceive=true
+  let diskModel=ChatModel(client:diskClient,historyURL:historyURL)
+  diskModel.startDiscovery();diskClient.completion?(80,0)
+  diskModel.apply(SessionEvent(contacts:[a],generation:80,kind:12))
+  diskModel.selectContact(a);diskClient.completion?(80,0);diskModel.apply(SessionEvent(generation:80,kind:2,peerID:a.id,name:a.name));diskModel.apply(SessionEvent(generation:80,kind:4))
+  diskModel.apply(SessionEvent(generation:80,kind:6,packet:8,text:"persistent text"))
+  diskModel.inbox.apply(SessionEvent(generation:80,kind:22,text:"background persisted",peerID:b.id,name:b.name))
+  let diskBinding=FileBinding(generation:80,nativeGeneration:80,peer:a.id,transfer:44,context:88)
+  diskModel.inbox.apply(SessionEvent(fileBinding:diskBinding,generation:80,kind:21,text:"pending.txt",peerID:a.id,transfer:44,total:10,fileState:2))
+  let localSaved=historyRoot.appendingPathComponent("completed.txt");try! Data("abc".utf8).write(to:localSaved)
+  var completedCard=FileCard(id:40,generation:80,name:"completed.txt",total:3,completed:3,state:5,outgoing:false,failure:0)
+  completedCard.savedLocalPath=localSaved.path;diskModel.files.append(completedCard)
+  let automaticSaveDeadline=Date().addingTimeInterval(2)
+  while !FileManager.default.fileExists(atPath:historyURL.path) && Date()<automaticSaveDeadline {RunLoop.current.run(until:Date().addingTimeInterval(0.02))}
+  precondition(FileManager.default.fileExists(atPath:historyURL.path))
+  diskModel.flushHistory()
+  let stored=try! Data(contentsOf:historyURL)
+  let json=try! JSONSerialization.jsonObject(with:stored) as! [String:Any]
+  let storedRows=json["records"] as! [[String:Any]]
+  precondition(storedRows.count==4 && storedRows.allSatisfy {$0["binding"]==nil && $0["context"]==nil && $0["ticket"]==nil && $0["generation"]==nil})
+  diskModel.shutdown()
+  for _ in 0..<3 {
+   let restoredClient=FakeClient();restoredClient.supportsBackgroundReceive=true
+   let restored=ChatModel(client:restoredClient,historyURL:historyURL)
+   precondition(restored.discoveredContacts.count==2 && restored.discoveredContacts.allSatisfy {!$0.online} && restoredClient.selectedContacts.isEmpty && restoredClient.browseCalls==0)
+   restored.selectContact(restored.discoveredContacts.first {$0.id==a.id}!)
+   precondition(restored.displayedMessages.first?.text=="persistent text" && !restored.canSend && !restored.canOfferFile)
+   let savedCards=restored.inbox.attachments
+   precondition(savedCards.first {$0.card.name=="completed.txt"}?.savedURL==localSaved)
+   precondition(savedCards.count==2 && savedCards.allSatisfy {$0.card.binding==nil && !$0.card.active} && savedCards.contains {$0.card.name=="pending.txt" && $0.card.state==7})
+   restored.inbox.cancel(savedCards[0]);precondition(restoredClient.inboxCalls==0)
+   restored.flushHistory()
+   let roundtrip=try! JSONSerialization.jsonObject(with:Data(contentsOf:historyURL)) as! [String:Any]
+   let rows=roundtrip["records"] as! [[String:Any]]
+   precondition(rows.count==4 && Set(rows.map {$0["id"] as! String})==Set(storedRows.map {$0["id"] as! String}))
+   restored.shutdown()
+  }
+  let validArchive=try! Data(contentsOf:historyURL)
+  let mode=(try! FileManager.default.attributesOfItem(atPath:historyURL.path)[.posixPermissions]) as! NSNumber
+  precondition(mode.intValue==0o600)
+  try! FileManager.default.removeItem(at:localSaved)
+  let missingSaved=ChatModel(client:FakeClient(),historyURL:historyURL)
+  precondition(missingSaved.inbox.attachments.contains {$0.savedURL==localSaved} && missingSaved.historyError==nil)
+  missingSaved.shutdown()
+  var invalidSchema=json;invalidSchema["schema"]=99
+  let invalidData=try! JSONSerialization.data(withJSONObject:invalidSchema);try! invalidData.write(to:historyURL)
+  let future=ChatModel(client:FakeClient(),historyURL:historyURL)
+  precondition(future.historyError != nil && future.discoveredContacts.isEmpty);future.flushHistory()
+  precondition(try! Data(contentsOf:historyURL)==invalidData)
+  try! validArchive.write(to:historyURL)
+  let clearingClient=FakeClient();clearingClient.supportsBackgroundReceive=true
+  let clearing=ChatModel(client:clearingClient,historyURL:historyURL)
+  let firstA=clearing.discoveredContacts.first {$0.id==a.id}!
+  clearing.selectContact(firstA);clearing.clearLocalConversation();clearing.flushHistory()
+  let cleared=ChatModel(client:FakeClient(),historyURL:historyURL)
+  precondition(!cleared.discoveredContacts.contains {$0.id==a.id} && cleared.discoveredContacts.contains {$0.id==b.id})
+  precondition(!FileManager.default.fileExists(atPath:localSaved.path))
+  let symlink=historyRoot.appendingPathComponent("linked.json")
+  try! FileManager.default.createSymbolicLink(at:symlink,withDestinationURL:historyURL)
+  let linked=ChatModel(client:FakeClient(),historyURL:symlink)
+  precondition(linked.historyError != nil && linked.discoveredContacts.isEmpty)
+  let corrupt=Data("{truncated".utf8);try! corrupt.write(to:historyURL)
+  let brokenHistory=ChatModel(client:FakeClient(),historyURL:historyURL)
+  precondition(brokenHistory.historyError != nil && brokenHistory.discoveredContacts.isEmpty)
+  brokenHistory.flushHistory();precondition(try! Data(contentsOf:historyURL)==corrupt)
+  brokenHistory.rebuildHistoryStorage()
+  precondition(brokenHistory.historyError==nil)
+  let preserved=(try! FileManager.default.contentsOfDirectory(at:historyRoot,includingPropertiesForKeys:nil)).first {$0.lastPathComponent.hasPrefix("history-unreadable-")}!
+  precondition(try! Data(contentsOf:preserved)==corrupt)
+  let rebuilt=ChatModel(client:FakeClient(),historyURL:historyURL)
+  precondition(rebuilt.historyError==nil && rebuilt.discoveredContacts.isEmpty)
+  let wrongRoot=historyRoot.appendingPathComponent("not-directory");try! Data().write(to:wrongRoot)
+  let unwritable=ChatModel(client:FakeClient(),historyURL:wrongRoot.appendingPathComponent("history.json"))
+  unwritable.flushHistory();precondition(unwritable.historyError != nil)
+  print("PASS isolated persistent history: text/background/completed/pending roundtrip across three restarts, offline peers, no authority, stable IDs, corrupt file preserved, write failure visible")
   let attachmentClient=FakeClient();attachmentClient.supportsBackgroundReceive=true
   let attachmentModel=ChatModel(client:attachmentClient);attachmentModel.startDiscovery();attachmentClient.completion?(71,0)
   attachmentModel.apply(SessionEvent(contacts:[a,b],generation:71,kind:12))
