@@ -17,7 +17,7 @@ static uint64_t fileNow(){return lt_files::fileClockMilliseconds();}
 @implementation LTIPFileLane
 - (instancetype)initWithProviders:(LT_ICProviders *)providers peer:(NSData *)peer key:(NSData *)der address:(uint32_t)address port:(uint16_t)port udp:(int)udp listener:(int)listener generation:(uint64_t)generation host:(id<LTIPCoreHost>)host {
  self=[super init];if(!self)return nil;
- if(LT_ICProvidersFileKeys(providers,(const uint8_t*)peer.bytes,(uint32_t)peer.length,(const uint8_t*)der.bytes,(uint32_t)der.length,&_keys)!=LT_IC_OK)return nil;
+ if(LT_ICProvidersSharedFileKeys(providers,(const uint8_t*)peer.bytes,(uint32_t)peer.length,(const uint8_t*)der.bytes,(uint32_t)der.length,&_keys)!=LT_IC_OK)return nil;
  try{
   _host=host;_peer=[[NSString alloc]initWithData:peer encoding:NSASCIIStringEncoding];
   _bridge=std::make_unique<lt_files::CoreFileHost>(generation);

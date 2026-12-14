@@ -212,8 +212,10 @@ struct ChatWindow: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 16) {
-                                InboxConversation(inbox:inbox,preferences:model.preferences,peer:model.contact?.id)
-                                ForEach(model.messages) { message in
+                                ForEach(ConversationEntry.ordered(messages:model.messages,files:model.files,inboxMessages:inbox.messages,inboxFiles:inbox.attachments,peer:model.contact?.id)) { entry in
+                                switch entry {
+                                case .inboxMessage, .inboxFile: InboxConversation(inbox:inbox,preferences:model.preferences,entry:entry)
+                                case .message(let message):
                                 if model.messages.first(where: { Calendar.current.isDate($0.date, inSameDayAs: message.date) })?.id == message.id { Text(message.date, style: .date).font(.caption2).foregroundColor(.secondary) }
                                 HStack { if message.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
@@ -225,8 +227,7 @@ struct ChatWindow: View {
                                     }
                                     if !message.outgoing { Spacer(minLength: 65) }
                                 }.id(message.id)
-                            }
-                                ForEach(model.files) { file in
+                                case .file(let file):
                                     HStack {
                                     if file.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: file.outgoing ? .trailing : .leading, spacing: 5) {
@@ -267,6 +268,7 @@ struct ChatWindow: View {
                                     }
                                     if !file.outgoing { Spacer(minLength: 65) }
                                     }.frame(maxWidth: .infinity, alignment: file.outgoing ? .trailing : .leading).id("file-\(file.id)")
+                                }
                                 }
                             }.padding(20)
                         }.onChange(of: model.files.count) { _ in if let id = model.files.last?.id { proxy.scrollTo("file-\(id)", anchor: .bottom) } }.onChange(of: model.messages.count) { _ in if let id = model.messages.last?.id { proxy.scrollTo(id, anchor: .bottom) } }
@@ -2492,16 +2494,19 @@ private struct MacSettingsView: View {
 private struct InboxConversation:View {
     @ObservedObject var inbox:BackgroundInbox
     let preferences:MacPreferences
-    let peer:String?
+    let entry:ConversationEntry
     @Environment(\.colorScheme) private var scheme
     var body:some View {
-        ForEach(inbox.messages.filter {peer==nil || $0.peer==peer}) {message in
-            HStack {VStack(alignment:.leading,spacing:5) {Text(message.name).font(.caption).foregroundColor(.secondary);Text(message.text).textSelection(.enabled).padding(12).background(fill).cornerRadius(10)};Spacer(minLength:50)}
-        }
-        ForEach(inbox.attachments.filter {peer==nil || $0.card.binding?.peer==peer}) {item in
+        switch entry {
+        case .inboxMessage(let message):
+            HStack {VStack(alignment:.leading,spacing:5) {
+                Text(message.text).textSelection(.enabled).padding(.horizontal,12).padding(.vertical,10).background(fill).cornerRadius(10)
+                HStack(spacing:5) {Text("已收到");Text("·");Text(message.date,style:.time)}.font(.caption2).foregroundColor(.secondary)
+            };Spacer(minLength:65)}
+        case .inboxFile(let item):
             HStack {
+                VStack(alignment:.leading,spacing:5) {
                 VStack(alignment:.leading,spacing:8) {
-                    Text(item.peerName).font(.caption).foregroundColor(.secondary)
                     HStack {ApprovedIcon(name:item.card.iconName);Text(item.card.name).font(.headline).lineLimit(2);Spacer(minLength:10)
                         if item.card.active {Button("取消") {inbox.cancel(item)}.controlSize(.small)}
                     }
@@ -2512,10 +2517,12 @@ private struct InboxConversation:View {
                     if item.card.state==2 {Button(item.card.directory ? "保存文件夹…" : "保存文件…") {save(item)}}
                     if item.card.state==5,let url=item.savedURL {Button("在访达中显示") {NSWorkspace.shared.activateFileViewerSelecting([url])}}
                 }.padding(12).frame(maxWidth:420,alignment:.leading).background(fill).cornerRadius(10)
-                Spacer(minLength:40)
+                HStack(spacing:5) {Text(item.card.label);Text("·");Text(item.card.date,style:.time)}.font(.caption2).foregroundColor(.secondary)
+                }
+                Spacer(minLength:65)
             }
+        default:EmptyView()
         }
-        if let error=inbox.error {Text(error).font(.caption).foregroundColor(.orange)}
     }
     private var fill:Color {scheme == .dark ? Color(red:24/255,green:62/255,blue:118/255) : Color(red:232/255,green:243/255,blue:254/255)}
     private func save(_ item:InboxAttachment) {

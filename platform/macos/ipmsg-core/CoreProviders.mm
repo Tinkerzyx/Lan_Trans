@@ -10,7 +10,7 @@
 struct LT_ICProviders {
     std::array<uint8_t,68> identity{};
     std::unique_ptr<lt_chat::Store> store;
-    bool fileKeysActive=false;
+    uint32_t fileKeysActive=0;
 };
 int32_t LT_ICProvidersCreate(LT_ICProviders **out,const char **reason) {
     if(reason)*reason="providers_failed";
@@ -63,19 +63,21 @@ struct LT_ICFileKeys {
     LT_ICProviders *owner;
     lt_chat::Key peer{nullptr,LT_MacCryptoKeyFree};
 };
-int32_t LT_ICProvidersFileKeys(LT_ICProviders *value,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,LT_ICFileKeys **out){
+static int32_t fileKeys(bool shared,LT_ICProviders *value,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,LT_ICFileKeys **out){
     if(!out)return LT_IC_ARGUMENT;*out=nullptr;if(!value)return LT_IC_ARGUMENT;
-    if(value->fileKeysActive)return LT_IC_BUSY;
+    if(value->fileKeysActive>=(shared?3u:1u))return LT_IC_BUSY;
     try{
         auto context=std::make_unique<LT_ICFileKeys>();std::vector<uint8_t> bytes;std::string token;
         int32_t result=peerKey(value,peer,pn,der,dn,context->peer,bytes,token);if(result)return result;
         if(!value->store->check(token,bytes))return LT_IC_NOT_READY;
-        context->owner=value;value->fileKeysActive=true;*out=context.release();return LT_IC_OK;
+        context->owner=value;++value->fileKeysActive;*out=context.release();return LT_IC_OK;
     }catch(...){return LT_IC_ERROR;}
 }
+int32_t LT_ICProvidersFileKeys(LT_ICProviders *v,const uint8_t *p,uint32_t pn,const uint8_t *d,uint32_t dn,LT_ICFileKeys **out){return fileKeys(false,v,p,pn,d,dn,out);}
+int32_t LT_ICProvidersSharedFileKeys(LT_ICProviders *v,const uint8_t *p,uint32_t pn,const uint8_t *d,uint32_t dn,LT_ICFileKeys **out){return fileKeys(true,v,p,pn,d,dn,out);}
 const LT_CKey *LT_ICFileOwnKey(const LT_ICFileKeys *c){return c?c->owner->store->ownKey.get():nullptr;}
 const LT_CKey *LT_ICFilePeerKey(const LT_ICFileKeys *c){return c?c->peer.get():nullptr;}
-void LT_ICFileKeysFree(LT_ICFileKeys *c){if(c)c->owner->fileKeysActive=false;delete c;}
+void LT_ICFileKeysFree(LT_ICFileKeys *c){if(c&&c->owner->fileKeysActive)--c->owner->fileKeysActive;delete c;}
 int32_t LT_ICProvidersCheckPeer(LT_ICProviders *value,const uint8_t *peer,uint32_t pn,const uint8_t *der,uint32_t dn,
                                uint32_t *state,uint8_t *out,uint32_t capacity,uint32_t *length) {
     clearOutput(out,std::min(capacity,uint32_t(64)),length);if(state)*state=0;

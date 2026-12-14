@@ -2107,3 +2107,10 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 过程失败保留：新测试临时目录未realpath导致Store拒绝，修正后启动PASS；目录测试oracle首用错误BODY key索引/目录root名称导致失败，改与原fixture相同后两轮PASS。窗口曾与native重编或源码编辑撞车触发input modified错误，最终源码冻结后串行重跑PASS；不将中断/失败当通过。
 
 候选尚未安装替换/Applications用户0.4.2、尚未实机Windows跨端验收或升版/合main/CI/发行。下一Windows先审候选完整SHA与规则，再按实机操作卡准备合成图片/小普通文件/嵌套目录；Mac继续补多peer、信任拒绝/换钥/IP变更、会话切换的边界验证，满足后才给用户正式换包。功能发布前用build/bump-version.ps1集中一次升版，不手改VERSION。Mac无pwsh，当前0.4.2仅开发候选。
+
+
+### MAC-INBOX-01 Windows首轮P1/P2修正（2026-12-14）
+
+接收PR157 review6329711991/Issue158，afa8de8未获接受。修复队列预留收费和有序会话，详见tasks/background-receive.md末节。发现额外原provider fileKeysActive布尔单租约同样阻塞多通道，目录专用shared pinned lease最多3个（2收+1发）用计数释放；旧exclusive入口仍限制1，旧FileListenerTests合同通过。不改wire/密钥/加密/超时/落盘规则。新320项限仅后台启用，字节4MiB不变，普通未启用保持原128项；公告转换纳入所有inbox预留。
+
+实际bash tools/check-ipmsg-core.sh exit0 /tmp/inbox-review-native.log，含新增同runtime两inbox/两个peer与outgoing双顺序创建/Stop释放/重prepare，原queue pressure和旧key exclusive测试；新增ModelTests定向编译/运行exit0 /tmp/inbox-review-model.log，F1/T2/F3+发/收交错顺序、peer过滤/date保留；LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-review-background.log，先自动缓存/手动文件/目录保存，再同generation选联系人prepare、offer、cancel保留Inbox，首次/同pin重启两轮通过。测试对端改公告65920006（原fixture只够入站导致新增发送准备失败），没有弱化产品能力检查。原native测试首次暴露单租约，修复后全script通过，不掩盖失败。最终窗口/候选构建/签名结果见本PR交接，不称实际双发送者正文并发/最终UI实机测过。当前不换用户app/不合main/CI/升版/发行，版本仍开发候选0.4.2。下一Windows复审修正，再做未完成的并发/换钥/IP/切换边界及实机操作卡。

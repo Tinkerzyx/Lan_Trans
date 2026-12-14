@@ -23,6 +23,17 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  let timelinePeer="timeline-peer"
+  let f1=FileCard(id:901,generation:1,name:"first",total:1,completed:0,state:2,outgoing:false,failure:0,binding:FileBinding(generation:1,nativeGeneration:1,peer:timelinePeer,transfer:901,context:1))
+  let t2=InboxMessage(peer:timelinePeer,name:"peer",text:"second")
+  let f3=FileCard(id:903,generation:1,name:"third",total:1,completed:0,state:2,outgoing:false,failure:0,binding:FileBinding(generation:1,nativeGeneration:1,peer:timelinePeer,transfer:903,context:1))
+  let outgoing=ChatMessage(id:"fourth",generation:1,packet:4,outgoing:true,text:"fourth",date:Date(),delivery:"送达")
+  let t5=InboxMessage(peer:timelinePeer,name:"peer",text:"fifth")
+  let timeline=ConversationEntry.ordered(messages:[outgoing],files:[],inboxMessages:[t2,t5],inboxFiles:[InboxAttachment(card:f1,peerName:"peer"),InboxAttachment(card:f3,peerName:"peer")],peer:timelinePeer)
+  precondition(timeline.count==5 && timeline.map(\.date)==[f1.date,t2.date,f3.date,outgoing.date,t5.date])
+  precondition(ConversationEntry.ordered(messages:[],files:[],inboxMessages:[t2],inboxFiles:[],peer:"other").isEmpty)
+  var updated=f1;updated.state=5;updated.completed=1;precondition(updated.date==f1.date)
+  print("PASS chronological F1/T2/F3 before selection + outgoing/T5 interleave, peer filter and card date retention")
   for mode in 0...2 {
    for transfer in [false,true] {
     for messages in [false,true] {

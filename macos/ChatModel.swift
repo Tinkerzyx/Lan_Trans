@@ -576,6 +576,7 @@ struct InboxAttachment: Identifiable {
 }
 struct InboxMessage: Identifiable {
     let id=UUID()
+    let date=Date()
     let peer: String
     let name: String
     let text: String
@@ -694,5 +695,17 @@ struct IncomingImagePolicy {
     func cancel(_ item:InboxAttachment) {
         guard let binding=item.card.binding,let current=attachments.first(where:{$0.id==item.id}),current.card.active else{return}
         client.inboxFile(current.card.state==2 ? 4 : 3,binding:binding,path:nil) {_ in}
+    }
+}
+
+// One timeline for the selected conversation and background arrivals. Updates
+// retain the original card date; source prefix keeps row identities disjoint.
+enum ConversationEntry:Identifiable {
+    case message(ChatMessage), file(FileCard), inboxMessage(InboxMessage), inboxFile(InboxAttachment)
+    var id:String {switch self {case .message(let m):return "chat:"+m.id;case .file(let f):return "file:\(f.generation):\(f.id)";case .inboxMessage(let m):return "inbox:"+m.id.uuidString;case .inboxFile(let f):return "inboxfile:"+f.id}}
+    var date:Date {switch self {case .message(let m):return m.date;case .file(let f):return f.date;case .inboxMessage(let m):return m.date;case .inboxFile(let f):return f.card.date}}
+    static func ordered(messages:[ChatMessage],files:[FileCard],inboxMessages:[InboxMessage],inboxFiles:[InboxAttachment],peer:String?)->[Self] {
+        let all=messages.map(Self.message)+files.map(Self.file)+inboxMessages.filter{peer==nil || $0.peer==peer}.map(Self.inboxMessage)+inboxFiles.filter{peer==nil || $0.card.binding?.peer==peer}.map(Self.inboxFile)
+        return all.enumerated().sorted { $0.element.date==$1.element.date ? $0.offset<$1.offset : $0.element.date<$1.element.date }.map(\.element)
     }
 }

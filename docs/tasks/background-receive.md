@@ -5,7 +5,7 @@
 ## 已实现候选
 
 - 启动独立Inbox API，真实绑定TCP后才公告FILEATTACH/CAPFILEENC；UDP发现与Inbox同寿命。
-- 原文件引擎增加receive-only listener=-2内部模式，不争抢当前发送服务的TCP accept。各peer有独立context/原密钥/原加密解码器/文件流、最多2后台通道，沿原全局输出预算；临时待信任报文最多8个/每peer一份/120秒。
+- 原文件引擎增加receive-only listener=-2内部模式，不争抢当前发送服务的TCP accept。各peer有独立context/原密钥/原加密解码器/文件流、最多2后台通道，采用4MiB总字节预算，后台启用时320项（192项用于三通道固定预留），未启用保持原128项；临时待信任报文最多8个/每peer一份/120秒。
 - 首次入站业务报文触发一次设备信任，确认仍带peer/key fingerprint/ticket/endpoint；匹配原Store pin的设备自动激活。拒绝本轮ticket不重复弹。原身份/key冲突仍不静默替换。
 - Inbox UI/消息/卡片独立于所选聊天。切换联系人复用运行core，不重启发现或撤销后台文件。
 - 图片消息attribute IMAGE且PNG/JPEG/GIF/BMP、0<bytes<=50MiB可自动缓存，256MiB预算含在途预留；普通PNG后缀/目录/大图/不支持后缀不自动缓存。缓存文件名校验、随机私有子目录，原流写入/不覆盖语义保留；成功后受限图片解码。
@@ -18,3 +18,10 @@
 最终命令状态/源码SHA由PR回执给出。实机Windows→Mac未选联系人/信任/图片/目录/取消恢复、两个发送者、密钥变化/IP变化、菜单栏驻留以及最终新UI视觉均不能从loopback推定PASS。
 
 下一对象Windows审阅端：核入口监听/能力公告、接收-only模式、context撤销/Stop顺序、Store pin复用、缓存类型/预算与当前选择分离。先审候选，修复后双方本机换包，一次合成图/普通文件/嵌套目录实机验收；不要求先跑双端CI。版本开发阶段沿0.4.2，功能发布前由build/bump-version.ps1集中一次升版（Mac当前无pwsh，不手改版本）。未合main/发行/替换Applications。
+
+
+## Windows首轮审阅修正
+
+review6329711991的P1修正：room普通slots仍按60000bytes，lane通过独立参数按64项/1MiB预留；2 inbox+1 outgoing共192项/3MiB，后台启用总320项/4MiB，未启用仍128项，公告转换预算包含inbox。旧provider单租约也是共存阻塞，目录专用shared pinned lease最多3个且引用计数释放，旧exclusive入口合同保持。新增原目录同runtime两peer/两inbox/发送通道双顺序/重新prepare/Stop释放自动断言。该测试为生产通道创建/停止，不虚构两个peer正文都完成的吞吐矩阵。
+
+P2修正：InboxMessage保存Date，FileCard更新保留初始Date；所有来源（所选普通文字/文件、后台文字/附件）用ConversationEntry按时间稳定排序，同peer过滤后逐条呈现，不再分组置顶；后台文字/附件显示底部状态·时间，移除顶部重复发送人。新增F1→T2→F3→发文字→收文字交错排序、peer过滤与终态date保留断言。窗口离线渲染检查不等同真实屏幕交互验收。

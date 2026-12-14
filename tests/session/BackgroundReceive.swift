@@ -9,7 +9,7 @@ import Foundation
   let args=ProcessInfo.processInfo.arguments
   func arg(_ key:String)->String {args[args.firstIndex(of:key)!+1]}
   let root=URL(fileURLWithPath:arg("--root")),repeatRun=args.contains("--repeat")
-  let client=SessionTransport();client.testBackgroundReceive()
+  let client=SessionTransport();client.testBackgroundReceive();client.testAutomaticTrust(true)
   let model=ChatModel(client:client,inboxCache:root.appendingPathComponent(repeatRun ? "cache2" : "cache1"))
   model.startDiscovery();spin({model.generation>0 || !model.active},"startup callback"); print("START",model.active,model.generation,model.error ?? "none"); fflush(stdout); precondition(model.active && model.generation>0)
   if !repeatRun {
@@ -43,6 +43,18 @@ import Foundation
   model.inbox.save(directory,to:root.appendingPathComponent("tree"))
   spin({model.inbox.attachments.first {$0.id==directory.id}?.card.state==5},"manual directory save",seconds:30)
   precondition(model.inbox.trustOffer==nil && model.contact==nil)
+  let generation=model.generation
+  guard let row=model.discoveredContacts.first(where:{$0.online}) else {fatalError("sender absent")}
+  model.selectContact(row)
+  spin({model.ready && model.canOfferFile},"prepare outgoing after completed background receive")
+  precondition(model.generation==generation)
+  let source=model.captureFileSource()!
+  model.offerSelectedFile(root.appendingPathComponent("ordinary-saved.png").path,source:source)
+  spin({model.files.contains {$0.outgoing && $0.state==1}},"outgoing offer after background completion")
+  let offer=model.files.first {$0.outgoing && $0.state==1}!
+  model.fileAction(3,card:offer)
+  spin({model.files.first {$0.id==offer.id}?.state==6},"outgoing cancel with inbox retained")
+  precondition(model.inbox.attachments.contains {$0.card.directory && $0.card.state==5})
   let cached=IncomingImagePolicy.allows(FileCard(id:1,generation:1,name:"folder.png",total:9,completed:0,state:2,outgoing:false,image:true,directory:true,failure:0))
   precondition(!cached)
   var shutdown=false;model.prepareToQuit {shutdown=true};spin({shutdown},"quit with inbox workers joined")

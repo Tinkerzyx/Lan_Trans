@@ -168,13 +168,17 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
     (void)[self run:^int32_t{*admitted=self->_rxAdmitted;*dropped=self->_rxDropped;return LT_IC_OK;}];
 }
 - (NSUInteger)active {NSUInteger n=0;for(NSDictionary *r in _records.allValues)if(r[@"lane"])n++;return n;}
-- (BOOL)room:(NSUInteger)slots {
+- (BOOL)room:(NSUInteger)slots {return [self room:slots lanes:0];}
+- (BOOL)room:(NSUInteger)slots lanes:(NSUInteger)lanes {
     NSUInteger total=_control.count+(_leased?1:0),bytes=[_leased[@"packet"]length];
     for(NSDictionary *packet in _control)bytes+=[packet[@"packet"]length];
     for(NSDictionary *r in _records.allValues){LTIPChatLane *lane=r[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];total+=n;bytes+=b;}}
     total+=_inbox.count*64;bytes+=_inbox.count*1024*1024;
     if(_files){total+=64;bytes+=1024*1024;} // Reserve fixed bounded file queue; worker never waits on this actor.
-    return total+slots<=128 && bytes+slots*60000<=4*1024*1024;
+    // Up to two inbox lanes plus one outgoing lane: 192 reserved entries /
+    // 3MiB, leaving 128 entries and 1MiB for ordinary output. A lane costs
+    // its actual fixed queue reservation, never 64 maximum-size datagrams.
+    return total+slots+lanes*64<=(_inboxReady?320:128) && bytes+slots*60000+lanes*1024*1024<=4*1024*1024;
 }
 - (int32_t)offerPeer:(NSData *)peer key:(NSData *)key endpoint:(LT_DEndpoint)endpoint snapshot:(NSDictionary **)snapshot {
     if(snapshot)*snapshot=nil;
@@ -341,7 +345,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 }
 - (LTIPFileLane *)inboxLane:(NSData *)peer {
  LTIPFileLane *lane=_inbox[peer];if(lane)return lane;
- if(!_inboxReady||_inbox.count>=2||![self room:64])return nil;
+ if(!_inboxReady||_inbox.count>=2||![self room:0 lanes:1])return nil;
  NSDictionary *r=_records[peer];LT_DContact contact{};
  if(!r[@"lane"]||[r[@"known"]unsignedIntValue]!=1||![self contactForPeer:peer output:&contact]||!contact.online||
     ![r[@"address"]isEqual:addressBytes(contact.profile.source)]||[r[@"port"]unsignedIntValue]!=contact.profile.source.port)return nil;
@@ -492,7 +496,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
 - (int32_t)enableFiles:(NSData *)peer udp:(int)udp listener:(int)listener generation:(uint64_t)generation {
  NSData *copy=[peer copy];return [self run:^int32_t{
   if(self->_closed)return LT_IC_NOT_READY;if(self->_files)return LT_IC_BUSY;
-  if(![self room:64])return LT_IC_LIMIT;
+  if(![self room:0 lanes:1])return LT_IC_LIMIT;
   // Reserve the complete transition atomically, alongside file capacity.
   // Existing chat/control output keeps its bounded queue; a leased output
   // must finish before preparation can invalidate any prior presence lease.
@@ -501,7 +505,7 @@ static NSData *addressBytes(LT_DEndpoint endpoint){return [NSData dataWithBytes:
   for(NSDictionary *record in self->_records.allValues){LTIPChatLane *lane=record[@"lane"];if(lane){NSUInteger n=0,b=0;[lane outputCount:&n bytes:&b];pending+=n;bytes+=b;}}
   LT_DStats presenceStats{};LT_DStatus(self->_presence,&presenceStats);
   NSUInteger targets=self->_broadcasts.count+presenceStats.contacts;
-  if(self->_announcing&&(self->_leased||targets>64||self->_control.count+targets>64||pending+64+targets>128||bytes+1024*1024+targets*4096+60000>4*1024*1024))return LT_IC_LIMIT;
+  if(self->_announcing&&(self->_leased||targets>64||self->_control.count+targets>64||pending+self->_inbox.count*64+64+targets>320||bytes+self->_inbox.count*1024*1024+1024*1024+targets*4096+60000>4*1024*1024))return LT_IC_LIMIT;
   NSDictionary *r=self->_records[copy];if(!r[@"lane"])return LT_IC_NOT_READY;
   uint64_t context=allocateFileContext();if(!context)return LT_IC_LIMIT;
   uint32_t address=0;memcpy(&address,[r[@"address"]bytes],4);

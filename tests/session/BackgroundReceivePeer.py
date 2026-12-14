@@ -25,7 +25,8 @@ def run(binary,root,key,repeat):
      if mode in (1,3,4):
       if int(parts[4])&0x00200000:advertised=True
       peer.v1(3|0x03e40000,b'Background Sender');peer.v1(0x72,b'40500004')
-     elif mode==0x72:peer.answer()
+     elif mode==0x72:
+      numbers=peer.key.public_key().public_numbers();peer.v1(0x73,f'65920006:{numbers.e:X}-{numbers.n:0512X}'.encode())
      elif mode==0x73:
       caps,data=parts[5].split(b'\0')[0].split(b':');e,n=data.split(b'-');peer.public=rsa.RSAPublicNumbers(int(e,16),int(n,16)).public_key()
    except socket.timeout:pass
