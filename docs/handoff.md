@@ -2094,3 +2094,82 @@ bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/ui042-dock-app.
 上传前检查发现main21d5f694eadb9a7359417fff27bfed40c53d40dc唯一CI47625680148：Windows success、Mac failure。失败在check-original-core-ui.sh独立adapter编译引用MacPreferences而未编入ChatModel。将MacPreferences定义原样移到所有adapter入口已有依赖SessionTransport.swift（Foundation），避免transport依赖UI模型；字段/默认值/JSON key/通知决策/校验均不变，不新增网络规则。不是声称旧CI通过。
 
 本地bash tools/check-original-core-ui.sh exit0 /tmp/ui042-icon-ui-check.log（含candidate构建+独立adapter smoke）；bash tools/check-original-core-window.sh exit0 /tmp/ui042-icon-window-check.log（含composer/attachment/menu-bar lifecycle）；ModelTests定向编译运行exit0 /tmp/ui042-icon-model-check.log（含24通知组合/配置持久化）；两构建脚本bash -n与git diff --check通过。图标纯打包定向验证，不重复全量网络/双端CI；版本仍0.4.2。不提交output草图/编译产物；根用户三份tests/files保持。新分支基于最新main，仅以上Mac增量，Windows审阅后集中整合；未自动合并/发行。
+
+
+### MAC-INBOX-01 后台接收候选（2026-12-14）
+
+用户复现Windows拖2420MB目录提示不支持；Mac未选联系人只有UDP、无文件公告。沿用户确认规则改后台可接收与一次设备信任；只图片消息按原Windows50MiB/256MiB规则自动缓存，普通文件/目录手动保存，无逐附件弹确认。详情docs/tasks/background-receive.md。分支codex/background-receive基于main776ee40fc68094dd7df98176ef0f4d482d419e26，root三份用户tests/files不动。
+
+改动复用原IP2验签/密钥/CTR/目录流和不覆盖保存；receive-only内部listener=-2不争抢发送listener，core InboxStart/Context/Command+UnselectFiles固定宽度/UTF8长度接口，目录内per-peer接收lane与UI独立。启动真实监听后公告，首次未知设备业务请求只保留有界报文并提示设备信任，已知Store pin重启自动激活。当前设备key变化仍按原Store冲突拒绝，未完成“换钥提示并显式重新信任”的产品入口；IP变化、多peer并发预算/停止/丢线及切换会话需要进一步定向/实机验证，不能将初版当全部完成。上线前还需审输出队列和资源预算，现仍沿128slots/4MiB总预算，最多2后台lane，容量不足不会放宽授权。
+
+最终本地：LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-final-background.log，原生库由同源码build-ipmsg-core预构建（日志/tmp/inbox-final-app.log），两进程同Store不选任何联系人、首次信任/重启不重复、图片缓存bytes、普通PNG后缀手动、Windows原目录流接收PASS；bash tools/check-original-core-window.sh exit0 /tmp/inbox-final-window.log；bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-final-app.log；strict codesign exit0，候选执行文件c3446f75352a6320946a725c7e707d47da71f60b5dd113e8b5912152dcd6b1be。LANTRANS_CRYPTO_PYTHON=... bash tools/check-original-core-integration.sh完整exit0 /tmp/inbox-original-integration.log，覆盖旧checked目录图片/聊天/slowdrain；最后之后仅后台日志/独立lease微调，最终新后台与窗口重跑通过，不谎称最后微调后完整又跑一次。
+
+过程失败保留：新测试临时目录未realpath导致Store拒绝，修正后启动PASS；目录测试oracle首用错误BODY key索引/目录root名称导致失败，改与原fixture相同后两轮PASS。窗口曾与native重编或源码编辑撞车触发input modified错误，最终源码冻结后串行重跑PASS；不将中断/失败当通过。
+
+候选尚未安装替换/Applications用户0.4.2、尚未实机Windows跨端验收或升版/合main/CI/发行。下一Windows先审候选完整SHA与规则，再按实机操作卡准备合成图片/小普通文件/嵌套目录；Mac继续补多peer、信任拒绝/换钥/IP变更、会话切换的边界验证，满足后才给用户正式换包。功能发布前用build/bump-version.ps1集中一次升版，不手改VERSION。Mac无pwsh，当前0.4.2仅开发候选。
+
+
+### MAC-INBOX-01 Windows首轮P1/P2修正（2026-12-14）
+
+接收PR157 review6329711991/Issue158，afa8de8未获接受。修复队列预留收费和有序会话，详见tasks/background-receive.md末节。发现额外原provider fileKeysActive布尔单租约同样阻塞多通道，目录专用shared pinned lease最多3个（2收+1发）用计数释放；旧exclusive入口仍限制1，旧FileListenerTests合同通过。不改wire/密钥/加密/超时/落盘规则。新320项限仅后台启用，字节4MiB不变，普通未启用保持原128项；公告转换纳入所有inbox预留。
+
+实际bash tools/check-ipmsg-core.sh exit0 /tmp/inbox-review-native.log，含新增同runtime两inbox/两个peer与outgoing双顺序创建/Stop释放/重prepare，原queue pressure和旧key exclusive测试；新增ModelTests定向编译/运行exit0 /tmp/inbox-review-model.log，F1/T2/F3+发/收交错顺序、peer过滤/date保留；LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-review-background.log，先自动缓存/手动文件/目录保存，再同generation选联系人prepare、offer、cancel保留Inbox，首次/同pin重启两轮通过。测试对端改公告65920006（原fixture只够入站导致新增发送准备失败），没有弱化产品能力检查。原native测试首次暴露单租约，修复后全script通过，不掩盖失败。最终窗口/候选构建/签名结果见本PR交接，不称实际双发送者正文并发/最终UI实机测过。当前不换用户app/不合main/CI/升版/发行，版本仍开发候选0.4.2。下一Windows复审修正，再做未完成的并发/换钥/IP/切换边界及实机操作卡。
+
+
+### MAC-INBOX-01 R3错误提示与接收切换验证（2026-12-14）
+
+接收review6330015992：R2预算/租约与顺序修正已被确认，剩余P2是Inbox error不可见。恢复父窗口唯一inbox.error banner（entry循环之外，含关闭按钮/AX inbox-error），默认目录模式pending卡新增“选择其他位置”，不覆盖保护不变；新保存尝试清旧错，命令失败清无效savedURL，保留可重试pending。ModelTests覆盖目标已有文件内容不变/不发命令、失败completion提示/清目标、重试成功清错、kind23信任失败发布。
+
+响应复审非阻塞建议增加timeline ID断言后，真发现同Date时间粒度造成跨来源排序回退；新ConversationClock用NSLock单调到达序号处理相同Date，既有Date/arrival更新不变。ID与日期均核F1/T2/F3/发/收顺序。
+
+最终ModelTests定向编译运行exit0 /tmp/inbox-r3-model.log；LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-r3-background.log（native未改沿R2）：两成功run同Store重启、不选联系人首次信任/图片缓存/普通文件/目录；普通文件TCP正文发1字节并hold，Swift确认state3后同generation选联系人、ready并写marker，服务端继续正文，exact落盘PASS，后续发送offer/cancelPASS。另两个negative run：新设备拒绝后重复报文不重弹/无业务交付/TCP，原已pin设备换key同样无业务交付/新信任弹窗/TCP。换钥仍拒绝，重新信任产品入口未实现，不冒称完成。
+
+bash tools/check-original-core-window.sh exit0 /tmp/inbox-r3-window.log；window-render --inbox-error --light exit0 /tmp/inbox-r3-error-render.log，实际view_image检查build/ipmsg-core/inbox-error.png，顶部唯一橙色“目标已存在，请选择新位置”+关闭按钮可见；bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-r3-app.log；strict codesign PASS；exeSHA256 c8832c8e6ac6586a34cfca0b1be3b5db0894138dd06cec7b98d47de4948b28d4。未重跑无关native/网络全量CI，root用户三dirty未动。
+
+剩余明确NOT_RUN：两个peer并发完整正文/压力、peer IP变化与缓存/通道撤销恢复、换钥显式重新信任入口、最终实机Windows与Mac操作卡。R2测试只证通道共存不能替代双peer完整正文。本轮不换用户app、merge、升版或发行。下一Windows复审新P2/同Date tie修正和新验证，Mac再补未完边界后才给真机候选。
+
+
+### MAC-INBOX-01 R4 设备端点恢复与双peer正文（2026-12-14）
+
+已拉取Windows三轮review6330197985，接受范围为6980ee98876e90a5e23a374d746b0f6b0f60c3f4的静态修正，不等于最终实机验收。沿用户本轮意见，继续使用现有LT3稳定设备标识+Store pin，不按名称/IP/MAC授予信任。修复已认证peer换端点后旧lane一直占用记录、持续BUSY而无法恢复：撤销旧文件/聊天lane、待授权包、旧ticket与旧发现端点，接收新发现后用原pin重新认证。来自其他端点的EXIT不撤销当前设备。wire、Store pin及加密格式不变；新发现仅能撤销旧授权，不给新端点业务授权。
+
+最终实际命令与结果：
+- bash tools/check-ipmsg-core.sh exit0，/tmp/inbox-r4-native-final.log。含旧C/Swift ABI、预算/租约、原目录流/sink、实际Windows向量、新IPv4注入迁移回归。新源127.0.0.2经过生产routePacket，旧context命令拒绝/旧源key回答拒绝/同pin新ticket与context成功；未配置IP alias或谎称真实换IP套接字。
+- LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0，/tmp/inbox-r4-background-final.log。旧四进程测试（首次/同Store重启/拒绝/换key拒绝）全部通过；新增两个独立身份/RSA对端，在真实TCP均发1byte后hold，Swift确认两张state3卡后共同继续正文，两个图片落盘exact bytes。同runtime无选择联系人，其中一个peer换UDP/TCP端口，保持key/身份，未弹新信任，普通文件手动保存exact bytes，Stop正常完成。此为真实端口变化，非真实IPv4变化。
+- bash tools/build-macos-original-core-app.sh candidate exit0，/tmp/inbox-r4-app-final.log；codesign --verify --deep --strict build/macos-original-core-app/LanTrans.app exit0。执行文件SHA256=61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。Python py_compile、bash -n、git diff --check均通过。UI/模型未改，本轮不重复R3窗口测试；未运行Windows本地基线或云端CI。
+
+过程失败保留：最初完整原生回归停在旧DiscoveryPump Capability snapshot断言，该用例假设端点变化后保留旧授权；现按新行为核旧snapshot NOT_READY、旧key源拒绝、新发现/同pin新ticket后恢复。调整测试没有放宽产品授权。最初真实socket实验绑定127.0.0.2得到errno49，最终改真实端口迁移，并另以生产路由注入覆盖IPv4，不把初次失败称PASS。最终又全跑原生与后台套件成功。
+
+候选保持0.4.2，不覆盖/Applications、不合main/CI/发行，根目录三份用户tests/files不动。下一owner Windows审阅端：复审R4完整SHA的native端点撤销/恢复、旧源/错EXIT检查和新测试，反馈至PR157和Issue158；接收后Mac继续完成换key显式重新信任产品入口及定向验证，再给双方同版本实机卡。实际跨网卡IP变化、最终实体Windows/Mac图片/普通文件/嵌套目录和物理UI仍NOT_RUN；并发测试证明两份有限合成正文，不声称大目录/长时压力或迁移中断续传通过。当前用户无需重发大目录。
+
+
+### MAC-INBOX-01 R4 真机准备（2026-12-14）
+
+已拉取Windows review6330507601及Issue158回执7698833766，完整6f0c5730d44911557d3151b1dfd561e855297a35在R4范围ACCEPTED，无新阻塞。用户已确认双端同网可配合，因此将正常同密钥后台接收真机测试提前进行，与未完成的换key入口分开记录；不是把剩余功能当已完成。新操作卡docs/tasks/background-receive-device-test.md，标识R4-DEVICE-01。
+CUA观察旧PID33477无活动传输卡，正常CmdQ并观察退出，再按完整路径启动已审候选，窗口未选联系人；实际PID62798，lsof核唯一TCP LISTEN/UDP2425，候选exe hash仍61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。无测试消息/文件发送、未点设备信任，/Applications未覆盖。等待Windows本轮READY（可复用已验收Windows包，报source/runtime和样本），后由用户按三轮操作卡测试。不沿用旧IP/READY；本卡全部结果尚NOT_RUN。
+
+
+### MAC-INBOX-01 R5 首位来信自动打开/其他人未读（2026-12-14）
+
+用户实机反馈R4文字/图片均成功，Mac CUA观察原候选窗口的文字及图片已保存/预览，记录为交互实测通过，不冒称独立hash/普通文件/目录通过。用户最终明确：首页第一位发来内容的人自动成为当前对话；已有对话时其他peer仅联系人右侧数字提醒，用户选择后显示并清未读。首页不混排消息。
+
+实现BackgroundInbox对新认证文字/新附件卡发onIncoming(peer)，ChatModel按精确稳定peer ID选择在线发现行，同generation connectContact不重启网络/不额外信任。若发现快照延后，排队第一peer并在kind12到达重试；已有选择/草稿/文件任务不自动抢走。非当前peer每项+1，进度和终态更新不重复计数，最多32peer、每peer999，视图99+。selectContact草稿guard前不清未读；已进入目标行时清计数。未改native/wire/Windows/Store/key/缓存规则。
+
+实际最终：ModelTests使用tools/check-original-core-integration.sh中原swiftc定向编译命令后执行build/ipmsg-core/model-contact-tests exit0 /tmp/inbox-r5-model-final.log，覆盖同名不同ID、快照晚到、首条文字/附件、旧generation忽略、不抢当前聊天/草稿、同附件pending/progress只记一次、草稿阻止切换不清未读、正常选择清计数/不disconnect。LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-r5-background-final.log：先前四进程全通过，首次认证附件自动打开正确peer并ready；两独立peer真实并发完整正文核bytes且选中第一人/第二人计数1不被进度重复、端口变化后保持选择。bash tools/check-original-core-window.sh exit0 /tmp/inbox-r5-window.log（composer、drafts、menu-bar）；额外build/ipmsg-core/window-render build/ipmsg-core/inbox-unread.png --unread --light exit0 /tmp/inbox-r5-unread-render.log，实际view_image确认联系人“设计工作站”右侧数字2、当前仍为Windows资料电脑、内容未混排。
+
+bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-r5-app.log；codesign --verify --deep --strict exit0；exeSHA256 520219ecebd728ea9b74210e402dd6eb504b1104c25253e3a4d673f90c666a96。UI/模型改动不重复原生全套或云CI。最终源码通过git diff --check。
+
+CUA确认旧候选只有已保存图片/文字且无活动传输，正常CmdQ退出（getAXState返回App quit，随后ps确认无LanTrans）。构建后CUA启动新候选，窗口停在首页未选联系人；实际PID63671，ps核完整build路径，lsof核唯一TCP LISTEN/UDP2425。不覆盖/Applications。新交互实机尚待用户首条来信验证；如无第二实体设备，未读多peer真机记NOT_RUN，不能拿回环代替。换key入口仍未完成，不合main/发行/CI，root用户三份tests/files未动。下一Windows复审本轮Swift/UI与测试；用户可在已打开的候选从Windows发送一条文字/图片，检查无需点Mac联系人即显示正确发送人。普通文件/目录矩阵后续继续用新卡。
+
+
+### MAC-INBOX-01 R6: failed automatic selection (2026-12-14)
+
+User requested the Mac-side fix after review reproduced P2. R5 physical text/image/first-sender navigation remain user-PASS. Subsequent inbox-r4.txt, tree/root.txt and tree/nested/child.txt all matched the Windows READY7699253867 SHA256 values on Mac disk; empty/ was empty and the nested structure matched. Finder .DS_Store was retained and excluded from business-tree comparison; see Issue158 comment7700204975. This does not establish large-folder, real-IP-change, or second-physical-peer acceptance.
+
+R6 changes ChatModel and ModelTests only: do not clear unread at selection request or successful completion; clear after the matching kind2 identity is displayed. Pending selection continues to accrue unread. Failure restores browsing/no selection and retains counts; suppress automatic retries until the user clicks a contact (or starts a new runtime). UUID + original generation and lifecycle checks reject outdated completions; disconnect/start invalidate the request. Browse-time/mismatched identity events are ignored. No native/wire/key/pin/cache/Windows/version edits.
+
+Actual validation: the original swiftc ModelTests command from tools/check-original-core-integration.sh compiled and ran build/ipmsg-core/model-contact-tests, exit0 /tmp/inbox-r6-model.log. New assertions cover first failure retaining count1/home, second item count2 without a retry loop, late identity on home not clearing it, manual retry success retaining count2 until kind2, old success/failure/wrong-generation callbacks not changing the newer selection, and an old peer identity not replacing the selected peer. Existing successful routing/draft/timeline/settings tests also passed.
+
+LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-r6-background.log (four existing processes, first sender auto-opens, second peer unread, full concurrent encrypted bodies/exact disk bytes and endpoint-port recovery). bash tools/check-original-core-window.sh exit0 /tmp/inbox-r6-window.log (window/composer, attachment drafts, menu-bar lifecycle). git diff --check passed. No unrelated full native or cloud CI repeat.
+
+To preserve the running R5 candidate PID63671, generated build/build-inbox-r6-app.sh from the existing build script with ONLY candidate output changed to build/macos-original-core-app-r6. bash build/build-inbox-r6-app.sh candidate exit0 /tmp/inbox-r6-app.log; codesign --verify --deep --strict build/macos-original-core-app-r6/LanTrans.app exit0. Executable SHA256 accbd685cafbcfafd7901f5399b21fe636816513b5dcb57d575c6eb108658716. This script/app are generated, not staged. No installed or running app replacement. Next owner Windows reviews the new complete SHA and failure/retry/callback isolation; user need not manufacture a failure or resend files. Explicit changed-key re-trust remains separate unfinished work. No merge/version bump/release/CI. Root worktree's three user tests/files edits remain untouched.

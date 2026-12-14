@@ -26,6 +26,7 @@ static LT_WirePacket frame(NSData *data){LT_WirePacket f{};assert(!LT_WireParseV
 - (void)coreReceivedMessage:(RecvMessage *)message{(void)message;abort();}
 @end
 @interface LTIPPeerDirectory (QueueProbe)
+- (id)inboxLane:(NSData *)peer;
 - (BOOL)queueControl:(uint32_t)command body:(NSString *)body peer:(NSData *)peer endpoint:(LT_DEndpoint)endpoint;
 @end
 @interface TimedDirectory : LTIPPeerDirectory
@@ -89,6 +90,51 @@ int main(){@autoreleasepool {
  UDP capUDP;int capTCP=socket(AF_INET,SOCK_STREAM,0);assert(capTCP>=0);sockaddr_in capBind{};capBind.sin_family=AF_INET;capBind.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
  assert(!bind(capTCP,(sockaddr*)&capBind,sizeof(capBind))&&!listen(capTCP,1));
  assert(!fcntl(capTCP,F_SETFL,fcntl(capTCP,F_GETFL,0)|O_NONBLOCK));
+ // Same directory/runtime: two receive-only lanes and outgoing lane coexist.
+ LTIPPeerDirectory *savedDirectory=capDirectory;
+ capDirectory=[[TimedDirectory alloc]initWithProviders:capProviders host:capHost];capDirectory.time=1;
+ assert(![capDirectory startAnnouncements:capTargets refreshInterfaces:NO]);
+ assert([capDirectory routePacket:packet(0x03e40001) address:capIP port:43999]);
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:capIP port:43999]);
+ NSDictionary *budgetOffer=[capDirectory snapshots][0];assert(![capDirectory confirmPeer:capPeer ticket:[budgetOffer[@"ticket"]unsignedLongLongValue] fingerprint:budgetOffer[@"fingerprint"]]);
+ uint64_t savedTicket=capTicket,savedRevision=onlineRevision;capTicket=[budgetOffer[@"ticket"]unsignedLongLongValue];onlineRevision=[[capDirectory fileCapabilities:capPeer][@"revision"]unsignedLongLongValue];clear(capDirectory);
+ assert(![capDirectory startInboxUDP:capUDP.fd generation:1]);clear(capDirectory);
+ assert([capDirectory inboxLane:capPeer]);
+ NSData *secondPeer=[[@"LT3-" stringByAppendingString:[@"" stringByPaddingToLength:64 withString:@"c" startingAtIndex:0]]dataUsingEncoding:NSASCIIStringEncoding];
+ auto secondPacket=[&](uint32_t command,const char *body){NSData *original=packet(command,body);NSMutableData *copy=[original mutableCopy];std::string token="LT3-"+std::string(64,'b');const char *at=(const char*)memmem(copy.bytes,copy.length,token.data(),token.size());assert(at);memcpy((char*)copy.mutableBytes+(at-(const char*)copy.bytes),secondPeer.bytes,68);return copy;};
+ assert([capDirectory routePacket:secondPacket(0x03e40001,"second") address:capIP port:43998]);
+ assert([capDirectory routePacket:secondPacket(0x73,capAnswer.c_str()) address:capIP port:43998]);
+ NSDictionary *secondOffer=[capDirectory snapshots][1];assert(![capDirectory confirmPeer:secondPeer ticket:[secondOffer[@"ticket"]unsignedLongLongValue] fingerprint:secondOffer[@"fingerprint"]]);
+ clear(capDirectory);assert([capDirectory inboxLane:secondPeer]);
+ assert(![capDirectory enableFilesChecked:capPeer ticket:capTicket revision:onlineRevision udp:capUDP.fd listener:capTCP generation:1]);clear(capDirectory);
+ assert([capDirectory inboxContext:capPeer]&&[capDirectory inboxContext:secondPeer]);
+ [capDirectory stopFiles];clear(capDirectory);
+ assert(![capDirectory enableFilesChecked:secondPeer ticket:[secondOffer[@"ticket"]unsignedLongLongValue] revision:[[capDirectory fileCapabilities:secondPeer][@"revision"]unsignedLongLongValue] udp:capUDP.fd listener:capTCP generation:1]);clear(capDirectory);
+ [capDirectory stopInbox];clear(capDirectory);assert(![capDirectory inboxContext:capPeer]);
+ assert(![capDirectory startInboxUDP:capUDP.fd generation:1]);clear(capDirectory);
+ assert([capDirectory inboxLane:capPeer]&&[capDirectory inboxLane:secondPeer]);
+ // Inject IPv4 source migration through the production routing entry. No
+ // secondary loopback alias is configured and no packet is sent to 127.0.0.2.
+ NSDictionary *oldInbox=[capDirectory inboxContext:capPeer];assert(oldInbox);
+ uint64_t oldContext=[oldInbox[@"context"]unsignedLongLongValue];
+ const uint32_t movedIP=htonl(0x7f000002);
+ assert([capDirectory routePacket:packet(0x03e40001,"renamed same device") address:movedIP port:43999]);
+ assert(![capDirectory inboxContext:capPeer]);
+ assert([capDirectory inboxCommand:4 transfer:1 path:[NSData data] peer:capPeer context:oldContext ticket:[oldInbox[@"ticket"]unsignedLongLongValue] revision:[oldInbox[@"revision"]unsignedLongLongValue]]==LT_IC_NOT_READY);
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:capIP port:43999]);
+ assert(![capDirectory inboxContext:capPeer]); // Old source must not reactivate.
+ assert([capDirectory routePacket:packet(0x73,capAnswer.c_str()) address:movedIP port:43999]);
+ NSDictionary *movedOffer=nil;for(NSDictionary *r in [capDirectory snapshots])if([r[@"peer"]isEqual:capPeer])movedOffer=r;
+ assert(movedOffer&&[movedOffer[@"known"]unsignedIntValue]==1&&[movedOffer[@"ticket"]unsignedLongLongValue]!=capTicket);
+ assert(![capDirectory confirmPeer:capPeer ticket:[movedOffer[@"ticket"]unsignedLongLongValue] fingerprint:movedOffer[@"fingerprint"]]);clear(capDirectory);
+ assert([capDirectory inboxLane:capPeer]);assert([[capDirectory inboxContext:capPeer][@"context"]unsignedLongLongValue]!=oldContext);
+ puts("PASS injected IPv4 migration revokes old context/ticket, rejects old source, preserves same-key pin and prepares new context; no name-based trust");
+ [capDirectory stopFiles];[capDirectory stopInbox];clear(capDirectory);
+ // Remove second synthetic contact so original queue-pressure assertions below
+ // retain their two-announcement transition fixture.
+ assert([capDirectory routePacket:secondPacket(2,"") address:capIP port:43998]);clear(capDirectory);
+ puts("PASS same runtime two inbox + outgoing reservation, receive-first/send-first, outgoing reprepare and inbox Stop release; no restart");
+ [capDirectory stop];capDirectory=(TimedDirectory *)savedDirectory;capTicket=savedTicket;onlineRevision=savedRevision;
  // Fill all 64 slots with non-presence replies, plus a leased reply.
  clear(capDirectory);[capDirectory finishOutbound:beforeReady];
  LT_DEndpoint pressureTarget{};memcpy(pressureTarget.address,&capIP,4);pressureTarget.port=43999;

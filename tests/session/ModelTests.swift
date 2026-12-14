@@ -1,5 +1,9 @@
 import Foundation
 final class FakeClient: SessionClient {
+ var supportsBackgroundReceive = false
+ var inboxResult:Int32=0
+ var inboxCalls=0
+ func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {inboxCalls+=1;completion(inboxResult)}
  var onEvent: ((SessionEvent) -> Void)?
  let reportURL = URL(fileURLWithPath: "/synthetic-report")
  var completion: ((UInt64, Int32) -> Void)?
@@ -23,6 +27,40 @@ final class FakeClient: SessionClient {
 }
 @main struct ModelTests {
  @MainActor static func main() {
+  let inboxClient=FakeClient(),background=BackgroundInbox(client:FakeClient())
+  _=background
+  let inboxModel=BackgroundInbox(client:inboxClient)
+  inboxModel.start(1)
+  let inboxBinding=FileBinding(generation:1,nativeGeneration:1,peer:"peer",transfer:1,context:1)
+  inboxModel.apply(SessionEvent(fileBinding:inboxBinding,generation:1,kind:21,text:"ordinary.bin",peerID:"peer",transfer:1,total:1,fileState:2))
+  let pending=inboxModel.attachments[0]
+  let temporary=FileManager.default.temporaryDirectory.appendingPathComponent("inbox-error-"+UUID().uuidString)
+  try! Data("original".utf8).write(to:temporary)
+  defer {try? FileManager.default.removeItem(at:temporary)}
+  inboxModel.save(pending,to:temporary)
+  precondition(inboxModel.error?.contains("目标已存在")==true && inboxClient.inboxCalls==0)
+  precondition(try! Data(contentsOf:temporary)==Data("original".utf8))
+  inboxClient.inboxResult=5
+  let fresh=temporary.appendingPathExtension("new")
+  inboxModel.save(pending,to:fresh)
+  precondition(inboxModel.error?.contains("接收未开始")==true && inboxClient.inboxCalls==1 && inboxModel.attachments[0].savedURL==nil)
+  inboxClient.inboxResult=0;inboxModel.save(pending,to:fresh)
+  precondition(inboxModel.error==nil && inboxClient.inboxCalls==2 && inboxModel.attachments[0].savedURL==fresh)
+  inboxModel.apply(SessionEvent(generation:1,kind:23,text:"设备信任未建立，请重试。"))
+  precondition(inboxModel.error?.contains("信任未建立")==true)
+  print("PASS inbox errors: no-overwrite visible error, failed command clears target, retry clears error, trust failure published")
+  let timelinePeer="timeline-peer"
+  let f1=FileCard(id:901,generation:1,name:"first",total:1,completed:0,state:2,outgoing:false,failure:0,binding:FileBinding(generation:1,nativeGeneration:1,peer:timelinePeer,transfer:901,context:1))
+  let t2=InboxMessage(peer:timelinePeer,name:"peer",text:"second")
+  let f3=FileCard(id:903,generation:1,name:"third",total:1,completed:0,state:2,outgoing:false,failure:0,binding:FileBinding(generation:1,nativeGeneration:1,peer:timelinePeer,transfer:903,context:1))
+  let outgoing=ChatMessage(id:"fourth",generation:1,packet:4,outgoing:true,text:"fourth",date:Date(),delivery:"送达")
+  let t5=InboxMessage(peer:timelinePeer,name:"peer",text:"fifth")
+  let timeline=ConversationEntry.ordered(messages:[outgoing],files:[],inboxMessages:[t2,t5],inboxFiles:[InboxAttachment(card:f1,peerName:"peer"),InboxAttachment(card:f3,peerName:"peer")],peer:timelinePeer)
+  precondition(timeline.count==5 && timeline.map(\.date)==[f1.date,t2.date,f3.date,outgoing.date,t5.date])
+  precondition(timeline.map(\.id)==[ConversationEntry.inboxFile(InboxAttachment(card:f1,peerName:"peer")).id,ConversationEntry.inboxMessage(t2).id,ConversationEntry.inboxFile(InboxAttachment(card:f3,peerName:"peer")).id,ConversationEntry.message(outgoing).id,ConversationEntry.inboxMessage(t5).id])
+  precondition(ConversationEntry.ordered(messages:[],files:[],inboxMessages:[t2],inboxFiles:[],peer:"other").isEmpty)
+  var updated=f1;updated.state=5;updated.completed=1;precondition(updated.date==f1.date)
+  print("PASS chronological F1/T2/F3 before selection + outgoing/T5 interleave, peer filter and card date retention")
   for mode in 0...2 {
    for transfer in [false,true] {
     for messages in [false,true] {
@@ -110,6 +148,63 @@ final class FakeClient: SessionClient {
   let a=PresenceContact(id:"LT3-"+String(repeating:"a",count:64),name:"same name",online:true,away:false,address:"192.0.2.1")
   let b=PresenceContact(id:"LT3-"+String(repeating:"b",count:64),name:"same name",online:true,away:false,address:"192.0.2.2")
   let offline=PresenceContact(id:"offline",name:"offline",online:false,away:false,address:"192.0.2.3")
+  let autoClient=FakeClient();autoClient.supportsBackgroundReceive=true
+  let autoModel=ChatModel(client:autoClient);autoModel.startDiscovery();autoClient.completion?(70,0)
+  autoModel.inbox.apply(SessionEvent(generation:69,kind:22,text:"stale",peerID:b.id))
+  precondition(autoModel.unreadByPeer.isEmpty)
+  autoModel.inbox.apply(SessionEvent(generation:70,kind:22,text:"arrived before presence snapshot",peerID:b.id))
+  precondition(autoClient.selectedContacts.isEmpty && autoModel.unreadByPeer[b.id]==1)
+  autoModel.apply(SessionEvent(contacts:[a,b],generation:70,kind:12))
+  precondition(autoClient.selectedContacts==[b] && autoClient.disconnected.isEmpty && autoModel.generation==70 && autoModel.unreadByPeer[b.id]==1)
+  autoClient.completion?(70,0)
+  autoModel.apply(SessionEvent(generation:70,kind:2,peerID:b.id,name:b.name));autoModel.apply(SessionEvent(generation:70,kind:4))
+  autoModel.draft="keep my draft"
+  let incomingBinding=FileBinding(generation:70,nativeGeneration:70,peer:a.id,transfer:801,context:9)
+  autoModel.inbox.apply(SessionEvent(fileBinding:incomingBinding,generation:70,kind:21,text:"new.txt",peerID:a.id,transfer:801,total:10,fileState:2))
+  autoModel.inbox.apply(SessionEvent(fileBinding:incomingBinding,generation:70,kind:21,text:"new.txt",peerID:a.id,transfer:801,total:10,completed:1,fileState:3))
+  autoModel.inbox.apply(SessionEvent(generation:70,kind:22,text:"another sender",peerID:a.id))
+  precondition(autoModel.contact?.id==b.id && autoModel.draft=="keep my draft" && autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b])
+  autoModel.selectContact(a)
+  precondition(autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b] && autoModel.draft=="keep my draft")
+  autoModel.draft="";autoModel.selectContact(a)
+  precondition(autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b,a] && autoClient.disconnected.isEmpty)
+  autoClient.completion?(70,0)
+  precondition(autoModel.unreadByPeer[a.id]==2)
+  autoModel.apply(SessionEvent(generation:70,kind:2,peerID:a.id,name:a.name))
+  precondition(autoModel.unreadByPeer[a.id]==nil)
+  let retryClient=FakeClient();retryClient.supportsBackgroundReceive=true
+  let retryModel=ChatModel(client:retryClient);retryModel.startDiscovery();retryClient.completion?(72,0)
+  retryModel.apply(SessionEvent(contacts:[a,b],generation:72,kind:12))
+  retryModel.inbox.apply(SessionEvent(generation:72,kind:22,text:"first",peerID:a.id))
+  precondition(retryModel.unreadByPeer[a.id]==1)
+  retryClient.completion?(72,1)
+  precondition(retryModel.browsing && retryModel.contact==nil && !retryModel.ready && retryModel.unreadByPeer[a.id]==1)
+  retryModel.inbox.apply(SessionEvent(generation:72,kind:22,text:"second",peerID:a.id))
+  precondition(retryModel.unreadByPeer[a.id]==2 && retryClient.selectedContacts==[a])
+  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name))
+  precondition(retryModel.contact==nil && retryModel.unreadByPeer[a.id]==2)
+  retryModel.selectContact(a);retryClient.completion?(72,0)
+  precondition(retryModel.unreadByPeer[a.id]==2 && retryModel.error==nil)
+  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));retryModel.apply(SessionEvent(generation:72,kind:4))
+  precondition(retryModel.contact?.id==a.id && retryModel.unreadByPeer[a.id]==nil)
+  retryModel.selectContact(b);let oldCallback=retryClient.completion!
+  retryModel.selectContact(a);let currentCallback=retryClient.completion!
+  oldCallback(72,1);oldCallback(999,0)
+  precondition(retryModel.error==nil && retryModel.generation==72 && !retryModel.browsing)
+  retryModel.apply(SessionEvent(generation:72,kind:2,peerID:b.id,name:b.name))
+  precondition(retryModel.contact==nil)
+  currentCallback(72,0);retryModel.apply(SessionEvent(generation:72,kind:2,peerID:a.id,name:a.name));retryModel.apply(SessionEvent(generation:72,kind:4))
+  oldCallback(72,1)
+  precondition(retryModel.contact?.id==a.id && retryModel.ready && retryModel.error==nil && retryClient.disconnected.isEmpty)
+  print("PASS failed open keeps unread and restores home, later content counts without retry loop, manual retry clears only on displayed identity, stale callbacks/identity ignored")
+  let attachmentClient=FakeClient();attachmentClient.supportsBackgroundReceive=true
+  let attachmentModel=ChatModel(client:attachmentClient);attachmentModel.startDiscovery();attachmentClient.completion?(71,0)
+  attachmentModel.apply(SessionEvent(contacts:[a,b],generation:71,kind:12))
+  let firstBinding=FileBinding(generation:71,nativeGeneration:71,peer:a.id,transfer:802,context:10)
+  attachmentModel.inbox.apply(SessionEvent(fileBinding:firstBinding,generation:71,kind:21,text:"first.bin",peerID:a.id,transfer:802,total:10,fileState:2))
+  precondition(attachmentClient.selectedContacts==[a] && attachmentClient.disconnected.isEmpty && attachmentModel.generation==71)
+  print("PASS authenticated text/attachment opens exact peer ID, delayed presence resolves sender, other chat/draft preserved, unread once per item and cleared on selection; no runtime restart")
+
   browser.apply(SessionEvent(contacts:[a,b,offline],generation:20,kind:12))
   precondition(browser.browsing && !browser.ready && browser.trustOffer==nil && discovery.selectedContacts.isEmpty)
   browser.selectContact(offline)

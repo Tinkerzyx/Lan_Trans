@@ -60,6 +60,7 @@ int testRequest(const uint8_t *,uint32_t,const LT_CKey *,const LT_CKey *,const s
 struct Engine {
  std::unique_ptr<Host> ownedHost;
  struct State;struct Runner;std::unique_ptr<State> state;std::unique_ptr<Runner> runner;
+ // -2 is receive-only: no listener is created or borrowed.
  // Borrowed listener must be exclusive to this engine and outlive it; -1 uses legacy owned listener.
  Engine(Host &,const std::string &,const std::string &,const LT_CKey *,const LT_CKey *,uint32_t,uint16_t,uint16_t,int,bool,int borrowedListener=-1);
 private:
