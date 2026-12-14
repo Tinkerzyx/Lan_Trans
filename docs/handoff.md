@@ -2141,3 +2141,9 @@ bash tools/check-original-core-window.sh exit0 /tmp/inbox-r3-window.log；window
 过程失败保留：最初完整原生回归停在旧DiscoveryPump Capability snapshot断言，该用例假设端点变化后保留旧授权；现按新行为核旧snapshot NOT_READY、旧key源拒绝、新发现/同pin新ticket后恢复。调整测试没有放宽产品授权。最初真实socket实验绑定127.0.0.2得到errno49，最终改真实端口迁移，并另以生产路由注入覆盖IPv4，不把初次失败称PASS。最终又全跑原生与后台套件成功。
 
 候选保持0.4.2，不覆盖/Applications、不合main/CI/发行，根目录三份用户tests/files不动。下一owner Windows审阅端：复审R4完整SHA的native端点撤销/恢复、旧源/错EXIT检查和新测试，反馈至PR157和Issue158；接收后Mac继续完成换key显式重新信任产品入口及定向验证，再给双方同版本实机卡。实际跨网卡IP变化、最终实体Windows/Mac图片/普通文件/嵌套目录和物理UI仍NOT_RUN；并发测试证明两份有限合成正文，不声称大目录/长时压力或迁移中断续传通过。当前用户无需重发大目录。
+
+
+### MAC-INBOX-01 R4 真机准备（2026-12-14）
+
+已拉取Windows review6330507601及Issue158回执7698833766，完整6f0c5730d44911557d3151b1dfd561e855297a35在R4范围ACCEPTED，无新阻塞。用户已确认双端同网可配合，因此将正常同密钥后台接收真机测试提前进行，与未完成的换key入口分开记录；不是把剩余功能当已完成。新操作卡docs/tasks/background-receive-device-test.md，标识R4-DEVICE-01。
+CUA观察旧PID33477无活动传输卡，正常CmdQ并观察退出，再按完整路径启动已审候选，窗口未选联系人；实际PID62798，lsof核唯一TCP LISTEN/UDP2425，候选exe hash仍61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。无测试消息/文件发送、未点设备信任，/Applications未覆盖。等待Windows本轮READY（可复用已验收Windows包，报source/runtime和样本），后由用户按三轮操作卡测试。不沿用旧IP/READY；本卡全部结果尚NOT_RUN。
