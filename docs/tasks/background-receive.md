@@ -45,3 +45,8 @@ R4最终验证：原生完整check-ipmsg-core、后台四进程负正例+双peer
 用户实机确认R4未选联系人时文字与图片已正常收到，提出首页不应无头等待；最终约定：首页第一位已认证来信者自动成为当前聊天，进入聊天后其他peer只在联系人条目右侧显示未读数字，由用户择时打开。首页不混排内容。不按名称/IP选人、不额外信任。
 
 BackgroundInbox仅在新认证文字/新附件卡通知ChatModel，按精确peer ID匹配在线发现行；发现快照稍晚可排队等待第一peer。自动选择复用原同generation connectContact，不重启引擎。当前选择/草稿/发送任务保留；其他来信按项计数，传输state/进度不重复加数，切换成功后清未读；草稿阻止切换则不清未读。数字上限999，视图超过99显示99+，peer映射最多32项。换key入口仍另行待完。
+
+
+## R6: preserve unread when opening fails (2026-12-14)
+
+Fix the P2 reproduced in PR157 comment7700408640. Requesting a conversation no longer clears unread. A matching kind2 identity event displays the selected peer and then clears its count. Pending selection is not considered read. Failure returns to a retryable home page, retains messages/counts, and pauses automatic opening to avoid retrying on every incoming item. The user can explicitly retry. Each asynchronous selection completion is bound to a UUID and the original generation; stale callbacks cannot roll back a newer selection. Browse-time or mismatched-peer identity events are ignored. No native/wire/Store/Windows/cache changes.
