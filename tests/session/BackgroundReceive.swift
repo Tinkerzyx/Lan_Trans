@@ -33,7 +33,8 @@ import Foundation
   }
   spin({model.inbox.attachments.contains {$0.card.name=="auto.png" && $0.card.state==5}},"trusted image caches without selected chat",seconds:25)
   let image=model.inbox.attachments.first {$0.card.name=="auto.png"}!
-  precondition(model.contact==nil && !model.ready && image.savedURL != nil)
+  spin({model.contact?.id==image.card.binding?.peer && model.ready},"authenticated sender conversation opens automatically")
+  precondition(image.savedURL != nil)
   precondition(try! Data(contentsOf:image.savedURL!) == Data(contentsOf:root.appendingPathComponent("images/source.png")))
   precondition(model.inbox.trustOffer==nil)
   try! Data().write(to:root.appendingPathComponent("image-done"))
@@ -44,7 +45,7 @@ import Foundation
   precondition(model.inbox.attachments.first {$0.id==ordinary.id}!.card.state==2)
   try! Data().write(to:root.appendingPathComponent("manual-authorized"))
   model.inbox.save(ordinary,to:root.appendingPathComponent("ordinary-saved.png"))
-  spin({model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==3},"background receiving before conversation selection")
+  spin({model.inbox.attachments.first {$0.id==ordinary.id}?.card.state==3},"background receiving after automatic conversation selection")
   let runtime=model.generation
   guard let sender=model.discoveredContacts.first(where:{$0.online}) else {fatalError("sender absent")}
   model.selectContact(sender)
@@ -76,6 +77,6 @@ import Foundation
   let cached=IncomingImagePolicy.allows(FileCard(id:1,generation:1,name:"folder.png",total:9,completed:0,state:2,outgoing:false,image:true,directory:true,failure:0))
   precondition(!cached)
   var shutdown=false;model.prepareToQuit {shutdown=true};spin({shutdown},"quit with inbox workers joined")
-  print("PASS background discovery advertises file support; unselected inbound one-time consent; image auto-cache; ordinary image suffix manual; directory exact receive; "+(repeatRun ? "persisted key no new consent" : "fresh device consent"))
+  print("PASS background discovery advertises file support; starts unselected, authenticated sender auto-opens; one-time consent; image auto-cache; ordinary image suffix manual; directory exact receive; "+(repeatRun ? "persisted key no new consent" : "fresh device consent"))
  }
 }

@@ -55,6 +55,11 @@ final class WindowFixture: SessionClient {
   m.files.append(FileCard(id: 44, generation: 1, name: "photo.JPEG", total: 5, completed: 5, state: 4, outgoing: true, failure: 0))
   m.files.append(FileCard(id: 45, generation: 1, name: "README", total: 5, completed: 0, state: 2, outgoing: false, failure: 0))
   if CommandLine.arguments.contains("--inbox-error") {m.inbox.error="目标已存在，请选择新位置。"}
+  if CommandLine.arguments.contains("--unread") {
+   m.inbox.apply(SessionEvent(generation:1,kind:22,text:"另一台电脑的新消息",peerID:"away",name:"设计工作站"))
+   m.inbox.apply(SessionEvent(generation:1,kind:22,text:"第二条消息",peerID:"away",name:"设计工作站"))
+   precondition(m.unreadByPeer["away"]==2 && m.contact?.id=="fixture-device")
+  }
   stage("hosting-view")
   let theme: ColorScheme = CommandLine.arguments.contains("--light") ? .light : .dark
   let view = NSHostingView(rootView: ChatWindow(model:m).environment(\.colorScheme, theme));view.frame=NSRect(x:0,y:0,width:1040,height:720)

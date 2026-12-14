@@ -2147,3 +2147,16 @@ bash tools/check-original-core-window.sh exit0 /tmp/inbox-r3-window.log；window
 
 已拉取Windows review6330507601及Issue158回执7698833766，完整6f0c5730d44911557d3151b1dfd561e855297a35在R4范围ACCEPTED，无新阻塞。用户已确认双端同网可配合，因此将正常同密钥后台接收真机测试提前进行，与未完成的换key入口分开记录；不是把剩余功能当已完成。新操作卡docs/tasks/background-receive-device-test.md，标识R4-DEVICE-01。
 CUA观察旧PID33477无活动传输卡，正常CmdQ并观察退出，再按完整路径启动已审候选，窗口未选联系人；实际PID62798，lsof核唯一TCP LISTEN/UDP2425，候选exe hash仍61f3ae3b10a15abcb97dabcbc8289d1d1a51eeb5e108505bf3cfd068bd40a289。无测试消息/文件发送、未点设备信任，/Applications未覆盖。等待Windows本轮READY（可复用已验收Windows包，报source/runtime和样本），后由用户按三轮操作卡测试。不沿用旧IP/READY；本卡全部结果尚NOT_RUN。
+
+
+### MAC-INBOX-01 R5 首位来信自动打开/其他人未读（2026-12-14）
+
+用户实机反馈R4文字/图片均成功，Mac CUA观察原候选窗口的文字及图片已保存/预览，记录为交互实测通过，不冒称独立hash/普通文件/目录通过。用户最终明确：首页第一位发来内容的人自动成为当前对话；已有对话时其他peer仅联系人右侧数字提醒，用户选择后显示并清未读。首页不混排消息。
+
+实现BackgroundInbox对新认证文字/新附件卡发onIncoming(peer)，ChatModel按精确稳定peer ID选择在线发现行，同generation connectContact不重启网络/不额外信任。若发现快照延后，排队第一peer并在kind12到达重试；已有选择/草稿/文件任务不自动抢走。非当前peer每项+1，进度和终态更新不重复计数，最多32peer、每peer999，视图99+。selectContact草稿guard前不清未读；已进入目标行时清计数。未改native/wire/Windows/Store/key/缓存规则。
+
+实际最终：ModelTests使用tools/check-original-core-integration.sh中原swiftc定向编译命令后执行build/ipmsg-core/model-contact-tests exit0 /tmp/inbox-r5-model-final.log，覆盖同名不同ID、快照晚到、首条文字/附件、旧generation忽略、不抢当前聊天/草稿、同附件pending/progress只记一次、草稿阻止切换不清未读、正常选择清计数/不disconnect。LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/inbox-r5-background-final.log：先前四进程全通过，首次认证附件自动打开正确peer并ready；两独立peer真实并发完整正文核bytes且选中第一人/第二人计数1不被进度重复、端口变化后保持选择。bash tools/check-original-core-window.sh exit0 /tmp/inbox-r5-window.log（composer、drafts、menu-bar）；额外build/ipmsg-core/window-render build/ipmsg-core/inbox-unread.png --unread --light exit0 /tmp/inbox-r5-unread-render.log，实际view_image确认联系人“设计工作站”右侧数字2、当前仍为Windows资料电脑、内容未混排。
+
+bash tools/build-macos-original-core-app.sh candidate exit0 /tmp/inbox-r5-app.log；codesign --verify --deep --strict exit0；exeSHA256 520219ecebd728ea9b74210e402dd6eb504b1104c25253e3a4d673f90c666a96。UI/模型改动不重复原生全套或云CI。最终源码通过git diff --check。
+
+CUA确认旧候选只有已保存图片/文字且无活动传输，正常CmdQ退出（getAXState返回App quit，随后ps确认无LanTrans）。构建后CUA启动新候选，窗口停在首页未选联系人；实际PID63671，ps核完整build路径，lsof核唯一TCP LISTEN/UDP2425。不覆盖/Applications。新交互实机尚待用户首条来信验证；如无第二实体设备，未读多peer真机记NOT_RUN，不能拿回环代替。换key入口仍未完成，不合main/发行/CI，root用户三份tests/files未动。下一Windows复审本轮Swift/UI与测试；用户可在已打开的候选从Windows发送一条文字/图片，检查无需点Mac联系人即显示正确发送人。普通文件/目录矩阵后续继续用新卡。

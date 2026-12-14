@@ -1,5 +1,6 @@
 import Foundation
 final class FakeClient: SessionClient {
+ var supportsBackgroundReceive = false
  var inboxResult:Int32=0
  var inboxCalls=0
  func inboxFile(_ operation:UInt32,binding:FileBinding,path:String?,completion:@escaping(Int32)->Void) {inboxCalls+=1;completion(inboxResult)}
@@ -147,6 +148,34 @@ final class FakeClient: SessionClient {
   let a=PresenceContact(id:"LT3-"+String(repeating:"a",count:64),name:"same name",online:true,away:false,address:"192.0.2.1")
   let b=PresenceContact(id:"LT3-"+String(repeating:"b",count:64),name:"same name",online:true,away:false,address:"192.0.2.2")
   let offline=PresenceContact(id:"offline",name:"offline",online:false,away:false,address:"192.0.2.3")
+  let autoClient=FakeClient();autoClient.supportsBackgroundReceive=true
+  let autoModel=ChatModel(client:autoClient);autoModel.startDiscovery();autoClient.completion?(70,0)
+  autoModel.inbox.apply(SessionEvent(generation:69,kind:22,text:"stale",peerID:b.id))
+  precondition(autoModel.unreadByPeer.isEmpty)
+  autoModel.inbox.apply(SessionEvent(generation:70,kind:22,text:"arrived before presence snapshot",peerID:b.id))
+  precondition(autoClient.selectedContacts.isEmpty && autoModel.unreadByPeer[b.id]==1)
+  autoModel.apply(SessionEvent(contacts:[a,b],generation:70,kind:12))
+  precondition(autoClient.selectedContacts==[b] && autoClient.disconnected.isEmpty && autoModel.generation==70 && autoModel.unreadByPeer[b.id]==nil)
+  autoClient.completion?(70,0)
+  autoModel.apply(SessionEvent(generation:70,kind:2,peerID:b.id,name:b.name));autoModel.apply(SessionEvent(generation:70,kind:4))
+  autoModel.draft="keep my draft"
+  let incomingBinding=FileBinding(generation:70,nativeGeneration:70,peer:a.id,transfer:801,context:9)
+  autoModel.inbox.apply(SessionEvent(fileBinding:incomingBinding,generation:70,kind:21,text:"new.txt",peerID:a.id,transfer:801,total:10,fileState:2))
+  autoModel.inbox.apply(SessionEvent(fileBinding:incomingBinding,generation:70,kind:21,text:"new.txt",peerID:a.id,transfer:801,total:10,completed:1,fileState:3))
+  autoModel.inbox.apply(SessionEvent(generation:70,kind:22,text:"another sender",peerID:a.id))
+  precondition(autoModel.contact?.id==b.id && autoModel.draft=="keep my draft" && autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b])
+  autoModel.selectContact(a)
+  precondition(autoModel.unreadByPeer[a.id]==2 && autoClient.selectedContacts==[b] && autoModel.draft=="keep my draft")
+  autoModel.draft="";autoModel.selectContact(a)
+  precondition(autoModel.unreadByPeer[a.id]==nil && autoClient.selectedContacts==[b,a] && autoClient.disconnected.isEmpty)
+  let attachmentClient=FakeClient();attachmentClient.supportsBackgroundReceive=true
+  let attachmentModel=ChatModel(client:attachmentClient);attachmentModel.startDiscovery();attachmentClient.completion?(71,0)
+  attachmentModel.apply(SessionEvent(contacts:[a,b],generation:71,kind:12))
+  let firstBinding=FileBinding(generation:71,nativeGeneration:71,peer:a.id,transfer:802,context:10)
+  attachmentModel.inbox.apply(SessionEvent(fileBinding:firstBinding,generation:71,kind:21,text:"first.bin",peerID:a.id,transfer:802,total:10,fileState:2))
+  precondition(attachmentClient.selectedContacts==[a] && attachmentClient.disconnected.isEmpty && attachmentModel.generation==71)
+  print("PASS authenticated text/attachment opens exact peer ID, delayed presence resolves sender, other chat/draft preserved, unread once per item and cleared on selection; no runtime restart")
+
   browser.apply(SessionEvent(contacts:[a,b,offline],generation:20,kind:12))
   precondition(browser.browsing && !browser.ready && browser.trustOffer==nil && discovery.selectedContacts.isEmpty)
   browser.selectContact(offline)

@@ -186,6 +186,12 @@ struct ChatWindow: View {
                                 Text((row.online ? (row.away ? "离开" : "在线") : "离线") + " · " + row.address).font(.caption2).foregroundColor(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 0)
+                            if let unread = model.unreadByPeer[row.id], unread > 0 {
+                                Text(unread > 99 ? "99+" : String(unread)).font(.caption2.bold())
+                                    .foregroundColor(.white).padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Color.accentColor).clipShape(Capsule())
+                                    .accessibilityLabel("\(unread) 条未读消息")
+                            }
                         }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                             .background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)

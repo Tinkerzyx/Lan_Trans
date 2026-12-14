@@ -211,6 +211,8 @@ struct PendingAttachment: Identifiable {
     @Published var ip = ""
     @Published var draft = ""
     @Published var discoveredContacts: [PresenceContact] = []
+    @Published private(set) var unreadByPeer: [String:Int] = [:]
+    private var pendingIncomingPeer: String?
     @Published var contact: Contact?
     @Published var messages: [ChatMessage] = []
     @Published var status = "未连接"
@@ -251,6 +253,7 @@ struct PendingAttachment: Identifiable {
         self.client = client
         client.onEvent = { [weak self] event in self?.apply(event) }
         inbox.onNotice = { [weak self] title,text,file in self?.onNotice?(title,text,file) }
+        inbox.onIncoming = { [weak self] peer in self?.receivedFromInbox(peer) }
     }
     var draftBytes: Int { draft.utf8.count }
     var canSend: Bool { client.supportsTextSend && ready && !disconnecting && draftBytes <= 16384 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !draft.contains("\0") }
@@ -267,8 +270,30 @@ struct PendingAttachment: Identifiable {
     func selectContact(_ row: PresenceContact) {
         guard supportsDiscovery, row.online, discoveredContacts.contains(row), canSelectContact else { return }
         if contact?.id == row.id, ready, let selected = currentSelection,
-           selected.address == row.address, selected.port == row.port { return }
+           selected.address == row.address, selected.port == row.port { unreadByPeer[row.id] = nil; return }
+        guard draft.isEmpty else { error = "请先发送或清空当前草稿，再切换联系人。"; return }
+        unreadByPeer[row.id] = nil
+        pendingIncomingPeer = nil
         changeTarget(.contact(row))
+    }
+    private func receivedFromInbox(_ peer: String) {
+        guard active, !closed, !disconnecting, !peer.isEmpty else { return }
+        if contact?.id == peer || currentSelection?.id == peer { return }
+        if unreadByPeer[peer] != nil || unreadByPeer.count < 32 {
+            unreadByPeer[peer] = min(999, (unreadByPeer[peer] ?? 0) + 1)
+        }
+        // Only authenticated business events reach this callback. Resolve the
+        // stable peer ID against discovery; never route by a display name/IP.
+        if browsing && currentSelection == nil && contact == nil {
+            if pendingIncomingPeer == nil { pendingIncomingPeer = peer }
+            openPendingIncoming()
+        }
+    }
+    private func openPendingIncoming() {
+        guard browsing, currentSelection == nil, contact == nil,
+              canSelectContact, draft.isEmpty, let peer = pendingIncomingPeer,
+              let row = discoveredContacts.first(where: { $0.id == peer && $0.online }) else { return }
+        selectContact(row)
     }
     func connectManually() {
         let address = ip.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -292,6 +317,7 @@ struct PendingAttachment: Identifiable {
     private func start(_ target: ConnectionTarget) {
         guard !active, !closed else { return }
         clearPreviews(); fileSourceBinding = nil; generation = 0; fileSupported = false; fileSubmitting = false; error = nil; status = "正在准备连接…"; active = true; ready = false; disconnecting = false
+        pendingIncomingPeer = nil
         switch target {
         case .browse: browsing = true; currentSelection = nil; contact = nil; messages.removeAll(); files.removeAll(); pendingRequests.removeAll()
         case .contact(let row):
@@ -344,6 +370,7 @@ struct PendingAttachment: Identifiable {
             status = ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"].indices.contains(Int(e.phase)) ? ["正在准备本机身份…", "正在准备密钥…", "正在打开连接…", "正在寻找设备…", "正在交换公钥…", "等待核对公钥", "已连接", "正在断开…"][Int(e.phase)] : "正在连接…"
         case 2:
             if let previous = contact, previous.id != e.peerID { fileSourceBinding = nil; fileSupported = false; clearPreviews(); messages.removeAll(); files.removeAll(); pendingRequests.removeAll() }
+            unreadByPeer[e.peerID] = nil
             contact = Contact(id: e.peerID, name: e.name.isEmpty ? "未命名设备" : e.name)
         case 3: withdrawFileContext(); ready = false; status = "等待核对公钥"; trustOffer = TrustOffer(generation: e.generation, fingerprint: e.text, peer: contact?.name ?? "指定设备", binding: e.trustBinding); outstandingTrust = trustOffer
         case 4: fileSupported = !client.requiresBoundFileSource && e.exitCode == 1; ready = true; status = "已连接"; error = e.exitCode == -2 ? "文字已连接，但本机文件端口无法打开。请退出占用该端口的旧程序后重连。" : nil
@@ -394,6 +421,7 @@ struct PendingAttachment: Identifiable {
             fileSourceBinding = source; fileSupported = true
         case 12:
             discoveredContacts = e.contacts
+            openPendingIncoming()
             if browsing { status = e.contacts.contains(where: { $0.online }) ? "请选择一位在线联系人" : "正在发现局域网联系人…" }
         case 10:
             interruptAttachmentBatch()
@@ -606,6 +634,7 @@ struct IncomingImagePolicy {
     @Published var trustOffer:TrustOffer?
     @Published var error:String?
     var onNotice:((String,String,Bool)->Void)?
+    var onIncoming:((String)->Void)?
     private let client:SessionClient
     private let images:ImagePreviewClient
     private let cache:URL
@@ -637,6 +666,7 @@ struct IncomingImagePolicy {
             onNotice?(event.name,event.text,false)
             messages.append(InboxMessage(peer:event.peerID,name:event.name,text:event.text))
             if messages.count>500 {messages.removeFirst()}
+            onIncoming?(event.peerID)
         case 23: error=event.text
         case 21:
             guard let binding=event.fileBinding,binding.peer==event.peerID,binding.context != 0,event.direction==0 else{return}
@@ -655,6 +685,7 @@ struct IncomingImagePolicy {
                 }
                 attachments.append(InboxAttachment(card:card,peerName:event.name))
             }
+            if previousState == nil {onIncoming?(event.peerID)}
             if card.state==2,IncomingImagePolicy.allows(card),!cacheAttempts.contains(key) {autoCache(key)}
             if card.state>=4 {reserved[key]=nil}
             if card.state>=4 && previousState != card.state {onNotice?(event.name,card.state==5 ? "文件已保存" : "传输未完成",true)}
