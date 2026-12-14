@@ -120,8 +120,7 @@ struct ChatWindow: View {
         (colorScheme == .dark ? Color.white : Color.blue).opacity(outgoing ? 0.14 : 0.10)
     }
     private var bubbleText: Color { colorScheme == .dark ? .white : .primary }
-    var body: some View {
-        HSplitView {
+    private var sidebar: some View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 7) {
                     VStack(alignment: .leading) { Text("LanTrans").font(.system(size: 17, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8); Text("局域网加密聊天").font(.system(size: 10)).foregroundColor(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
@@ -201,6 +200,8 @@ struct ChatWindow: View {
                 Spacer()
                 HStack { Text("最多保留 500 条").font(.caption).foregroundColor(.secondary); Spacer(); Button { model.readLocalIdentity(); showSettings = true } label: { ApprovedIcon(name: "Settings") }.buttonStyle(IconHoverStyle()).help("设置").accessibilityLabel("设置") }
             }.padding(22).frame(width: 212.5).background(Color(nsColor: .windowBackgroundColor))
+    }
+    private var conversation: some View {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
                     Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()).lineLimit(1)
@@ -328,6 +329,11 @@ struct ChatWindow: View {
                         }.padding(8).allowsHitTesting(false)
                     }
                 })
+    }
+    var body: some View {
+        HSplitView {
+            sidebar
+            conversation
         }
         .background(InitialWindowFocus())
         .sheet(item: Binding(get:{model.trustOffer ?? inbox.trustOffer},set:{_ in})) { offer in
