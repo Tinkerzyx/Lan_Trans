@@ -2242,3 +2242,16 @@ Next Windows reviewer: review serialization bounds/schema, stable IDs, snapshot 
 bash tools/check-history-persistence.sh exit0 /tmp/history-h2-names-process.log（独立写进程+两次读进程）；bash build/history-h2-app.sh candidate exit0 /tmp/history-h2-names-build.log；strict codesign、git diff --check通过。本轮仅模型和测试增量，不重复此前已过的未变更窗口/网络全套。v0.4.3候选exe SHA256 60310c954b5565a48757b6e8f0220cebaf152cac2a1194800d13fccabfd3bcb7。已安装H1未替换。H2实体重启/最终双端CI仍NOT_RUN，未合并/升版/发行。
 
 下一Windows按最终SHA复审本P2修复及完整退出用例，在任务163和PR164回复ACCEPTED或阻塞。接收后Mac换H2包，用户检查正常退出重开且Windows离线时的名称、文字、图片和完成附件，旧传输不恢复；实体通过后整批融合并仅最终一次双端CI。
+
+
+# H2-DEVICE-01 用户实机验收结果（2026-12-15）
+
+源码 f201be433dfdc0c20c46b64e5cf852f14d5c9481；Windows静态复审6342777699 ACCEPTED。候选0.4.3，exeSHA256 60310c954b5565a48757b6e8f0220cebaf152cac2a1194800d13fccabfd3bcb7；本轮指定入口build/h2-acceptance/LanTrans.app。
+
+用户对已派步骤明确反馈“1–5通过”：正常退出旧版并打开本轮候选；Windows发送新文字、图片、小文件，Mac确认图片及文件保存；Windows退出，Mac正常退出重开后保留联系人原名称/离线可选、文字/图片/完成附件记录、不可离线发送且旧传输不恢复；Windows继续离线，Mac再次正常退出重开后仍正常。按USER-PASS记录，不冒称我方独立观测所有点击或核过实机正文hash。
+
+可选移动本轮小文件后的缺失提示、第二实体联系人历史分离均未收到结果，记NOT_RUN。坏文件/明确重建/无授权恢复/多peer隔离已有定向自动检查，不扩大为这些可选实体项通过。旧H1进程内消息不声称已迁移。
+
+Windows复审指出的证据表述纠正：ModelTests原a/b都名为same name；新增正常退出用例能验证两个稳定ID的名称不会退化成通用名，但不能声称两个不同名称交叉分离已通过。此前文档中的不同名称描述应按此更正。该非阻塞项未改变已审runtime，静态P2已接收。
+
+H1运行内离线历史与H2跨重启历史的主要验收均完成。下一整批融合main，只由该次main push运行一次双端CI；最终CI结果在任务163/PR164续报。当前记录时CI尚NOT_RUN。本次源码融合不等同正式发行，保持现有VERSION0.4.3；正式功能发行依既定脚本统一升版一次。用户根三份tests/files修改不动，不清真实历史/Store或用户接收文件。
