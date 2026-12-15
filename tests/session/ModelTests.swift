@@ -222,6 +222,52 @@ final class FakeClient: SessionClient {
   try! FileManager.default.createDirectory(at:historyRoot,withIntermediateDirectories:true)
   defer {try? FileManager.default.removeItem(at:historyRoot)}
   let historyURL=historyRoot.appendingPathComponent("history.json")
+  // Exercise the real quit ordering: pre-quit flush, disconnect event clearing
+  // discovery, then shutdown's second flush. Both peers are text-only.
+  let quitURL=historyRoot.appendingPathComponent("normal-quit.json")
+  let quitClient=FakeClient();quitClient.supportsBackgroundReceive=true
+  let quitModel=ChatModel(client:quitClient,historyURL:quitURL)
+  quitModel.startDiscovery();quitClient.completion?(81,0)
+  quitModel.apply(SessionEvent(contacts:[a,b],generation:81,kind:12))
+  for (index,peer) in [a,b].enumerated() {
+   quitModel.selectContact(peer);quitClient.completion?(81,0)
+   quitModel.apply(SessionEvent(generation:81,kind:2,peerID:peer.id,name:peer.name))
+   quitModel.apply(SessionEvent(generation:81,kind:4))
+   quitModel.apply(SessionEvent(generation:81,kind:6,packet:UInt32(index+1),text:"quit text "+peer.name))
+  }
+  var quitFinished=false
+  quitModel.prepareToQuit {quitFinished=true}
+  precondition(!quitFinished && quitClient.disconnected==[81])
+  quitModel.apply(SessionEvent(generation:81,kind:10))
+  precondition(quitFinished && quitModel.discoveredContacts.isEmpty && quitModel.historyError==nil)
+  let browseClient=FakeClient();browseClient.supportsBackgroundReceive=true
+  let browseHistory=ChatModel(client:browseClient,historyURL:quitURL)
+  for peer in [a,b] {
+   let row=browseHistory.discoveredContacts.first {$0.id==peer.id}!
+   precondition(row.name==peer.name && !row.online)
+   browseHistory.selectContact(row)
+   precondition(browseHistory.displayedMessages.map(\.text)==["quit text "+peer.name])
+  }
+  precondition(browseClient.selectedContacts.isEmpty && browseClient.trusted.isEmpty)
+  // Restored text-only history, browse without selecting any network contact,
+  // normal quit and a second offline reconstruction must preserve both names.
+  browseHistory.startDiscovery();browseClient.completion?(82,0)
+  var browseQuitFinished=false
+  browseHistory.prepareToQuit {browseQuitFinished=true}
+  browseHistory.apply(SessionEvent(generation:82,kind:10))
+  precondition(browseQuitFinished && browseHistory.discoveredContacts.isEmpty)
+  let finalClient=FakeClient();finalClient.supportsBackgroundReceive=true
+  let finalHistory=ChatModel(client:finalClient,historyURL:quitURL)
+  for peer in [a,b] {
+   let row=finalHistory.discoveredContacts.first {$0.id==peer.id}!
+   precondition(row.name==peer.name && !row.online)
+   finalHistory.selectContact(row)
+   precondition(finalHistory.displayedMessages.map(\.text)==["quit text "+peer.name])
+  }
+  precondition(finalClient.selectedContacts.isEmpty && finalClient.trusted.isEmpty && !finalHistory.canSend && !finalHistory.canOfferFile)
+  finalHistory.shutdown()
+  print("PASS full normal quit disconnect/kind10/shutdown preserves two text-only peer names and histories; restored browse quit preserves names without network authority")
+
   let diskClient=FakeClient();diskClient.supportsBackgroundReceive=true
   let diskModel=ChatModel(client:diskClient,historyURL:historyURL)
   diskModel.startDiscovery();diskClient.completion?(80,0)

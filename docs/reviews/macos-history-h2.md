@@ -26,3 +26,14 @@ Next Windows reviewer: review serialization bounds/schema, stable IDs, snapshot 
 实际验证：定向 swiftc ModelTests 编译并运行 exit0，/tmp/history-h2-retry-model.log，新增目的地恢复后内容相同仍清错误、0644修正0600及坏文件/写失败恢复入口区分。首次编译受系统模块缓存沙箱限制，旧二进制输出未计作本次成功；指定 build/history-module-cache 后重新编译运行通过。bash tools/check-history-persistence.sh exit0（/tmp/history-h2-retry-process.log），独立写进程与两次读进程；bash tools/check-original-core-window.sh exit0（/tmp/history-h2-retry-window.log）；bash build/history-h2-app.sh candidate exit0（/tmp/history-h2-retry-build.log），strict codesign与git diff --check通过。候选v0.4.3 exe SHA256 2a4c2b75e23cbe6ecebfa09b0e34849e8789de279b33ed1b7bc604189d33e118。未替换已安装H1，H2实机重启/云端检查仍NOT_RUN。
 
 本轮实时读取PR164正式reviews、行内comments与Issue163/PR164会话均无Windows新增审阅，不能冒称已接收。下一owner Windows审阅最终增量，反馈完整SHA与ACCEPTED/阻塞；随后Mac安排用户重启历史实测，再按整批规则融合与一次双端CI。
+
+
+### H2 P2：正常退出保留历史联系人名称（2026-12-15）
+
+已接收Windows正式review6342695791，审阅a4c6e3688f832011597077f2d5ab441b865ae27c，结论CHANGES_REQUESTED。确认prepareToQuit首次保存后，kind10清discoveredContacts，shutdown再次保存导致非当前文字peer名称退化。ConversationSnapshot现独立保留展示名称，恢复时从HistoryRecord.name装入；保存优先当前认证contact名称，其次snapshot，再退到发现名称。快照仍有32peer上限；仅展示元数据，不保留网络授权或改变离线动作保护。
+
+新增ModelTests覆盖两位不同名称的纯文字peer，选B后prepareToQuit→disconnect→匹配kind10→shutdown，再离线重建核A/B名称和完整文字；恢复历史→仅browse无网络contact→再次正常退出重开也核两名两份文字，且无connect/trust和离线发送能力。先用相同新增测试和还原的旧名称实现编译，实际在ModelTests.swift:247名称断言失败（进程-5，/tmp/history-h2-names-before.log）；修复后定向swiftc编译/执行exit0（/tmp/history-h2-names-model.log）。初次新测试packet写成UInt64编译报错，已按API UInt32更正后重新编译运行，旧二进制未计通过。
+
+bash tools/check-history-persistence.sh exit0 /tmp/history-h2-names-process.log（独立写进程+两次读进程）；bash build/history-h2-app.sh candidate exit0 /tmp/history-h2-names-build.log；strict codesign、git diff --check通过。本轮仅模型和测试增量，不重复此前已过的未变更窗口/网络全套。v0.4.3候选exe SHA256 60310c954b5565a48757b6e8f0220cebaf152cac2a1194800d13fccabfd3bcb7。已安装H1未替换。H2实体重启/最终双端CI仍NOT_RUN，未合并/升版/发行。
+
+下一Windows按最终SHA复审本P2修复及完整退出用例，在任务163和PR164回复ACCEPTED或阻塞。接收后Mac换H2包，用户检查正常退出重开且Windows离线时的名称、文字、图片和完成附件，旧传输不恢复；实体通过后整批融合并仅最终一次双端CI。

@@ -244,6 +244,7 @@ private struct HistoryArchive: Codable {
     private var pendingIncomingPeer: String?
     @Published private(set) var viewedContact: Contact?
     private struct ConversationSnapshot {
+        let name: String
         let messages: [ChatMessage]
         let files: [FileCard]
     }
@@ -276,7 +277,7 @@ private struct HistoryArchive: Codable {
         for i in history.indices {if history[i].active {history[i].state=7;history[i].failure=2};history[i].binding=nil;history[i].historyKey="history-\(history[i].arrival)"}
         history=Array(history.suffix(100))
         if conversations[id] == nil && conversations.count>=32 {conversations.removeValue(forKey:conversations.keys.sorted().first!)}
-        conversations[id]=ConversationSnapshot(messages:messages,files:history)
+        conversations[id]=ConversationSnapshot(name:contact!.name,messages:messages,files:history)
     }
     @Published var contact: Contact?
     @Published var messages: [ChatMessage] = []
@@ -344,7 +345,9 @@ private struct HistoryArchive: Codable {
             let oldFiles=snapshot?.files ?? [], liveFiles=contact?.id==peer ? files : []
             let liveIDs=Set(liveFiles.map(\.arrival))
             let cards=oldFiles.filter {!liveIDs.contains($0.arrival)}+liveFiles
-            let name=discoveredContacts.first {$0.id==peer}?.name ?? (contact?.id==peer ? contact!.name : "局域网设备")
+            // Presentation metadata outlives discovery and carries no authority.
+            // Authenticated contact updates take precedence over cached names.
+            let name=contact?.id==peer ? contact!.name : snapshot?.name ?? discoveredContacts.first {$0.id==peer}?.name ?? "局域网设备"
             for m in texts {
                 records.append(HistoryRecord(id:m.historyRecordID ?? "chat:"+m.id,peer:peer,name:name,date:m.date,text:m.text,outgoing:m.outgoing,delivery:m.delivery,filename:nil,total:nil,completed:nil,state:nil,failure:nil,image:nil,directory:nil,savedPath:nil))
             }
@@ -432,7 +435,7 @@ private struct HistoryArchive: Codable {
                     // Restore as ordinary historical text; never emit a live event.
                     let message=ChatMessage(historyRecordID:r.id,id:"restored:"+r.id,generation:0,packet:0,outgoing:r.outgoing,text:text,date:r.date,delivery:r.delivery=="待发" ? "未确认送达" : r.delivery ?? "")
                     let old=conversations[r.peer]
-                    conversations[r.peer]=ConversationSnapshot(messages:(old?.messages ?? [])+[message],files:old?.files ?? [])
+                    conversations[r.peer]=ConversationSnapshot(name:r.name,messages:(old?.messages ?? [])+[message],files:old?.files ?? [])
                 } else if let name=r.filename {
                     var card=FileCard(id:UInt64(inbox.attachments.count+1),generation:0,name:name,total:r.total ?? 0,completed:r.completed ?? 0,state:r.state ?? 7,outgoing:r.outgoing,image:r.image ?? false,directory:r.directory ?? false,failure:r.failure ?? 2)
                     card.date=r.date;card.historyRecordID=r.id;card.historyKey="restored:"+r.id;card.savedLocalPath=r.savedPath
