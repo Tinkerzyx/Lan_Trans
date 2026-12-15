@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 final class WindowFixture: SessionClient {
+ var supportsBackgroundReceive = false
  var supportsDiscovery: Bool { true }
  var onEvent: ((SessionEvent) -> Void)?
  let reportURL = URL(fileURLWithPath: "/unused-fixture")
@@ -39,7 +40,8 @@ final class WindowFixture: SessionClient {
   print("PASS composer Enter/keypad send, Ctrl+Enter newline, marked composition does not send")
   if let icon = NSImage(contentsOfFile: "assets/PresenceSwitch.png") { _ = icon.setName("PresenceSwitch") }
   stage("fixture-model")
-  let m = ChatModel(client: WindowFixture());m.ip="192.0.2.10";m.connect()
+  let fixture=WindowFixture();fixture.supportsBackgroundReceive=CommandLine.arguments.contains("--offline-history")
+  let m = ChatModel(client: fixture);m.ip="192.0.2.10";m.connect()
   m.apply(SessionEvent(generation:1,kind:2,peerID:"fixture-device",name:"Windows 资料电脑"))
   let rows = [PresenceContact(id:"fixture-device",name:"Windows 资料电脑",online:true,away:false,address:"192.0.2.10"), PresenceContact(id:"away",name:"设计工作站",online:true,away:true,address:"192.0.2.11"), PresenceContact(id:"offline",name:"会议室",online:false,away:false,address:"192.0.2.12")]
   m.apply(SessionEvent(contacts: rows,generation:1,kind:12))
@@ -59,6 +61,11 @@ final class WindowFixture: SessionClient {
    m.inbox.apply(SessionEvent(generation:1,kind:22,text:"另一台电脑的新消息",peerID:"away",name:"设计工作站"))
    m.inbox.apply(SessionEvent(generation:1,kind:22,text:"第二条消息",peerID:"away",name:"设计工作站"))
    precondition(m.unreadByPeer["away"]==2 && m.contact?.id=="fixture-device")
+  }
+  if CommandLine.arguments.contains("--offline-history") {
+   let offline=rows.map {PresenceContact(id:$0.id,name:$0.name,online:false,away:false,address:$0.address,port:$0.port)}
+   m.apply(SessionEvent(contacts:offline,generation:1,kind:12));m.selectContact(offline[0])
+   precondition(m.displayedContact?.id=="fixture-device" && !m.canSend && !m.canOfferFile && !m.displayedMessages.isEmpty)
   }
   stage("hosting-view")
   let theme: ColorScheme = CommandLine.arguments.contains("--light") ? .light : .dark

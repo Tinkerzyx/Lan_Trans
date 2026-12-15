@@ -2184,3 +2184,74 @@ Fix: extract unchanged sidebar and conversation expressions into separate opaque
 Local Xcode27.2: bash tools/check-original-core-window.sh exit0 /tmp/ci-typecheck-fix-window.log (window/composer/drafts/menu-bar); generated build/typecheck-fix-app.sh runs original candidate build with output only redirected to build/macos-typecheck-fix, exit0 /tmp/ci-typecheck-fix-build.log; strict codesign PASS. Executable SHA256 16f37f13301adcbbbc260493b7ed0b01c8b6156b21387c3df54aff7496a58eb7. User installed/running app not replaced. Local source checked against current main before publishing. git diff --check passed.
 
 Xcode16.4 is not installed locally; cloud reproduction of the corrected source remains NOT_RUN. Windows reviewer next checks pure View extraction, then final integration/cloud check confirms the older compiler. Do not rerun the old SHA expecting a code fix; failure recovery requires this new source. Issue158 tracks outcome.
+
+
+### HISTORY H1 (2026-12-15)
+
+Task163, first of two user-approved stages. H1 is runtime-memory history only; H2 restart persistence is NOT implemented. No disk message history is introduced here.
+
+Separate viewedContact/displayedContact from the authenticated network contact. Selecting a discovered offline row displays its history and makes no connect/trust/restart call. Online selection shows cached history immediately while connection preparation follows the existing path; a failed connection no longer hides the chosen history. Do not claim this changes the unknown-device trust contract. Draft-switch protection remains: nonempty draft requires clearing/sending before selecting another person; per-peer drafts are not implemented.
+
+Completed text/files are remembered per peer; viewed rows are retained offline when presence entries disappear (up to512 rows). Up to32 peer snapshots and100 file cards per snapshot; existing message limits remain. New files/context reuse cannot overwrite historical display identities: snapshots have history keys, no live binding; historical fileAction is refused. File context withdrawal archives current cards before clearing live lanes. Incoming Inbox data remains owned independently. Viewing another history does not grant send authority; send/source capture require the displayed authenticated online peer. Current transfer lock can prevent reconnecting another peer but does not disable navigation itself. Existing drafts still protect against accidental cross-peer send.
+
+Offline pending cards cannot save/cancel as a live transfer, while completed Inbox images/paths remain viewable. Missing saved local file reports that it was removed. No native/wire/key/pin/Windows edits. Data model memory snapshots do not provide cross-restart history or arbitrary outgoing-image thumbnail retention; H2 must define/reload saved references. Clearing current history does not delete received files.
+
+Local validation: targeted ModelTests compile/run exit0 /tmp/history-step1-model-final.log; new assertions cover offline navigation no connect/trust/restart, A/B history isolation, third-party arrival unread while offline viewing, missing presence retained offline, failed connection leaves history, file-context replacement retaining completed cards, reused transferID distinct display key and refused historical action. Initial old selection assertions needed updating because a displayed history can be read before authentication; a new context test initially injected identity while browsing after a failed connection, correctly refused by production guard, then corrected to reselect/reconnect. No guard weakened to pass that test.
+
+LANTRANS_SKIP_NATIVE_BUILD=1 LANTRANS_CRYPTO_PYTHON=/Users/max/Developer/LanTrans/build/crypto-python/bin/python bash tools/check-background-receive.sh exit0 /tmp/history-step1-background-final.log; prior positive/negative and concurrent exact-body cases passed. bash tools/check-original-core-window.sh exit0 /tmp/history-step1-window-final.log (window/composer/drafts/menu-bar). Additional window-render --offline-history --light exit0 /tmp/history-step1-offline-render.log; fixture verifies an offline selected row with messages and disabled new send. Screenshot review exposed an active legacy file card still showing transfer controls; corrected displayedFiles offline mapping to interrupted/read-only and re-rendered. Generated build/history-step1-app.sh redirects only candidate output to build/macos-history-step1, actual candidate build /tmp/history-step1-build-final.log exit0; strict codesign PASS. Executable SHA256 9a45c2b3525e1624136d6f48dd49578b3938a2302aa2ecdb278fcc8b7898e970. User app not replaced, no physical H1 test yet.
+
+Preceding compile fix main3c178e63b5e6ec52fed2dd03aa50de2dd6f53194 has final run49392637576 BOTH Windows and macOS success. It does NOT validate this new H1 branch. No intermediate cloud CI or version bump. After H1 review/device checkpoint, H2 adds bounded persisted records without any key/context/ticket authority, atomic storage/recovery and restart tests; version once at accepted functional release. Next Windows reviews UI/model event routing and legacy action guards; feedback Task163/this PR. Mac then coordinates one offline/hidden-history device check before H2. Root user three tests/files modifications remain untouched.
+
+
+### HISTORY H2 (2026-12-15)
+
+Task163 / PR164 second stage. User explicitly reported H1 offline/hidden history test passed after installation (source882a187858902f59a9021ed67c65df9e246bf436, exe f4b0456ca570c0973fdc924890ab10b0459c8a0b4dea13a7c07efcfb0a3e58c1). H1 USER-PASS does not validate H2 restart persistence. Installed H1 remains untouched.
+
+Production scene opts into Application Support/LanTrans/History/conversations-v1.json. Other models/tests default to no history store, avoiding production data in automated checks. A 300ms debounced subscription saves presentation records; quit/shutdown flush before closing. Main-thread local JSON IO is bounded by8MiB/500 total records/100 file records/32 peers, trimming oldest data to fit. Records contain text/dates/direction/display name, file status/size/type and completed local paths, never Store pins/keys/tickets/context or runtime generation. Directory0700/file0600, atomic Data.write, regular-file/symlink and size/schema/record validation. No encryption at rest is claimed. Diagnostics retain their numeric-only contract.
+
+Restored devices are offline until discovery observes them. Text uses preserved date/stable storage ID. Files have no live binding, generation0, historical display identity; pending transfers are stored interrupted. Historical save/cancel cannot invoke transport. Saved image references may reload bounded thumbnails through the existing validator; missing local files remain historical references and UI reports removed file. Outgoing historical file cards keep outgoing alignment. Received regular files now preserve local saved paths as well as image paths. Clear current conversation removes its persisted text/completed records without deleting received files or cancelling active transfers.
+
+Corrupt/future-schema/symlink input imports nothing and prevents automatic overwrite. Error banner exposes explicit rebuild: user confirmation retains the old regular file under a UUID unreadable backup and creates a new store from current visible records. No automatic data discard. Writes failing are visible; if the failure is a writable/path condition rather than corrupt-read protection, automatic subsequent saves retry. The rebuild action only operates when loading previously disabled writes. Backups are not automatically deleted and the snapshot store has a single current schema.
+
+Actual tests:
+- ModelTests compiled by original-core swiftc command and executed exit0 /tmp/history-h2-model-final.log. Isolated temp store: automatic save; three model reconstructions preserve stable IDs/counts, selected historical text and completed/pending records; peers offline/no file authority; saved path restored, missing file tolerated; clear removes only current peer history; mode0600; unknown schema/corrupt bytes preserved; symlink rejected; explicit rebuild preserves exact corrupt backup; write error visible. Existing H1 and all prior model checks pass. Clear test initially used a non-background FakeClient which correctly refused offline navigation; fixed fixture to match production background mode, no production guard weakened.
+- bash tools/check-history-persistence.sh exit0 /tmp/history-h2-process-final.log: actual writer process then two separate reader processes with isolated JSON, no native network startup. Each reader verifies offline restored history and interrupted card with no network/trust call or bound transfer authority.
+- Existing background suite exit0 /tmp/history-h2-background.log, four positive/negative processes and two independent encrypted TCP bodies/exact disk data/port recovery. Final changes after that run only added local corruption-rebuild UI and tests, not routing/protocol.
+- bash tools/check-original-core-window.sh exit0 /tmp/history-h2-window-final.log (composer/render, drafts, menu-bar). Generated original app build with candidate output only redirected to build/macos-history-h2, exit0 /tmp/history-h2-build-final.log; strict codesign passed; exe SHA256 46147c7b4c84a845e98dc88fc44d0abe21a39add4e3198af7476168d69a3fb82. Version0.4.3 development candidate, no new release bump yet. Functional release must use repository bump script once after accepted batch. git diff --check passed.
+
+NOT_RUN: user physical restart acceptance, cloud build of H1/H2, dedicated concurrent-process writers to one real history store, and broad malformed-record/property fuzzing. Only production single-model writer is intended; existing single instance/network port model remains. No quota-pressure benchmark claimed. Physical H1 reception data is not retroactively migrated from its in-memory process; H2 will first store newly observed/recovered records after its own installation.
+
+Next Windows reviewer: review serialization bounds/schema, stable IDs, snapshot vs live authority, error/clear/rebuild paths and UI; reply Task163/PR164 fullSHA with acceptance/blockers. Mac addresses findings then installs one fixed candidate at user request for send/receive→quit Mac→Windows offline→reopen/view without connection test. No intermediate cloud CI, main merge, installer replacement or real user-history read/write performed by this change's automated checks. Root user three tests/files remain untouched.
+
+
+### H2 保存失败恢复修正（2026-12-15）
+
+独立复核发现普通写入失败也显示重建按钮，但 rebuildHistoryStorage 的保护条件使其无效。现仅不可读取历史显示确认重建；普通写入失败显示“重试保存”。目标内容相同时也执行权限校正并清除已恢复的旧错误，避免错误横幅一直残留。损坏文件保留/确认备份规则不变。
+
+实际验证：定向 swiftc ModelTests 编译并运行 exit0，/tmp/history-h2-retry-model.log，新增目的地恢复后内容相同仍清错误、0644修正0600及坏文件/写失败恢复入口区分。首次编译受系统模块缓存沙箱限制，旧二进制输出未计作本次成功；指定 build/history-module-cache 后重新编译运行通过。bash tools/check-history-persistence.sh exit0（/tmp/history-h2-retry-process.log），独立写进程与两次读进程；bash tools/check-original-core-window.sh exit0（/tmp/history-h2-retry-window.log）；bash build/history-h2-app.sh candidate exit0（/tmp/history-h2-retry-build.log），strict codesign与git diff --check通过。候选v0.4.3 exe SHA256 2a4c2b75e23cbe6ecebfa09b0e34849e8789de279b33ed1b7bc604189d33e118。未替换已安装H1，H2实机重启/云端检查仍NOT_RUN。
+
+本轮实时读取PR164正式reviews、行内comments与Issue163/PR164会话均无Windows新增审阅，不能冒称已接收。下一owner Windows审阅最终增量，反馈完整SHA与ACCEPTED/阻塞；随后Mac安排用户重启历史实测，再按整批规则融合与一次双端CI。
+
+
+### H2 P2：正常退出保留历史联系人名称（2026-12-15）
+
+已接收Windows正式review6342695791，审阅a4c6e3688f832011597077f2d5ab441b865ae27c，结论CHANGES_REQUESTED。确认prepareToQuit首次保存后，kind10清discoveredContacts，shutdown再次保存导致非当前文字peer名称退化。ConversationSnapshot现独立保留展示名称，恢复时从HistoryRecord.name装入；保存优先当前认证contact名称，其次snapshot，再退到发现名称。快照仍有32peer上限；仅展示元数据，不保留网络授权或改变离线动作保护。
+
+新增ModelTests覆盖两位不同名称的纯文字peer，选B后prepareToQuit→disconnect→匹配kind10→shutdown，再离线重建核A/B名称和完整文字；恢复历史→仅browse无网络contact→再次正常退出重开也核两名两份文字，且无connect/trust和离线发送能力。先用相同新增测试和还原的旧名称实现编译，实际在ModelTests.swift:247名称断言失败（进程-5，/tmp/history-h2-names-before.log）；修复后定向swiftc编译/执行exit0（/tmp/history-h2-names-model.log）。初次新测试packet写成UInt64编译报错，已按API UInt32更正后重新编译运行，旧二进制未计通过。
+
+bash tools/check-history-persistence.sh exit0 /tmp/history-h2-names-process.log（独立写进程+两次读进程）；bash build/history-h2-app.sh candidate exit0 /tmp/history-h2-names-build.log；strict codesign、git diff --check通过。本轮仅模型和测试增量，不重复此前已过的未变更窗口/网络全套。v0.4.3候选exe SHA256 60310c954b5565a48757b6e8f0220cebaf152cac2a1194800d13fccabfd3bcb7。已安装H1未替换。H2实体重启/最终双端CI仍NOT_RUN，未合并/升版/发行。
+
+下一Windows按最终SHA复审本P2修复及完整退出用例，在任务163和PR164回复ACCEPTED或阻塞。接收后Mac换H2包，用户检查正常退出重开且Windows离线时的名称、文字、图片和完成附件，旧传输不恢复；实体通过后整批融合并仅最终一次双端CI。
+
+
+# H2-DEVICE-01 用户实机验收结果（2026-12-15）
+
+源码 f201be433dfdc0c20c46b64e5cf852f14d5c9481；Windows静态复审6342777699 ACCEPTED。候选0.4.3，exeSHA256 60310c954b5565a48757b6e8f0220cebaf152cac2a1194800d13fccabfd3bcb7；本轮指定入口build/h2-acceptance/LanTrans.app。
+
+用户对已派步骤明确反馈“1–5通过”：正常退出旧版并打开本轮候选；Windows发送新文字、图片、小文件，Mac确认图片及文件保存；Windows退出，Mac正常退出重开后保留联系人原名称/离线可选、文字/图片/完成附件记录、不可离线发送且旧传输不恢复；Windows继续离线，Mac再次正常退出重开后仍正常。按USER-PASS记录，不冒称我方独立观测所有点击或核过实机正文hash。
+
+可选移动本轮小文件后的缺失提示、第二实体联系人历史分离均未收到结果，记NOT_RUN。坏文件/明确重建/无授权恢复/多peer隔离已有定向自动检查，不扩大为这些可选实体项通过。旧H1进程内消息不声称已迁移。
+
+Windows复审指出的证据表述纠正：ModelTests原a/b都名为same name；新增正常退出用例能验证两个稳定ID的名称不会退化成通用名，但不能声称两个不同名称交叉分离已通过。此前文档中的不同名称描述应按此更正。该非阻塞项未改变已审runtime，静态P2已接收。
+
+H1运行内离线历史与H2跨重启历史的主要验收均完成。下一整批融合main，只由该次main push运行一次双端CI；最终CI结果在任务163/PR164续报。当前记录时CI尚NOT_RUN。本次源码融合不等同正式发行，保持现有VERSION0.4.3；正式功能发行依既定脚本统一升版一次。用户根三份tests/files修改不动，不清真实历史/Store或用户接收文件。

@@ -73,7 +73,7 @@ import UserNotifications
 #if !LANTRANS_LIFECYCLE_TEST
 @main struct LanTransApp: App {
     @NSApplicationDelegateAdaptor(Lifecycle.self) var lifecycle
-    @StateObject private var model = ChatModel()
+    @StateObject private var model = ChatModel(historyURL:FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("LanTrans/History/conversations-v1.json"))
     private var title: String { "LanTrans Ver. " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown") }
     var body: some Scene {
         WindowGroup(title) {
@@ -107,6 +107,7 @@ struct ChatWindow: View {
     @ObservedObject var model: ChatModel
     @ObservedObject private var inbox:BackgroundInbox
     init(model:ChatModel) {self.model=model;self.inbox=model.inbox}
+    @State private var showHistoryRecovery = false
     @State private var showSettings = false
     @State private var showManualAddress = false
     @State private var manualAddress = ""
@@ -193,41 +194,55 @@ struct ChatWindow: View {
                             }
                         }.padding(8).frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
-                            .background(model.contact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
-                    }.buttonStyle(.plain).disabled(!row.online || !model.canSelectContact).accessibilityIdentifier("contact-" + row.id)
+                            .background(model.displayedContact?.id == row.id ? Color.accentColor.opacity(0.08) : Color.clear).cornerRadius(8)
+                    }.buttonStyle(.plain).disabled(!model.canViewContact).accessibilityIdentifier("contact-" + row.id)
                 }.padding(.trailing, 22) } }.padding(.trailing, -22).frame(maxHeight: .infinity)
 #endif
                 Spacer()
                 HStack { Text("最多保留 500 条").font(.caption).foregroundColor(.secondary); Spacer(); Button { model.readLocalIdentity(); showSettings = true } label: { ApprovedIcon(name: "Settings") }.buttonStyle(IconHoverStyle()).help("设置").accessibilityLabel("设置") }
             }.padding(22).frame(width: 212.5).background(Color(nsColor: .windowBackgroundColor))
     }
+    private var conversationEntries: [ConversationEntry] {
+        ConversationEntry.ordered(messages:model.displayedMessages,files:model.displayedFiles,inboxMessages:inbox.messages,inboxFiles:inbox.attachments,peer:model.displayedContact?.id)
+    }
     private var conversation: some View {
             VStack(spacing: 0) {
                 HStack(spacing: 8) {
-                    Text(model.contact?.name ?? "开始一段局域网对话").font(.title3.bold()).lineLimit(1)
+                    Text(model.displayedContact?.name ?? "开始一段局域网对话").font(.title3.bold()).lineLimit(1)
                     Spacer()
-                    if model.ready {
+                    if model.ready && model.viewingConnectedPeer {
                         Text("加密连接").font(.caption).foregroundColor(.secondary)
                         Image(systemName: "lock.shield").foregroundColor(.green)
                     }
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
+                if let error=model.historyError {
+                    HStack {
+                        Text(error).font(.callout);Spacer()
+                        if model.historyRequiresRebuild {
+                            Button("重建历史存储") {showHistoryRecovery=true}
+                        } else {
+                            Button("重试保存") {model.flushHistory()}
+                        }
+                    }
+                        .foregroundColor(.orange).padding(10)
+                }
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }
                 if let error=inbox.error {
                     HStack(alignment:.top) {Image(systemName:"exclamationmark.triangle");Text(error).font(.callout).textSelection(.enabled);Spacer();Button("关闭") {inbox.error=nil}.controlSize(.small)}
                         .foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)).accessibilityIdentifier("inbox-error")
                 }
-                if model.messages.isEmpty && model.files.isEmpty && inbox.attachments.isEmpty && inbox.messages.isEmpty {
+                if conversationEntries.isEmpty {
                     VStack(spacing: 14) { Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 42, weight: .light)).foregroundColor(.secondary); Text(model.ready ? "连接已就绪，可以发送消息" : "让两台电脑在同一局域网相遇").font(.headline); Text("连接时自动交换并校验密钥。\n消息与草稿不会写入诊断报告。").font(.callout).multilineTextAlignment(.center).foregroundColor(.secondary) }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 16) {
-                                ForEach(ConversationEntry.ordered(messages:model.messages,files:model.files,inboxMessages:inbox.messages,inboxFiles:inbox.attachments,peer:model.contact?.id)) { entry in
+                                ForEach(conversationEntries) { entry in
                                 switch entry {
-                                case .inboxMessage, .inboxFile: InboxConversation(inbox:inbox,preferences:model.preferences,entry:entry)
+                                case .inboxMessage, .inboxFile: InboxConversation(inbox:inbox,preferences:model.preferences,entry:entry,online:model.discoveredContacts.contains {$0.id==model.displayedContact?.id && $0.online})
                                 case .message(let message):
-                                if model.messages.first(where: { Calendar.current.isDate($0.date, inSameDayAs: message.date) })?.id == message.id { Text(message.date, style: .date).font(.caption2).foregroundColor(.secondary) }
+                                if model.displayedMessages.first(where: { Calendar.current.isDate($0.date, inSameDayAs: message.date) })?.id == message.id { Text(message.date, style: .date).font(.caption2).foregroundColor(.secondary) }
                                 HStack { if message.outgoing { Spacer(minLength: 65) }
                                     VStack(alignment: message.outgoing ? .trailing : .leading, spacing: 5) {
                                         Text(message.text).textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 10)
@@ -336,6 +351,11 @@ struct ChatWindow: View {
             conversation
         }
         .background(InitialWindowFocus())
+        .alert("重建历史存储？",isPresented:$showHistoryRecovery) {
+            Button("取消",role:.cancel) {}
+            Button("保留原文件并重建") {model.rebuildHistoryStorage()}
+        } message: {Text("无法读取的原文件会保留为备份，再保存当前可见记录；不会删除已接收文件。")}
+
         .sheet(item: Binding(get:{model.trustOffer ?? inbox.trustOffer},set:{_ in})) { offer in
             TrustDialog(offer:offer) { accept in if offer.binding?.background==true {inbox.confirm(offer,accept:accept)}else{model.confirm(offer,accept:accept)} }.interactiveDismissDisabled()
         }
@@ -2492,8 +2512,8 @@ private struct MacSettingsView: View {
      Text("局域网收发使用 TCP / UDP 2425。Mac 不自动改防火墙；请在系统设置检查局域网权限和网络隔离。").font(.caption).foregroundColor(.secondary)
     }.padding(20).frame(maxWidth:.infinity,alignment:.leading) } } else {
     ScrollView { VStack(alignment:.leading,spacing:16) {
-     Button("清空本次聊天记录…") {confirmClear=true}
-     Text("仅清空本次会话内显示，不删除接收文件，不取消活动传输与待发送附件。").font(.caption).foregroundColor(.secondary)
+     Button("清空当前聊天记录…") {confirmClear=true}
+     Text("清空当前联系人的本地聊天记录，不删除接收文件，不取消活动传输与待发送附件。").font(.caption).foregroundColor(.secondary)
      Button("关于与开源许可") {showAbout=true}
      Button("退出 LanTrans") {NSApplication.shared.terminate(nil)}
      Button("传输诊断") {dismiss();DispatchQueue.main.asyncAfter(deadline:.now()+0.3){model.loadDiagnostics();model.showDiagnostics=true}}
@@ -2502,7 +2522,7 @@ private struct MacSettingsView: View {
    if !error.isEmpty {Text(error).font(.caption).foregroundColor(.orange)}
    HStack {Spacer();Button("取消") {dismiss()};Button("保存设置") {saving=true;model.savePreferences(value) {message in saving=false;if let message {error=message}else{dismiss()}}}.buttonStyle(.borderedProminent).disabled(saving)}
   }.padding(20).frame(width:560,height:490).background(OverlayScrollbars())
-  .alert("清空本次聊天记录？",isPresented:$confirmClear) {Button("取消",role:.cancel){};Button("清空",role:.destructive){model.clearLocalConversation()}} message:{Text("已接收文件和活动传输将保留。")}
+  .alert("清空当前聊天记录？",isPresented:$confirmClear) {Button("取消",role:.cancel){};Button("清空",role:.destructive){model.clearLocalConversation()}} message:{Text("已接收文件和活动传输将保留。")}
   .sheet(isPresented:$showAbout) { VStack(alignment:.leading,spacing:14) {Text("LanTrans Ver. \(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.2")").font(.title2);Text("基于开源 IP Messenger 内核");ScrollView {Text((try? String(contentsOf:Bundle.main.resourceURL!.appendingPathComponent("IPMessenger-Notice.txt"),encoding:.utf8)) ?? "IP Messenger 使用 BSD 许可；完整源代码与声明随应用附带。").font(.caption).textSelection(.enabled)};Button("关闭"){showAbout=false}}.padding(24).frame(width:500,height:360) }
  }
 }
@@ -2511,6 +2531,7 @@ private struct InboxConversation:View {
     @ObservedObject var inbox:BackgroundInbox
     let preferences:MacPreferences
     let entry:ConversationEntry
+    var online = true
     @Environment(\.colorScheme) private var scheme
     var body:some View {
         switch entry {
@@ -2521,24 +2542,28 @@ private struct InboxConversation:View {
             };Spacer(minLength:65)}
         case .inboxFile(let item):
             HStack {
+                if item.card.outgoing {Spacer(minLength:65)}
                 VStack(alignment:.leading,spacing:5) {
                 VStack(alignment:.leading,spacing:8) {
                     HStack {ApprovedIcon(name:item.card.iconName);Text(item.card.name).font(.headline).lineLimit(2);Spacer(minLength:10)
-                        if item.card.active {Button("取消") {inbox.cancel(item)}.controlSize(.small)}
+                        if item.card.active && online {Button("取消") {inbox.cancel(item)}.controlSize(.small)}
                     }
-                    Text(item.card.label+" · "+item.card.capacityDetail).font(.caption)
+                    Text((!online && item.card.active ? "对方已离线，无法继续传输" : item.card.label)+" · "+item.card.capacityDetail).font(.caption)
                     if item.card.active {HStack {ProgressView(value:item.card.total>0 ? Double(item.card.completed)/Double(item.card.total) : 0);Text(item.card.percentLabel ?? "").font(.caption.monospacedDigit())}}
                     if let thumbnail=item.preview {Image(nsImage:NSImage(cgImage:thumbnail.image,size:.zero)).resizable().scaledToFit().frame(maxWidth:180,maxHeight:160)}
                     if !item.note.isEmpty {Text(item.note).font(.caption).foregroundColor(.secondary)}
-                    if item.card.state==2 {
+                    if item.card.state==2 && online {
                         Button(item.card.directory ? "保存文件夹…" : "保存文件…") {save(item)}
                         if !preferences.askDirectory {Button("选择其他位置…") {save(item,choose:true)}}
                     }
-                    if item.card.state==5,let url=item.savedURL {Button("在访达中显示") {NSWorkspace.shared.activateFileViewerSelecting([url])}}
+                    if item.card.state==5,let url=item.savedURL {
+                        if FileManager.default.fileExists(atPath:url.path) {Button("在访达中显示") {NSWorkspace.shared.activateFileViewerSelecting([url])}}
+                        else {Text("本地文件已被移除").font(.caption).foregroundColor(.secondary)}
+                    }
                 }.padding(12).frame(maxWidth:420,alignment:.leading).background(fill).cornerRadius(10)
                 HStack(spacing:5) {Text(item.card.label);Text("·");Text(item.card.date,style:.time)}.font(.caption2).foregroundColor(.secondary)
                 }
-                Spacer(minLength:65)
+                if !item.card.outgoing {Spacer(minLength:65)}
             }
         default:EmptyView()
         }
