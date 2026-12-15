@@ -285,7 +285,7 @@ final class FakeClient: SessionClient {
   precondition(linked.historyError != nil && linked.discoveredContacts.isEmpty)
   let corrupt=Data("{truncated".utf8);try! corrupt.write(to:historyURL)
   let brokenHistory=ChatModel(client:FakeClient(),historyURL:historyURL)
-  precondition(brokenHistory.historyError != nil && brokenHistory.discoveredContacts.isEmpty)
+  precondition(brokenHistory.historyError != nil && brokenHistory.historyRequiresRebuild && brokenHistory.discoveredContacts.isEmpty)
   brokenHistory.flushHistory();precondition(try! Data(contentsOf:historyURL)==corrupt)
   brokenHistory.rebuildHistoryStorage()
   precondition(brokenHistory.historyError==nil)
@@ -295,7 +295,17 @@ final class FakeClient: SessionClient {
   precondition(rebuilt.historyError==nil && rebuilt.discoveredContacts.isEmpty)
   let wrongRoot=historyRoot.appendingPathComponent("not-directory");try! Data().write(to:wrongRoot)
   let unwritable=ChatModel(client:FakeClient(),historyURL:wrongRoot.appendingPathComponent("history.json"))
-  unwritable.flushHistory();precondition(unwritable.historyError != nil)
+  unwritable.flushHistory();precondition(unwritable.historyError != nil && !unwritable.historyRequiresRebuild)
+  // Restore the destination with identical content: retry must clear the stale
+  // error and repair permissions even when no JSON rewrite is necessary.
+  try! FileManager.default.removeItem(at:wrongRoot)
+  try! FileManager.default.createDirectory(at:wrongRoot,withIntermediateDirectories:true)
+  let retryURL=wrongRoot.appendingPathComponent("history.json")
+  try! JSONSerialization.data(withJSONObject:["schema":1,"records":[]]).write(to:retryURL)
+  try! FileManager.default.setAttributes([.posixPermissions:0o644],ofItemAtPath:retryURL.path)
+  unwritable.flushHistory();precondition(unwritable.historyError==nil)
+  let retryMode=(try! FileManager.default.attributesOfItem(atPath:retryURL.path)[.posixPermissions] as! NSNumber).intValue & 0o777
+  precondition(retryMode==0o600)
   print("PASS isolated persistent history: text/background/completed/pending roundtrip across three restarts, offline peers, no authority, stable IDs, corrupt file preserved, write failure visible")
   let attachmentClient=FakeClient();attachmentClient.supportsBackgroundReceive=true
   let attachmentModel=ChatModel(client:attachmentClient);attachmentModel.startDiscovery();attachmentClient.completion?(71,0)

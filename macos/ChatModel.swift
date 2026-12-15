@@ -316,6 +316,7 @@ private struct HistoryArchive: Codable {
     private var historySubscription: AnyCancellable?
     @Published private(set) var historyError: String?
     private var historyWritable = true
+    var historyRequiresRebuild: Bool { !historyWritable }
     let inbox:BackgroundInbox
     private let client: SessionClient
     init(client: SessionClient = SessionTransport(), images: ImagePreviewClient = ImagePreviewService(), inboxCache:URL?=nil, historyURL:URL?=nil) {
@@ -376,12 +377,13 @@ private struct HistoryArchive: Codable {
             try fm.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
             let parent=try url.deletingLastPathComponent().resourceValues(forKeys:[.isSymbolicLinkKey])
             guard parent.isSymbolicLink != true else {throw CocoaError(.fileWriteNoPermission)}
+            var unchanged=false
             if fm.fileExists(atPath:url.path) {
                 let values=try url.resourceValues(forKeys:[.isRegularFileKey,.isSymbolicLinkKey])
                 guard values.isRegularFile==true,values.isSymbolicLink != true else {throw CocoaError(.fileWriteNoPermission)}
-                if try Data(contentsOf:url)==data {return}
+                unchanged=try Data(contentsOf:url)==data
             }
-            try data.write(to:url,options:[.atomic])
+            if !unchanged {try data.write(to:url,options:[.atomic])}
             try fm.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
             if historyError != nil {historyError=nil}
         } catch {if historyError==nil {historyError="历史记录未能保存："+error.localizedDescription}}

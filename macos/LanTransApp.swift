@@ -217,7 +217,14 @@ struct ChatWindow: View {
                 }.padding(.horizontal, 20).padding(.vertical, 12)
                 Divider()
                 if let error=model.historyError {
-                    HStack {Text(error).font(.callout);Spacer();Button("重建历史存储") {showHistoryRecovery=true}}
+                    HStack {
+                        Text(error).font(.callout);Spacer()
+                        if model.historyRequiresRebuild {
+                            Button("重建历史存储") {showHistoryRecovery=true}
+                        } else {
+                            Button("重试保存") {model.flushHistory()}
+                        }
+                    }
                         .foregroundColor(.orange).padding(10)
                 }
                 if let error = model.error { HStack(alignment: .top) { Image(systemName: "exclamationmark.triangle"); Text(error).font(.callout).textSelection(.enabled); Spacer() }.foregroundColor(.orange).padding(14).background(Color.orange.opacity(0.08)) }

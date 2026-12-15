@@ -2222,3 +2222,12 @@ Actual tests:
 NOT_RUN: user physical restart acceptance, cloud build of H1/H2, dedicated concurrent-process writers to one real history store, and broad malformed-record/property fuzzing. Only production single-model writer is intended; existing single instance/network port model remains. No quota-pressure benchmark claimed. Physical H1 reception data is not retroactively migrated from its in-memory process; H2 will first store newly observed/recovered records after its own installation.
 
 Next Windows reviewer: review serialization bounds/schema, stable IDs, snapshot vs live authority, error/clear/rebuild paths and UI; reply Task163/PR164 fullSHA with acceptance/blockers. Mac addresses findings then installs one fixed candidate at user request for send/receive→quit Mac→Windows offline→reopen/view without connection test. No intermediate cloud CI, main merge, installer replacement or real user-history read/write performed by this change's automated checks. Root user three tests/files remain untouched.
+
+
+### H2 保存失败恢复修正（2026-12-15）
+
+独立复核发现普通写入失败也显示重建按钮，但 rebuildHistoryStorage 的保护条件使其无效。现仅不可读取历史显示确认重建；普通写入失败显示“重试保存”。目标内容相同时也执行权限校正并清除已恢复的旧错误，避免错误横幅一直残留。损坏文件保留/确认备份规则不变。
+
+实际验证：定向 swiftc ModelTests 编译并运行 exit0，/tmp/history-h2-retry-model.log，新增目的地恢复后内容相同仍清错误、0644修正0600及坏文件/写失败恢复入口区分。首次编译受系统模块缓存沙箱限制，旧二进制输出未计作本次成功；指定 build/history-module-cache 后重新编译运行通过。bash tools/check-history-persistence.sh exit0（/tmp/history-h2-retry-process.log），独立写进程与两次读进程；bash tools/check-original-core-window.sh exit0（/tmp/history-h2-retry-window.log）；bash build/history-h2-app.sh candidate exit0（/tmp/history-h2-retry-build.log），strict codesign与git diff --check通过。候选v0.4.3 exe SHA256 2a4c2b75e23cbe6ecebfa09b0e34849e8789de279b33ed1b7bc604189d33e118。未替换已安装H1，H2实机重启/云端检查仍NOT_RUN。
+
+本轮实时读取PR164正式reviews、行内comments与Issue163/PR164会话均无Windows新增审阅，不能冒称已接收。下一owner Windows审阅最终增量，反馈完整SHA与ACCEPTED/阻塞；随后Mac安排用户重启历史实测，再按整批规则融合与一次双端CI。
